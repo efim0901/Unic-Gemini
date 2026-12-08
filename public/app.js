@@ -194,7 +194,6 @@ const state = {
   feedbackTopic: 'schedule',
   wantReply: false,
   dayTimelineSource: null,
-  dayExpanded: false,
   design: 'v2',
 };
 
@@ -1066,7 +1065,6 @@ function renderDayTimeline(lessons, iso, { quiet = false } = {}) {
 function setScheduleDate(iso) {
   if (iso !== state.date) {
     state.swapDir = iso > state.date ? 'next' : 'prev';
-    state.dayExpanded = false;
   }
   state.date = iso;
 }
@@ -1134,7 +1132,6 @@ function renderSchedule({ quiet = false } = {}) {
       minutes: now.getHours() * 60 + now.getMinutes(),
       notesOf: (lesson) => lessonNotes(lesson, lesson.exam ? 0 : variantCount(info.raw, lesson.pair)),
       heading,
-      expanded: state.dayExpanded,
     });
     return;
   }
@@ -1987,16 +1984,20 @@ function bindEvents() {
 
   // Новая неделя: листание недель стрелками, переход в день по нажатию на карточку
   dom.scheduleBody.addEventListener('click', (event) => {
-    const toggleRail = event.target.closest('[data-toggle-day-rail]');
-    if (toggleRail) {
-      haptic();
-      state.dayExpanded = !state.dayExpanded;
-      const wrap = el('v21DayRailWrap');
-      if (wrap) wrap.classList.toggle('is-open', state.dayExpanded);
-      toggleRail.setAttribute('aria-expanded', String(state.dayExpanded));
-      const sub = toggleRail.querySelector('.v21-rest-sub');
-      if (sub) sub.textContent = state.dayExpanded ? 'Скрыть список' : 'Посмотреть расписание';
-      return;
+    const jumpSlot = event.target.closest('[data-jump-slot]');
+    if (jumpSlot && !event.target.closest('button.teacher-link')) {
+      const slotIndex = jumpSlot.dataset.jumpSlot;
+      const target = dom.scheduleBody.querySelector(`#v21DayRailWrap [data-slot-index="${slotIndex}"]`);
+      if (target) {
+        haptic();
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        dom.scheduleBody.querySelectorAll('#v21DayRailWrap .d2-slot.is-highlighted').forEach((elNode) => {
+          elNode.classList.remove('is-highlighted');
+        });
+        target.classList.add('is-highlighted');
+        setTimeout(() => target.classList.remove('is-highlighted'), 1100);
+        return;
+      }
     }
     const shift = event.target.closest('[data-week-shift]');
     if (shift) {

@@ -147,7 +147,7 @@ export function dayRail(items, { isToday = false, minutes = 0, notesOf = () => '
   slots.forEach((slot, index) => {
     const st = states[index];
     const cards = slot.items.map((item) => lessonBlock(item, { live: st === 'now', minutes, notes: notesOf(item) })).join('');
-    rows.push(`<li class="d2-slot${st ? ` is-${st}` : ''}" style="--i:${Math.min(index, 6)}">
+    rows.push(`<li class="d2-slot${st ? ` is-${st}` : ''}" data-slot-index="${index}" style="--i:${Math.min(index, 6)}">
         ${timeColumn(slot.start, slot.end, { state: st, minutes })}
         <div class="d2-cards">${cards}</div>
       </li>`);
@@ -186,73 +186,199 @@ export function pairsWord(count) {
   return `${count} пар`;
 }
 
-function spotlightKicker(item, slotIndex, state, isToday) {
+function spotlightKicker(item, slotIndex, state, isToday, waitMinutes = 0) {
   if (isToday && state === 'now') {
     return item.pair ? `Сейчас идёт · ${item.pair}-я пара` : 'Сейчас идёт';
   }
   if (item.exam) return item.type || 'Сессия';
+  if (isToday && slotIndex === 0 && waitMinutes > 0 && waitMinutes <= 180) {
+    return `До первой пары · через ${formatMinutes(waitMinutes)}`;
+  }
   if (isToday && slotIndex > 0) {
     return item.pair ? `Следующая · ${item.pair}-я пара` : 'Следующая пара';
   }
-  if (item.pair === 1) return 'Первая пара';
+  if (item.pair === 1) return isToday ? 'Первая пара сегодня' : 'Первая пара';
   return item.pair ? `${item.pair}-я пара` : (item.type || 'Занятие');
 }
 
-function spotlightEntry(item, { isNow, minutes, notes }) {
+function spotlightEntry(item, { isNow, minutes, notes, showProgress = true }) {
   const details = [item.type, item.room ? `ауд. ${item.room}` : '', item.subgroup]
     .filter(Boolean)
     .map((part) => escapeHtml(part))
     .join(' · ');
   const teacher = item.teacher ? `<div class="v21-spot-teacher teacher-names">${teacherLinks(item.teacher)}</div>` : '';
+  let bar = '';
+  if (showProgress && isNow && item.start && item.end) {
+    const from = minutesOf(item.start);
+    const to = minutesOf(item.end);
+    const fill = to > from ? Math.max(0, Math.min(1, (minutes - from) / (to - from))) : 0;
+    bar = `<div class="v21-spot-bar" aria-hidden="true"><b style="width:${(fill * 100).toFixed(1)}%"></b></div>${pairProgress(item, minutes)}`;
+  }
   return `<div class="v21-spot-entry">
       <div class="v21-spot-sub">${escapeHtml(item.subject || 'Пара')}</div>
       ${details ? `<div class="v21-spot-meta">${details}</div>` : ''}
       ${teacher}
       ${notes ? `<span class="note-chip">${escapeHtml(notes)}</span>` : ''}
-      ${isNow && item.end ? pairProgress(item, minutes) : ''}
+      ${bar}
     </div>`;
 }
 
-/** Главная карточка выбранной/текущей пары + кнопка раскрытия полной ленты дня в стиле v2.1. */
-export function daySpotlight(items, { isToday = false, minutes = 0, notesOf = () => '', heading = 'Занятия на сегодня', expanded = false } = {}) {
+function countWindows(slots) {
+  let windows = 0;
+  for (let i = 0; i < slots.length - 1; i += 1) {
+    if (!slots[i].end) continue;
+    const gap = minutesOf(slots[i + 1].start) - minutesOf(slots[i].end);
+    if (gapKind(gap) === 'window') windows += 1;
+  }
+  return windows;
+}
+
+function dayStepsMap(slots, states, isToday, activeIdx) {
+  if (slots.length < 2) return '';
+  const buttons = slots.map((slot, index) => {
+    const first = slot.items[0];
+    const st = states[index];
+    const mark = first.exam ? examMark(first) : (first.pair || index + 1);
+    const isFocus = isToday && index === activeIdx && st !== 'now';
+    const cls = ['v21-step'];
+    if (st === 'now') cls.push('is-now');
+    else if (st === 'done') cls.push('is-done');
+    else if (isFocus) cls.push('is-next');
+    const title = first.subject || 'Занятие';
+    const stateLabel = st === 'now' ? ' (идёт сейчас)' : st === 'done' ? ' (прошла)' : '';
+    const aria = `${first.pair ? `${first.pair}-я пара` : 'Занятие'}, ${slot.start || ''}, ${title}${stateLabel}`;
+    return `<button class="${cls.join(' ')}" type="button" data-jump-slot="${index}" aria-label="${escapeHtml(aria)}">
+        <span class="v21-step-num">${escapeHtml(String(mark))}</span>
+        <span class="v21-step-time">${escapeHtml(slot.start || '')}</span>
+      </button>`;
+  }).join('');
+  return `<div class="v21-day-steps" role="group" aria-label="Переход к паре">${buttons}</div>`;
+}
+
+/** Экран дня: фокус текущего момента + быстрые переходы + полное расписание на день сразу на экране. */
+export function daySpotlight(items, { isToday = false, minutes = 0, notesOf = () => '', heading = 'Занятия на сегодня' } = {}) {
   const slots = groupSlots(items);
   if (!slots.length) return '';
   const states = slots.map((slot) => slotState(slot, isToday, minutes));
-  let spotIndex = 0;
-  if (isToday) {
-    const nowIdx = states.indexOf('now');
-    const nextIdx = states.indexOf('');
-    if (nowIdx >= 0) spotIndex = nowIdx;
-    else if (nextIdx >= 0) spotIndex = nextIdx;
+  const lessons = items.filter((item) => !item.exam);
+  const exams = items.filter((item) => item.exam);
+  const firstSlot = slots[0];
+  const lastEnd = slots.reduce((acc, slot) => (slot.end && (!acc || minutesOf(slot.end) > minutesOf(acc)) ? slot.end : acc), '');
+  const span = firstSlot.start && lastEnd ? `${firstSlot.start}–${lastEnd}` : (firstSlot.start || '');
+  const summaryParts = [];
+  if (lessons.length) summaryParts.push(pairsWord(lessons.length));
+  if (exams.length) summaryParts.push(`${exams.length} ${plural(exams.length, 'зачёт', 'зачёта', 'зачётов')}`);
+  if (span) summaryParts.push(span);
+  const summaryText = summaryParts.join(' · ');
+
+  const nowIdx = isToday ? states.indexOf('now') : -1;
+  const nextIdx = isToday ? states.indexOf('') : 0;
+  const hasDone = isToday && states.some((st) => st === 'done');
+  const allDone = isToday && nowIdx < 0 && nextIdx < 0 && hasDone;
+  const inGap = isToday && nowIdx < 0 && nextIdx > 0 && slots[nextIdx - 1].end
+    && minutes >= minutesOf(slots[nextIdx - 1].end) && minutes < minutesOf(slots[nextIdx].start);
+  const beforeFirst = isToday && nowIdx < 0 && nextIdx === 0 && minutes < minutesOf(firstSlot.start);
+
+  let spotCard = '';
+  let activeStepIdx = nowIdx >= 0 ? nowIdx : nextIdx;
+
+  if (isToday && nowIdx >= 0) {
+    const slot = slots[nowIdx];
+    const timeText = slot.end ? `${slot.start}–${slot.end}` : slot.start;
+    const kicker = spotlightKicker(slot.items[0], nowIdx, 'now', true);
+    const entries = slot.items.map((item) => spotlightEntry(item, { isNow: true, minutes, notes: notesOf(item), showProgress: true })).join('');
+    const nextUp = nowIdx + 1 < slots.length ? slots[nowIdx + 1] : null;
+    const nextHintLine = nextUp
+      ? `<div class="v21-spot-meta v21-spot-next-inline">Далее в ${escapeHtml(nextUp.start)}: ${escapeHtml(nextUp.items[0].subject || 'Пара')}${nextUp.items[0].room ? ` · ауд. ${escapeHtml(nextUp.items[0].room)}` : ''}</div>`
+      : '';
+    spotCard = `<article class="v21-spot is-now" data-jump-slot="${nowIdx}">
+        <div class="v21-spot-head">
+          <div class="v21-spot-kicker"><i class="v21-live-dot" aria-hidden="true"></i>${escapeHtml(kicker)}</div>
+          <div class="v21-spot-time">${escapeHtml(timeText)}</div>
+        </div>
+        ${entries}
+        ${nextHintLine}
+      </article>`;
+  } else if (inGap) {
+    const prevSlot = slots[nextIdx - 1];
+    const nextSlot = slots[nextIdx];
+    const gapTotal = minutesOf(nextSlot.start) - minutesOf(prevSlot.end);
+    const gapLeft = minutesOf(nextSlot.start) - minutes;
+    const fill = gapTotal > 0 ? Math.max(0, Math.min(1, 1 - gapLeft / gapTotal)) : 0;
+    const nextTime = nextSlot.end ? `${nextSlot.start}–${nextSlot.end}` : nextSlot.start;
+    const entries = nextSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes, notes: notesOf(item), showProgress: false })).join('');
+    spotCard = `<article class="v21-spot is-break" data-jump-slot="${nextIdx}">
+        <div class="v21-spot-head">
+          <div class="v21-spot-kicker">${escapeHtml(gapLabel(gapTotal))} · через ${escapeHtml(formatMinutes(gapLeft))}</div>
+          <div class="v21-spot-time">${escapeHtml(nextTime)}</div>
+        </div>
+        <div class="v21-spot-bar is-accent" aria-hidden="true"><b style="width:${(fill * 100).toFixed(1)}%"></b></div>
+        <div class="v21-spot-next-label">Далее по расписанию</div>
+        ${entries}
+      </article>`;
+  } else if (beforeFirst) {
+    const wait = minutesOf(firstSlot.start) - minutes;
+    const timeText = firstSlot.end ? `${firstSlot.start}–${firstSlot.end}` : firstSlot.start;
+    const kicker = spotlightKicker(firstSlot.items[0], 0, '', true, wait);
+    const entries = firstSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes, notes: notesOf(item), showProgress: false })).join('');
+    spotCard = `<article class="v21-spot is-soon${wait > 180 ? ' is-desktop-only-spot' : ''}" data-jump-slot="0">
+        <div class="v21-spot-head">
+          <div class="v21-spot-kicker">${escapeHtml(kicker)}</div>
+          <div class="v21-spot-time">${escapeHtml(timeText)}</div>
+        </div>
+        ${entries}
+      </article>`;
+  } else if (allDone) {
+    activeStepIdx = -1;
+    spotCard = `<article class="v21-spot is-done">
+        <div class="v21-spot-head">
+          <div class="v21-spot-kicker">Пары закончились</div>
+          <div class="v21-spot-time">${escapeHtml(lastEnd ? `с ${lastEnd}` : 'Готово')}</div>
+        </div>
+        <div class="v21-spot-sub">На сегодня всё</div>
+        <div class="v21-spot-meta">${escapeHtml(lessons.length ? `${pairsWord(lessons.length)} позади · расписание дня открыто ниже` : 'Все занятия на сегодня завершены')}</div>
+      </article>`;
+  } else {
+    const windows = countWindows(slots);
+    const firstItem = firstSlot.items[0];
+    const cadence = lessons.length
+      ? `${pairsWord(lessons.length)}${windows ? ` · ${windows} ${plural(windows, 'окно', 'окна', 'окон')}` : (slots.length > 1 ? ' · без окон' : '')}`
+      : `${slots.length} ${plural(slots.length, 'событие', 'события', 'событий')}`;
+    const firstHint = [firstSlot.start ? `Первая в ${firstSlot.start}` : '', firstItem.subject, firstItem.room ? `ауд. ${firstItem.room}` : ''].filter(Boolean).join(' · ');
+    const finishHint = lastEnd ? `Окончание занятий в ${lastEnd}` : '';
+    spotCard = `<article class="v21-spot is-overview is-desktop-only-spot">
+        <div class="v21-spot-head">
+          <div class="v21-spot-kicker">Сводка дня</div>
+          <div class="v21-spot-time">${escapeHtml(span || firstSlot.start)}</div>
+        </div>
+        <div class="v21-spot-sub">${escapeHtml(cadence)}</div>
+        ${firstHint ? `<div class="v21-spot-meta v21-spot-first">${escapeHtml(firstHint)}</div>` : ''}
+        ${finishHint ? `<div class="v21-spot-meta">${escapeHtml(finishHint)}</div>` : ''}
+      </article>`;
   }
-  const slot = slots[spotIndex];
-  const st = states[spotIndex];
-  const isNow = isToday && st === 'now';
-  const firstItem = slot.items[0];
-  const kicker = spotlightKicker(firstItem, spotIndex, st, isToday);
-  const timeText = slot.end ? `${slot.start}–${slot.end}` : slot.start;
-  const entries = slot.items.map((item) => spotlightEntry(item, { isNow, minutes, notes: notesOf(item) })).join('');
-  const restCount = Math.max(0, slots.length - 1);
-  const restLabel = restCount > 0 ? 'Остальные занятия' : 'Шкала дня и детали';
-  const restHint = expanded ? 'Скрыть список' : 'Посмотреть расписание';
+
+  const remaining = isToday ? states.filter((st) => st !== 'done').length : slots.length;
+  const railMeta = isToday
+    ? (remaining > 0 ? `осталось ${remaining} из ${slots.length}` : 'день завершён')
+    : 'по порядку';
+
+  const steps = dayStepsMap(slots, states, isToday, activeStepIdx);
   const rail = dayRail(items, { isToday, minutes, notesOf });
 
   return `<div class="v21-day-grid">
       <div class="v21-day-main">
-        <h2 class="v21-sec-title">${escapeHtml(heading)}</h2>
-        <article class="v21-spot${isNow ? ' is-now' : ''}">
-          <div class="v21-spot-kicker">${isNow ? '<i class="v21-live-dot" aria-hidden="true"></i>' : ''}${escapeHtml(kicker)}</div>
-          <div class="v21-spot-time">${escapeHtml(timeText)}</div>
-          ${entries}
-        </article>
-        <button class="v21-rest" type="button" data-toggle-day-rail aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="v21DayRailWrap">
-          <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
-          <span class="v21-rest-title">${escapeHtml(restLabel)}</span>
-          <span class="v21-rest-sub">${escapeHtml(restHint)}</span>
-          <svg class="icon v21-rest-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-        </button>
+        <div class="v21-day-head">
+          <h2 class="v21-sec-title">${escapeHtml(heading)}</h2>
+          ${summaryText ? `<span class="v21-sec-meta">${escapeHtml(summaryText)}</span>` : ''}
+        </div>
+        ${spotCard}
+        ${steps}
       </div>
-      <div class="v21-rail-wrap${expanded ? ' is-open' : ''}" id="v21DayRailWrap">
+      <div class="v21-rail-wrap is-open" id="v21DayRailWrap">
+        <div class="v21-rail-head">
+          <span>Все занятия дня</span>
+          <span>${escapeHtml(railMeta)}</span>
+        </div>
         ${rail}
       </div>
     </div>`;

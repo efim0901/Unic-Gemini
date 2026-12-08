@@ -29,11 +29,10 @@ test('история изменений удалена из Mini App', () => {
   assert.ok(!html.includes('changeHistoryPanel'));
 });
 
-test('палитра БТЭУ закреплена, но сезонный режим можно выбрать', () => {
-  assert.ok(!html.includes('единая стандартная тема БТЭУ'));
-  assert.ok(!html.includes('data-theme-palette'));
-  assert.ok(!html.includes('data-appearance-mode'));
-  assert.ok(!html.includes('data-theme-color-input'));
+test('выбор палитры, режима экрана и сезонной темы доступен в профиле', () => {
+  assert.ok(html.includes('data-theme-palette="bteu"'));
+  assert.ok(html.includes('data-theme-palette="teal2026"'));
+  assert.ok(html.includes('data-appearance-mode="light"'));
   assert.ok(html.includes('data-holiday-mode="normal"'));
   assert.ok(html.includes('data-holiday-mode="auto"'));
   assert.ok(html.includes('id="holidayThemeStatus"'));

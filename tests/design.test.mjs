@@ -43,15 +43,19 @@ test('старые версии сезонных файлов удалены, в
   assets.forEach((asset) => assert.ok(existsSync(new URL(`../public/${asset}`, import.meta.url)), `${asset} подключён, но отсутствует`));
 });
 
-test('пользовательская смена темы отключена, стандарт БТЭУ закреплён', () => {
-  assert.doesNotMatch(html, /единая стандартная тема БТЭУ|Для всех пользователей установлена/);
-  assert.doesNotMatch(html, /data-theme-palette|data-appearance-mode|data-theme-color-input|data-theme-custom-save/);
+test('в профиле доступны режимы экрана, палитры с цветом 2026 года и сезонное оформление', () => {
+  assert.match(html, /data-appearance-mode="system"/);
+  assert.match(html, /data-appearance-mode="dark"/);
+  assert.match(html, /data-appearance-mode="light"/);
+  assert.match(html, /data-theme-palette="bteu"/);
+  assert.match(html, /data-theme-palette="teal2026"/);
+  assert.match(html, /id="themeSystemStatus"/);
   assert.match(html, /data-holiday-mode="normal"/);
   assert.match(html, /data-holiday-mode="auto"/);
   assert.match(html, /id="holidayThemeStatus"/);
   const theme = read('public/theme-system-v1.js');
-  assert.ok(theme.includes("appearance: 'dark', palette: 'bteu'"));
-  assert.ok(theme.includes('removeItem(APPEARANCE_KEY)'));
+  assert.ok(theme.includes("teal2026"));
+  assert.ok(theme.includes("Морской 2026"));
 });
 
 test('история изменений расписания удалена из интерфейса и API', () => {
@@ -66,8 +70,8 @@ test('в текущей теме восстановлен фирменный ф�
   assert.ok(css.includes('theme-bg-rgb'));
 });
 
-test('публичные команды темы возвращают стандартную палитру БТЭУ', () => {
+test('публичные команды темы поддерживают смену палитры и режима', () => {
   const theme = read('public/theme-system-v1.js');
-  assert.ok(theme.includes('setAppearance:setAppearance') && theme.includes('setPalette:setPalette'));
-  assert.ok(theme.includes("function setPalette() { state.appearance='dark'; state.palette='bteu';"));
+  assert.ok(theme.includes('setAppearance: setAppearance') && theme.includes('setPalette: setPalette'));
+  assert.ok(theme.includes("normalizePalette(value)"));
 });

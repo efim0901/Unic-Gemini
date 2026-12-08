@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import { callsRail, dayRail, examsList, gapKind, gapLabel, groupSlots, normalizeDesign, weekStrips } from '../public/layout-v2.js';
+import { callsRail, dayRail, daySpotlight, examsList, gapKind, gapLabel, groupSlots, normalizeDesign, weekStrips } from '../public/layout-v2.js';
 import { dayTimeline, timelineNow } from '../public/core.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -58,6 +58,32 @@ test('до начала и после конца дня — свои подпи�
   assert.match(dayRail(day, { isToday: true, minutes: at(19, 0) }), /Пары закончились[\s\S]*На сегодня всё/);
   const other = dayRail(day, { isToday: false, minutes: at(11, 10) });
   assert.doesNotMatch(other, /is-now|is-done|is-next/);
+});
+
+test('экран дня сразу показывает полное расписание дня и быстрые переходы без кнопки сворачивания', () => {
+  const live = daySpotlight(day, { isToday: true, minutes: at(11, 10), heading: 'Занятия на сегодня' });
+  assert.doesNotMatch(live, /v21-rest|data-toggle-day-rail/);
+  assert.match(live, /v21-rail-wrap is-open/);
+  assert.match(live, /v21-spot is-now/);
+  assert.match(live, /v21-spot-bar/);
+  assert.equal((live.match(/data-slot-index="/g) || []).length, 4);
+  assert.equal((live.match(/<button class="v21-step/g) || []).length, 4);
+
+  const onBreak = daySpotlight(day, { isToday: true, minutes: at(12, 35) });
+  assert.match(onBreak, /v21-spot is-break/);
+  assert.match(onBreak, /Далее по расписанию[\s\S]*Экономическая теория/);
+  assert.equal((onBreak.match(/data-slot-index="/g) || []).length, 4);
+
+  const evening = daySpotlight(day, { isToday: true, minutes: at(19, 0) });
+  assert.match(evening, /v21-spot is-done/);
+  assert.match(evening, /На сегодня всё/);
+  assert.equal((evening.match(/data-slot-index="/g) || []).length, 4);
+
+  const tomorrow = daySpotlight(day, { isToday: false, heading: 'Занятия на завтра' });
+  assert.match(tomorrow, /v21-spot is-overview is-desktop-only-spot/);
+  assert.match(tomorrow, /1 окно/);
+  assert.match(tomorrow, /Окончание занятий в 18:00/);
+  assert.equal((tomorrow.match(/data-slot-index="/g) || []).length, 4);
 });
 
 test('подгруппы одной пары попадают в один слот', () => {
@@ -124,18 +150,20 @@ test('повторная дата зачёта показывается у ка�
   assert.doesNotMatch(html, /x2-date" aria-hidden="true"/);
 });
 
-test('базовая палитра БТЭУ закрепляется до загрузки CSS', () => {
+test('базовая палитра БТЭУ применяется до загрузки CSS, переключатели тем доступны', () => {
   const source = read('public/theme-system-v1.js');
   const window = {};
   runInNewContext(source, { window, document: undefined });
   assert.equal(window.UnicTheme.getState().appearance, 'dark');
   assert.equal(window.UnicTheme.getState().palette, 'bteu');
+  assert.ok(window.UnicTheme.palettes.includes('teal2026'));
   const html = read('public/index.html');
   const head = html.slice(0, html.indexOf('</head>'));
   assert.ok(head.indexOf('localStorage.removeItem') < head.indexOf('/style.css'));
+  assert.match(html, /palette-theme-settings/);
   assert.match(html, /seasonal-theme-settings/);
-  assert.doesNotMatch(html, /Для всех пользователей установлена единая стандартная тема БТЭУ/);
-  assert.doesNotMatch(html, /data-appearance-mode|data-theme-palette|data-theme-color-input|data-theme-custom-save/);
+  assert.match(html, /data-appearance-mode="light"/);
+  assert.match(html, /data-theme-palette="teal2026"/);
   assert.ok(html.includes('theme-system-v1.css?v='));
   assert.ok(html.includes('theme-system-v1.js?v='));
   const css = read('public/theme-system-v1.css');
@@ -172,7 +200,7 @@ test('новогодняя тема адаптирована под новое �
 });
 
 
-test('попытки программно сменить тему оставляют стандарт БТЭУ', () => {
+test('смена палитры и режима сохраняется в localStorage и обновляет CSS-токены', () => {
   const source = read('public/theme-system-v1.js');
   const storage = {};
   const attributes = {};
@@ -182,6 +210,7 @@ test('попытки программно сменить тему оставля
       style: { setProperty: (key, value) => { properties[key] = value; } },
       setAttribute: (key, value) => { attributes[key] = value; },
     },
+    readyState: 'complete',
     addEventListener: () => {},
     querySelectorAll: () => [],
     querySelector: () => null,
@@ -199,12 +228,18 @@ test('попытки программно сменить тему оставля
   };
   runInNewContext(source, { window, document });
   const api = window.UnicTheme;
-  api.setPalette('rose');
+  api.setPalette('teal2026');
   api.setAppearance('light');
-  api.previewCustom({ background:'#101010', surface:'#202020', accent:'#ff0066', text:'#ffffff', muted:'#bbbbbb' });
+  assert.equal(api.getState().appearance, 'light');
+  assert.equal(api.getState().palette, 'teal2026');
+  assert.equal(attributes['data-palette'], 'teal2026');
+  assert.equal(attributes['data-effective-appearance'], 'light');
+  assert.equal(storage['unic.theme.palette.v1'], 'teal2026');
+  assert.equal(storage['unic.theme.appearance.v1'], 'light');
+  assert.ok(properties['--accent']);
+  assert.ok(properties['--theme-teal-rgb']);
+  api.reset();
   assert.equal(api.getState().appearance, 'dark');
   assert.equal(api.getState().palette, 'bteu');
-  assert.equal(attributes['data-palette'], 'bteu');
-  assert.ok(properties['--accent']);
   assert.equal(storage['unic.theme.palette.v1'], undefined);
 });

@@ -13,21 +13,38 @@
 <script>
 (function () {
   var design = 'v2';
-  try { if (localStorage.getItem('unic.design.v1') === 'classic') design = 'classic'; } catch (e) {}
-  try { ['unic.theme.appearance.v1','unic.theme.palette.v1','unic.theme.custom.v1','bteu.data.v2','unic.offline.ready.v1','unic.offline.saved-at.v1','unic.offline.persistent.v1'].forEach(function (key) { localStorage.removeItem(key); }); } catch (e) {}
-  document.documentElement.setAttribute('data-design',design);
-  document.documentElement.setAttribute('data-appearance','dark');
-  document.documentElement.setAttribute('data-effective-appearance','dark');
-  document.documentElement.setAttribute('data-palette','bteu');
+  var appearance = 'dark';
+  var palette = 'bteu';
+  try {
+    if (localStorage.getItem('unic.design.v1') === 'classic') design = 'classic';
+    var savedApp = localStorage.getItem('unic.theme.appearance.v1');
+    if (savedApp === 'system' || savedApp === 'dark' || savedApp === 'light') appearance = savedApp;
+    var savedPal = localStorage.getItem('unic.theme.palette.v1');
+    if (savedPal === 'ocean') savedPal = 'teal2026';
+    if (savedPal === 'custom' || ['bteu', 'teal2026', 'emerald', 'violet', 'rose', 'amber'].indexOf(savedPal) >= 0) palette = savedPal;
+  } catch (e) {}
+  try { ['bteu.data.v2','unic.offline.ready.v1','unic.offline.saved-at.v1','unic.offline.persistent.v1'].forEach(function (key) { localStorage.removeItem(key); }); } catch (e) {}
+  var eff = appearance;
+  if (eff === 'system') {
+    try {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (tg && (tg.colorScheme === 'light' || tg.colorScheme === 'dark')) eff = tg.colorScheme;
+      else eff = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } catch (e) { eff = 'dark'; }
+  }
+  document.documentElement.setAttribute('data-design', design);
+  document.documentElement.setAttribute('data-appearance', appearance);
+  document.documentElement.setAttribute('data-effective-appearance', eff);
+  document.documentElement.setAttribute('data-palette', palette);
 })();
 </script>
 <link rel="stylesheet" href="/style.css?v=unic-0.6.4-1">
 <link rel="stylesheet" href="/winter-edition-v8.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
-<link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-04-5">
-<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-3">
-<script src="/theme-system-v1.js?v=2026-12-04-4"></script>
+<link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-08-5">
+<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-6">
+<script src="/theme-system-v1.js?v=2026-12-08-4"></script>
 <style>
 /* стартовая заставка и экран сбоя: не зависят от style.css и работают в старых WebView (без gap/inset/var) */
 .boot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:24px;text-align:center;background:#070a14;color:#8b96b4;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
@@ -359,6 +376,71 @@
         </button>
       </div>
     </div>
+    <div class="panel theme-settings palette-theme-settings">
+      <div class="theme-settings-head">
+        <div>
+          <div class="theme-settings-title">Тема и цвета</div>
+          <p class="theme-settings-description">Режим экрана и палитры, включая цвет 2026 года Transformative Teal.</p>
+        </div>
+        <span class="theme-settings-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.7 0 2.5-1.1 2.5-2.3 0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5 0-1.3 1-2.2 2.3-2.2H18a3 3 0 0 0 3-3c0-4.1-4-7.5-9-7.5z"/></svg>
+        </span>
+      </div>
+      <div class="theme-control-group">
+        <div class="theme-control-label">Режим</div>
+        <div class="theme-appearance-grid">
+          <button class="theme-appearance-option" type="button" data-appearance-mode="system" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/></svg>
+            <strong>Авто</strong>
+          </button>
+          <button class="theme-appearance-option is-active" type="button" data-appearance-mode="dark" aria-pressed="true">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+            <strong>Тёмная</strong>
+          </button>
+          <button class="theme-appearance-option" type="button" data-appearance-mode="light" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+            <strong>Светлая</strong>
+          </button>
+        </div>
+      </div>
+      <div class="theme-control-group">
+        <div class="theme-control-label">Палитра</div>
+        <div class="theme-palette-grid">
+          <button class="theme-palette-option is-active" type="button" data-theme-palette="bteu" aria-pressed="true">
+            <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="theme-palette-copy"><strong>БТЭУ</strong><small>Сапфир</small></span>
+            <span class="theme-palette-check" aria-hidden="true">✓</span>
+          </button>
+          <button class="theme-palette-option" type="button" data-theme-palette="teal2026" aria-pressed="false">
+            <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="theme-palette-copy"><strong>Морской 2026</strong><small>Цвет 2026</small></span>
+            <span class="theme-palette-check" aria-hidden="true">✓</span>
+          </button>
+          <button class="theme-palette-option" type="button" data-theme-palette="emerald" aria-pressed="false">
+            <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="theme-palette-copy"><strong>Изумруд</strong><small>Хвойный</small></span>
+            <span class="theme-palette-check" aria-hidden="true">✓</span>
+          </button>
+          <button class="theme-palette-option" type="button" data-theme-palette="violet" aria-pressed="false">
+            <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="theme-palette-copy"><strong>Лаванда</strong><small>Космос</small></span>
+            <span class="theme-palette-check" aria-hidden="true">✓</span>
+          </button>
+          <button class="theme-palette-option" type="button" data-theme-palette="rose" aria-pressed="false">
+            <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="theme-palette-copy"><strong>Розовый кварц</strong><small>Тёплый</small></span>
+            <span class="theme-palette-check" aria-hidden="true">✓</span>
+          </button>
+          <button class="theme-palette-option" type="button" data-theme-palette="amber" aria-pressed="false">
+            <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="theme-palette-copy"><strong>Янтарь</strong><small>Золото</small></span>
+            <span class="theme-palette-check" aria-hidden="true">✓</span>
+          </button>
+        </div>
+      </div>
+      <p class="theme-settings-status" id="themeSystemStatus" role="status" aria-live="polite">Тёмная · палитра «БТЭУ».</p>
+      <button class="theme-reset" type="button" data-theme-reset hidden>Сбросить к стандарту БТЭУ</button>
+    </div>
     <div class="panel theme-settings seasonal-theme-settings">
       <div class="theme-settings-head">
         <div>
@@ -626,7 +708,7 @@
    2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
    3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
 (function () {
-  var BUNDLE = '/app.bundle.js?v=8b9eed63';
+  var BUNDLE = '/app.bundle.js?v=dfa80722';
   var byId = function (id) { return document.getElementById(id); };
   var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
 
