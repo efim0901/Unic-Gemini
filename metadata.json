@@ -1,0 +1,9 @@
+{
+  "name": "Расписание БТЭУ ПК",
+  "description": "Расписание занятий БТЭУ ПК: пары, звонки, группы ФЭУ и ФКИФ с поддержкой недель над и под чертой.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "version": "0.6.1"
+}

@@ -1,0 +1,31 @@
+name: Validate Android workflow syntax
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-build.yml"
+      - ".github/workflows/validate-android-ci.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Parse Android workflow YAML
+        shell: bash
+        run: |
+          python3 -m pip install --disable-pip-version-check pyyaml
+          python3 - <<'PY'
+          import yaml
+          from pathlib import Path
+          path = Path(".github/workflows/android-build.yml")
+          data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+          assert isinstance(data, dict), "workflow must be a YAML mapping"
+          assert "jobs" in data and "build" in data["jobs"], "missing jobs.build"
+          steps = data["jobs"]["build"].get("steps", [])
+          assert len(steps) >= 15, f"unexpected step count: {len(steps)}"
+          print(f"YAML parsed. jobs={list(data['jobs'])}; build steps={len(steps)}")
+          for step in steps:
+              assert isinstance(step, dict), f"invalid step: {step!r}"
+              assert "uses" in step or "run" in step, f"step lacks uses/run: {step!r}"
+          print("Workflow structure looks valid.")
+          PY

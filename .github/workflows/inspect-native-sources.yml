@@ -1,0 +1,32 @@
+name: Inspect native sources for full UI port
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-native-sources.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract native source
+        run: unzip -q UnicBevy-native-3.2.0-arm64.zip -d .
+      - name: Export Rust source and assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: unic-native-core-source
+          path: |
+            bevy/app/**
+            bevy/core/**
+            bevy/assets/**
+            bevy/Cargo.toml
+            bevy/Cargo.lock
+          if-no-files-found: error
+          retention-days: 3

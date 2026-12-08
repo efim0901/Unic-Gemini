@@ -1,0 +1,41 @@
+# Cloudflare Worker: бот + мини-приложение + API в одном деплое.
+# Секреты (BOT TOKEN НИКОГДА не хранится в файле):
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN
+#   npx wrangler secret put WEBHOOK_SECRET
+# После деплоя один раз зарегистрировать вебхук:
+#   https://<worker>/telegram/setup?secret=<WEBHOOK_SECRET>
+
+name = "unic"
+main = "worker/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+# Статика мини-приложения и данных лежит в ./public и раздаётся тем же Worker'ом.
+# run_worker_first: /data/* обязан проходить через Worker, чтобы расписание
+# отдавалось только с подписью Telegram, а не лежало в открытом доступе.
+# not_found_handling = "none": отсутствующие файлы честно отдают 404,
+# чтобы сломанный ассет не подменялся HTML.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "none"
+run_worker_first = ["/data/*"]
+
+# Необязательно: чат, куда пересылать жалобы и предложения.
+# Это может быть ваш личный чат с ботом (узнать id: напишите боту и откройте
+# https://api.telegram.org/bot<ТОКЕН>/getUpdates) или отдельная группа.
+# Если не задано, обращения всё равно сохраняются и доступны через
+# GET /admin/feedback?secret=<WEBHOOK_SECRET>.
+#
+# [vars]
+# FEEDBACK_CHAT_ID = "123456789"
+
+# Хранилище: выбранная группа и язык пользователей, обращения.
+# Реальный ID namespace задаётся в GitHub Secret CLOUDFLARE_BOT_KV_NAMESPACE_ID
+# и подставляется в этот файл непосредственно в CI перед публикацией.
+[[kv_namespaces]]
+binding = "BOT_KV"
+id = "REPLACE_WITH_CLOUDFLARE_BOT_KV_NAMESPACE_ID"
+
+[observability]
+enabled = false

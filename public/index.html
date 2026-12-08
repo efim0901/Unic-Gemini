@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070A14">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Расписание занятий БТЭУ ПК: пары, звонки, группы ФЭУ и ФКИФ.">
+<title>Расписание БТЭУ ПК</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<script>
+(function () {
+  var design = 'v2';
+  try { if (localStorage.getItem('unic.design.v1') === 'classic') design = 'classic'; } catch (e) {}
+  try { ['unic.theme.appearance.v1','unic.theme.palette.v1','unic.theme.custom.v1','bteu.data.v2','unic.offline.ready.v1','unic.offline.saved-at.v1','unic.offline.persistent.v1'].forEach(function (key) { localStorage.removeItem(key); }); } catch (e) {}
+  document.documentElement.setAttribute('data-design',design);
+  document.documentElement.setAttribute('data-appearance','dark');
+  document.documentElement.setAttribute('data-effective-appearance','dark');
+  document.documentElement.setAttribute('data-palette','bteu');
+})();
+</script>
+<link rel="stylesheet" href="/style.css?v=unic-0.6.4-1">
+<link rel="stylesheet" href="/winter-edition-v8.css?v=2026-12-01-3">
+<link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
+<link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
+<link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-04-5">
+<script src="/theme-system-v1.js?v=2026-12-04-4"></script>
+<style>
+/* стартовая заставка и экран сбоя: не зависят от style.css и работают в старых WebView (без gap/inset/var) */
+.boot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:24px;text-align:center;background:#070a14;color:#8b96b4;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.boot-spin{width:34px;height:34px;border:3px solid rgba(139,150,180,.25);border-top-color:#6d97ff;border-radius:50%;-webkit-animation:bootspin .9s linear infinite;animation:bootspin .9s linear infinite}
+@-webkit-keyframes bootspin{to{-webkit-transform:rotate(360deg)}}@keyframes bootspin{to{transform:rotate(360deg)}}
+.boot-text{margin:14px 0 0}
+.boot-err{max-width:340px}.boot-err b{display:block;margin-bottom:8px;color:#e8ecf8;font-size:19px}
+.boot-err p{margin:0 0 8px}.boot-err small{display:block;margin-bottom:16px;opacity:.7;word-break:break-word}
+.boot-err button{padding:12px 24px;border:0;border-radius:12px;background:#6d97ff;color:#fff;font-size:15px;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- Стартовая заставка. Убирается из app.js (markReady). Если приложение не запустилось — сторожок ниже покажет причину. -->
+<div class="boot" id="boot" role="status">
+  <div class="boot-spin" id="bootSpin"></div>
+  <p class="boot-text" id="bootText">Загружаю расписание…</p>
+  <div class="boot-err" id="bootErr" style="display:none">
+    <b id="bootErrTitle"></b>
+    <p id="bootErrText"></p>
+    <small id="bootErrInfo"></small>
+    <button type="button" id="bootReload">Обновить</button>
+  </div>
+</div>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-teacher" viewBox="0 0 24 24"><path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5z"/><path d="M7 11v5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-5"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-grad" viewBox="0 0 24 24"><path d="M2.5 8.5 12 4l9.5 4.5L12 13 2.5 8.5z"/><path d="M6 10.6V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.4"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.6 2.1-2.6 3.6"/><path d="M12 17.2h.01"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.3 1.3"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.3-1.3"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H19v5H6.5A2.5 2.5 0 0 1 4 18.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.8 9.5 17 19 7"/></symbol>
+  <symbol id="i-exam" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="3"/><path d="M9.5 4.5V3h5v1.5M8.8 13.2l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.6h.01"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.7 3.6 5.7 3.6 9s-1.2 6.3-3.6 9c-2.4-2.7-3.6-5.7-3.6-9S9.6 5.7 12 3z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 5.5 8-5.5"/></symbol>
+  <symbol id="i-plus-square" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M12 9.2v5.6M9.2 12h5.6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <div class="data-warning" id="dataWarning" role="status" aria-live="polite" hidden></div>
+
+  <!-- ============ ОТКРЫТО ВНЕ TELEGRAM ============ -->
+  <section class="screen" id="screen-gate" hidden>
+    <div class="gate">
+      <span class="gate-icon"><svg class="icon"><use href="#i-alert"/></svg></span>
+      <h1 class="gate-title" id="gateTitle">Откройте через Telegram</h1>
+      <p class="gate-text" id="gateMessage">
+        Расписание доступно только в мини-приложении Telegram.
+        Эта страница открыта в обычном браузере, поэтому данные не загружены.
+      </p>
+      <p class="gate-text" id="gateHint">
+        Вернитесь в чат с ботом и откройте приложение кнопкой меню
+        слева от поля ввода — там всё заработает.
+      </p>
+      <button class="button button-primary" id="gateRetry" type="button" style="margin-top:6px;max-width:240px" hidden><span>Обновить</span></button>
+    </div>
+  </section>
+
+  <!-- ============ ВЫБОР ФАКУЛЬТЕТА И ГРУППЫ ============ -->
+  <section class="screen" id="screen-picker" hidden>
+    <div class="holiday-banner" data-holiday-banner aria-label="Новогоднее оформление" hidden>
+      <div class="holiday-snow" aria-hidden="true"></div>
+      <div class="holiday-banner-glow" aria-hidden="true"></div>
+      <div class="holiday-copy">
+        <span class="holiday-kicker"><span class="holiday-star">✦</span> С ПРАЗДНИКОМ</span>
+        <strong data-holiday="title">Пусть зима будет яркой</strong>
+        <span class="holiday-text" data-holiday="text"></span>
+        <span class="holiday-extra" data-holiday="extra" hidden></span>
+        <span class="holiday-count"><b data-holiday="num"></b><span data-holiday="label"></span></span>
+      </div>
+      <button class="holiday-toggle" type="button" data-holiday-toggle aria-expanded="true" aria-label="Свернуть поздравление">
+        <svg class="icon icon-sm"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div class="holiday-ornament" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M20 7 4 17M9 4l3 3 3-3M9 20l3-3 3 3"/></svg></div>
+      <div class="holiday-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="picker">
+      <span class="pill pill-gold" id="pickerSemester">1 семестр 2026/2027</span>
+      <h1 class="picker-title">Расписание БТЭУ&nbsp;ПК</h1>
+      <p class="picker-sub">Выберите факультет и группу</p>
+      <p class="dns-warning" hidden>⚠️ Если расписание не загружается, отключите «Частный DNS» (AdGuard, Intra, NextDNS) или VPN.</p>
+
+      <div class="panel">
+        <div class="panel-label">Факультет</div>
+        <div class="faculty-grid" id="facultyGrid"></div>
+
+        <div class="panel-label panel-label-gap">Группа</div>
+        <label class="g2-search" hidden>
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="groupSearch" type="search" placeholder="Найти группу, например П-11" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Поиск группы">
+        </label>
+        <div class="chip-grid" id="groupGrid"></div>
+        <p class="panel-hint" id="groupHint">Сначала выберите факультет</p>
+
+        <div id="langBlock" hidden>
+          <div class="panel-label panel-label-gap">Язык</div>
+          <div class="chip-grid" id="langGrid"></div>
+          <p class="panel-hint">
+            У группы есть отдельные занятия языкового потока. Выберите свой —
+            остальные языки в расписании показываться не будут.
+          </p>
+        </div>
+      </div>
+
+      <button class="button button-primary" id="pickerConfirm" type="button" disabled>
+        <span>Показать расписание</span>
+        <svg class="icon"><use href="#i-chevron-right"/></svg>
+      </button>
+      <p class="picker-foot">Данные: bteu.by · стабильное расписание</p>
+    </div>
+  </section>
+
+  <!-- ============ РАСПИСАНИЕ ============ -->
+  <section class="screen" id="screen-schedule" hidden>
+    <div class="holiday-banner" data-holiday-banner aria-label="Новогоднее оформление" hidden>
+      <div class="holiday-snow" aria-hidden="true"></div>
+      <div class="holiday-banner-glow" aria-hidden="true"></div>
+      <div class="holiday-copy">
+        <span class="holiday-kicker"><span class="holiday-star">✦</span> С ПРАЗДНИКОМ</span>
+        <strong data-holiday="title">Пусть зима будет яркой</strong>
+        <span class="holiday-text" data-holiday="text"></span>
+        <span class="holiday-extra" data-holiday="extra" hidden></span>
+        <span class="holiday-count"><b data-holiday="num"></b><span data-holiday="label"></span></span>
+      </div>
+      <button class="holiday-toggle" type="button" data-holiday-toggle aria-expanded="true" aria-label="Свернуть поздравление">
+        <svg class="icon icon-sm"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div class="holiday-ornament" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M20 7 4 17M9 4l3 3 3-3M9 20l3-3 3 3"/></svg></div>
+      <div class="holiday-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <header class="topbar">
+      <button class="group-pill" id="groupPill" type="button">
+        <svg class="icon icon-sm"><use href="#i-grad"/></svg>
+        <span id="groupPillText">Группа</span>
+        <svg class="icon icon-sm chevron"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div class="segmented" id="viewSwitch" role="tablist">
+        <span class="segmented-thumb" id="viewSwitchThumb" aria-hidden="true"></span>
+        <button class="segmented-item is-active" data-view="day" type="button" role="tab" aria-selected="true">День</button>
+        <button class="segmented-item" data-view="week" type="button" role="tab" aria-selected="false" tabindex="-1">Неделя</button>
+      </div>
+    </header>
+
+    <div class="datebar" id="dateNav">
+      <button class="icon-button" id="prevDay" type="button" aria-label="Предыдущий день">
+        <svg class="icon"><use href="#i-chevron-left"/></svg>
+      </button>
+      <button class="date-title" id="dateTitle" type="button">
+        <span class="date-main" id="dateMain">—</span>
+        <span class="date-sub" id="dateSub">—</span>
+      </button>
+      <button class="icon-button" id="nextDay" type="button" aria-label="Следующий день">
+        <svg class="icon"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+
+    <div class="quick-row" id="quickRow">
+      <button class="quick-chip" data-quick="today" type="button">Сегодня</button>
+      <button class="quick-chip" data-quick="tomorrow" type="button">Завтра</button>
+      <button class="quick-chip quick-chip-date" data-calendar-open type="button" aria-label="Открыть календарь">
+        <svg class="icon icon-sm"><use href="#i-calendar"/></svg>
+        <span>Дата</span>
+      </button>
+    </div>
+
+    <div id="liveCard"></div>
+    <div class="tl tl-day" id="dayTimeline" hidden></div>
+    <div id="scheduleBody" class="stack"></div>
+  </section>
+
+  <!-- ============ ЗВОНКИ ============ -->
+  <section class="screen" id="screen-calls" hidden>
+    <div class="screen-head">
+      <h1 class="screen-title">Расписание звонков</h1>
+      <p class="screen-sub">Пары и перерывы БТЭУ&nbsp;ПК</p>
+    </div>
+    <div class="tl" id="callsTimeline"></div>
+    <div class="stack" id="callsBody"></div>
+  </section>
+
+  <!-- ============ ЗАЧЁТЫ ============ -->
+  <section class="screen" id="screen-exams" hidden>
+    <div class="screen-head">
+      <h1 class="screen-title">Зачёты и защиты</h1>
+      <p class="screen-sub" id="examsSub">Предстоящие события выбранной группы</p>
+    </div>
+    <div id="examsBody" class="stack"></div>
+  </section>
+
+  <!-- ============ ПРОФИЛЬ ============ -->
+  <section class="screen" id="screen-profile" hidden>
+    <div class="screen-head">
+      <h1 class="screen-title">Профиль</h1>
+      <p class="screen-sub">Группа, звонки и полезные ссылки</p>
+    </div>
+    <p class="dns-warning" hidden>⚠️ Если расписание не загружается, отключите «Частный DNS» (AdGuard, Intra, NextDNS) или VPN.</p>
+    <h2 class="section-title profile-settings-title"><svg class="icon icon-sm"><use href="#i-user"/></svg>Настройки</h2>
+    <div class="profile-settings-stack">
+<div class="panel panel-tight">
+      <button class="row" id="rowGroup" type="button">
+        <span class="row-icon tone-blue"><svg class="icon"><use href="#i-grad"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Моя группа</span>
+          <span class="row-sub" id="profileGroupSub">не выбрана</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
+      </button>
+      <button class="row" id="rowLang" type="button">
+        <span class="row-icon tone-gold"><svg class="icon"><use href="#i-lang"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Мой язык</span>
+          <span class="row-sub" id="profileLangSub">не выбран</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+<div class="panel theme-settings design-settings">
+      <div class="theme-settings-head">
+        <div>
+          <div class="theme-settings-title">Макет интерфейса</div>
+          <p class="theme-settings-description">Как показывать расписание, неделю и звонки.</p>
+        </div>
+        <span class="theme-settings-mark design-settings-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M6 4v16"/><circle cx="6" cy="7" r="1.6"/><circle cx="6" cy="16" r="1.6"/><rect x="10" y="4.5" width="10" height="5" rx="1.8"/><rect x="10" y="13.5" width="10" height="5" rx="1.8"/></svg>
+        </span>
+      </div>
+      <div class="theme-mode-list">
+        <button class="theme-mode is-active" type="button" data-design-mode="v2" aria-pressed="true">
+          <span class="theme-mode-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 4v16"/><circle cx="6" cy="7" r="1.6"/><circle cx="6" cy="16" r="1.6"/><rect x="10" y="4.5" width="10" height="5" rx="1.8"/><rect x="10" y="13.5" width="10" height="5" rx="1.8"/></svg>
+          </span>
+          <span class="theme-mode-copy"><strong>Новое</strong><small>Лента дня, неделя списком, цвета БТЭУ</small></span>
+          <span class="theme-mode-state" aria-hidden="true">✓</span>
+        </button>
+        <button class="theme-mode" type="button" data-design-mode="classic" aria-pressed="false">
+          <span class="theme-mode-icon theme-mode-icon-muted" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2.4"/><rect x="4" y="13" width="16" height="7" rx="2.4"/></svg>
+          </span>
+          <span class="theme-mode-copy"><strong>Классическое</strong><small>Карточки пар, как раньше</small></span>
+          <span class="theme-mode-state" aria-hidden="true">✓</span>
+        </button>
+      </div>
+    </div>
+    <div class="panel theme-settings seasonal-theme-settings">
+      <div class="theme-settings-head">
+        <div>
+          <div class="theme-settings-title">Сезонное оформление</div>
+          <p class="theme-settings-description">Выберите обычную тему или автоматическое сезонное оформление.</p>
+        </div>
+        <span class="theme-settings-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M8.5 3.8 12 7l3.5-3.2M8.5 20.2 12 17l3.5 3.2"/></svg>
+        </span>
+      </div>
+      <div class="theme-mode-list seasonal-theme-list">
+        <button class="theme-mode" type="button" data-holiday-mode="normal" aria-pressed="false">
+          <span class="theme-mode-icon theme-mode-icon-muted" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+          </span>
+          <span class="theme-mode-copy"><strong>Обычная</strong><small>Без сезонного оформления</small></span>
+          <span class="theme-mode-state" aria-hidden="true">✓</span>
+        </button>
+        <button class="theme-mode is-active" type="button" data-holiday-mode="auto" aria-pressed="true">
+          <span class="theme-mode-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18M12 13v4l2.5 1"/></svg>
+          </span>
+          <span class="theme-mode-copy"><strong>Автоматически</strong><small>Сезонное оформление по календарю</small></span>
+          <span class="theme-mode-state" aria-hidden="true">✓</span>
+        </button>
+      </div>
+      <p class="theme-settings-status" id="holidayThemeStatus" role="status" aria-live="polite">Автоматический режим выбран.</p>
+    </div>
+<div class="panel panel-tight">
+      <button class="row" id="rowHomeScreen" type="button">
+        <span class="row-icon tone-blue"><svg class="icon"><use href="#i-plus-square"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Расписание на главном экране</span>
+          <span class="row-sub" id="homeScreenSub">Открывайте его одним нажатием</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+    </div>
+
+    <h2 class="section-title"><svg class="icon icon-sm"><use href="#i-calendar"/></svg>Расписание</h2>
+    <div class="tiles">
+      <button class="tile" id="rowWeek" type="button">
+        <span class="tile-icon tone-blue"><svg class="icon"><use href="#i-calendar"/></svg></span>
+        <span class="tile-title">Неделя</span>
+        <span class="tile-sub" id="profileWeekSub">Понедельник — суббота</span>
+      </button>
+      <button class="tile" id="rowCalls" type="button">
+        <span class="tile-icon tone-gold"><svg class="icon"><use href="#i-clock"/></svg></span>
+        <span class="tile-title">Звонки</span>
+        <span class="tile-sub">7 пар · перерывы 12:25 и 18:00</span>
+      </button>
+    </div>
+
+    <h2 class="section-title"><svg class="icon icon-sm"><use href="#i-link"/></svg>Полезные ссылки</h2>
+    <div class="panel panel-tight">
+      <a class="row" href="https://bteu.by/" target="_blank" rel="noopener">
+        <span class="row-icon tone-blue"><svg class="icon"><use href="#i-book"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Официальный сайт БТЭУ ПК</span>
+          <span class="row-sub">bteu.by</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-external"/></svg>
+      </a>
+      <a class="row" href="https://dot.i-bteu.by/" target="_blank" rel="noopener">
+        <span class="row-icon tone-blue"><svg class="icon"><use href="#i-grad"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Образовательный портал БТЭУ</span>
+          <span class="row-sub">dot.i-bteu.by</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-external"/></svg>
+      </a>
+      <a class="row" href="https://bteu.by/studentu/obrazovanie-i-praktika/raspisanie-zanyatij/" target="_blank" rel="noopener">
+        <span class="row-icon tone-gold"><svg class="icon"><use href="#i-link"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Стабильное расписание на сайте</span>
+          <span class="row-sub">первоисточник данных</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-external"/></svg>
+      </a>
+    </div>
+
+    <h2 class="section-title"><svg class="icon icon-sm"><use href="#i-help"/></svg>Вопросы и ответы</h2>
+    <div class="panel" id="faqPanel"></div>
+
+    <h2 class="section-title"><svg class="icon icon-sm"><use href="#i-mail"/></svg>Обратная связь</h2>
+    <div class="panel panel-tight">
+      <button class="row" id="rowFeedback" type="button">
+        <span class="row-icon tone-blue"><svg class="icon"><use href="#i-mail"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Жалоба или предложение</span>
+          <span class="row-sub">Ошибка в расписании, идея, что улучшить</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+
+    <p class="footer-note" id="footerNote"></p>
+    <div class="easter-egg-counter" id="easterEggCounter" hidden aria-live="polite">
+      <div class="easter-egg-counter-head">
+        <span class="easter-egg-counter-icon" aria-hidden="true">✦</span>
+        <span class="easter-egg-counter-copy">
+          <strong>Юники</strong>
+          <small id="easterEggHint">Найди все 6 Юников — они спрятаны в приложении.</small>
+        </span>
+        <span class="easter-egg-counter-value" id="easterEggCount">0 / 1</span>
+      </div>
+      <div class="easter-egg-progress" aria-hidden="true"><span id="easterEggProgress"></span></div>
+    </div>
+    <div class="tabbar-spacer"></div>
+  </section>
+
+  <!-- ============ ОБРАТНАЯ СВЯЗЬ ============ -->
+  <section class="screen" id="screen-feedback" hidden>
+    <div class="fb-head">
+      <span class="row-icon tone-blue fb-head-icon"><svg class="icon"><use href="#i-mail"/></svg></span>
+      <div class="fb-head-text">
+        <h1 class="screen-title">Обратная связь</h1>
+        <p class="screen-sub">Расскажите, что можно улучшить</p>
+      </div>
+    </div>
+
+    <div class="panel-label">Тема обращения</div>
+    <div class="topic-grid" id="topicGrid"></div>
+
+    <div class="fb-label-row">
+      <span class="panel-label">Сообщение</span>
+      <span class="fb-counter" id="feedbackCounter">0/2000</span>
+    </div>
+    <textarea id="feedbackText" class="textarea" rows="6" maxlength="2000"
+      placeholder="Опишите вопрос или проблему"></textarea>
+
+    <div class="switch-row">
+      <span class="row-text">
+        <span class="row-title">Хочу получить ответ</span>
+        <span class="row-sub">Автор проекта сможет связаться с вами</span>
+      </span>
+      <button class="switch" id="feedbackReplySwitch" type="button" role="switch"
+        aria-checked="false" aria-label="Хочу получить ответ">
+        <span class="switch-knob"></span>
+      </button>
+    </div>
+
+    <div id="feedbackContactWrap" hidden>
+      <input id="feedbackContact" class="input" type="text" maxlength="120"
+        placeholder="@username или почта">
+      <p class="panel-hint">
+        Без контакта обращение полностью анонимное: ваше имя и профиль Telegram не передаются.
+      </p>
+    </div>
+
+    <button class="button button-primary" id="feedbackSend" type="button" disabled>
+      <svg class="icon"><use href="#i-send"/></svg>
+      <span>Отправить</span>
+    </button>
+    <p class="footer-note fb-status" id="feedbackStatus"></p>
+    <div class="tabbar-spacer"></div>
+  </section>
+
+  <!-- ============ НИЖНЯЯ НАВИГАЦИЯ ============ -->
+  <nav class="tabbar" id="tabbar" aria-label="Основная навигация">
+    <span class="tabbar-glider" id="tabbarGlider" aria-hidden="true"></span>
+    <button class="tabbar-item is-active" data-target="schedule" type="button" aria-current="page" aria-controls="screen-schedule">
+      <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+      <span class="tabbar-label">Расписание</span>
+    </button>
+    <button class="tabbar-item" data-target="calls" type="button" aria-controls="screen-calls">
+      <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
+      <span class="tabbar-label">Звонки</span>
+    </button>
+    <button class="tabbar-item" data-target="exams" type="button" aria-controls="screen-exams" aria-label="Зачёты и защиты">
+      <svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg>
+      <span class="tabbar-label">Зачёты</span>
+    </button>
+    <button class="tabbar-item" data-target="profile" type="button" aria-controls="screen-profile">
+      <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+      <span class="tabbar-label">Профиль</span>
+    </button>
+  </nav>
+
+</div>
+
+
+<!-- ============ КАСТОМНЫЙ КАЛЕНДАРЬ ============ -->
+<div class="calendar-backdrop" id="datePickerBackdrop" hidden>
+  <section class="calendar-sheet" role="dialog" aria-modal="true" aria-labelledby="datePickerTitle">
+    <div class="calendar-heading">
+      <span class="row-icon tone-blue calendar-heading-icon"><svg class="icon"><use href="#i-calendar"/></svg></span>
+      <div class="calendar-heading-copy">
+        <span class="calendar-eyebrow">РАСПИСАНИЕ UNIC</span>
+        <h2 class="calendar-title" id="datePickerTitle">Выбор даты</h2>
+      </div>
+      <button class="calendar-close" id="datePickerClose" type="button" aria-label="Закрыть календарь">
+        <svg class="icon icon-sm"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="calendar-monthbar">
+      <button class="calendar-month-button" id="datePickerPrev" type="button" aria-label="Предыдущий месяц"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
+      <div class="calendar-month" id="datePickerMonth" aria-live="polite">Ноябрь 2026</div>
+      <button class="calendar-month-button" id="datePickerNext" type="button" aria-label="Следующий месяц"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+    </div>
+    <div class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+    <div class="calendar-grid" id="datePickerGrid" aria-label="Дни месяца"></div>
+    <p class="cal2-legend" aria-hidden="true"><span class="cal2-l-pairs"><i></i><i></i><i></i></span>число пар<span class="cal2-l-exam"><i></i></span>зачёт или консультация</p>
+    <div class="calendar-footer">
+      <div class="calendar-selected">
+        <span class="calendar-selected-icon"><svg class="icon icon-sm"><use href="#i-calendar"/></svg></span>
+        <div class="calendar-selected-copy"><span class="calendar-selected-caption">ВЫБРАННАЯ ДАТА</span><strong id="datePickerSelected">—</strong></div>
+      </div>
+      <div class="calendar-footer-actions">
+        <button class="calendar-today-button" id="datePickerToday" type="button">Сегодня</button>
+        <button class="button button-primary calendar-confirm" id="datePickerConfirm" type="button">Выбрать дату</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ НИЖНЯЯ ШТОРКА С ПОДСКАЗКОЙ ============ -->
+<div class="sheet-backdrop" id="sheetBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="sheet-close" id="sheetClose" type="button" aria-label="Закрыть">
+      <svg class="icon icon-sm"><use href="#i-close"/></svg>
+    </button>
+    <span class="row-icon tone-blue sheet-icon"><svg class="icon"><use href="#i-plus-square"/></svg></span>
+    <h2 class="sheet-title" id="sheetTitle">Ярлык на главном экране</h2>
+    <ol class="sheet-steps">
+      <li>Нажмите <b>⋮</b> (Android) или <b>⋯</b> (iOS) в правом верхнем углу мини-приложения.</li>
+      <li>Выберите пункт <b>«Добавить на главный экран»</b>.</li>
+      <li>Ярлык появится рядом с другими приложениями — расписание будет открываться одним нажатием.</li>
+    </ol>
+    <button class="button button-primary" id="sheetOk" type="button"><span>Понятно</span></button>
+  </div>
+</div>
+
+<!-- ============ ШТОРКА: РАСПИСАНИЕ ПРЕПОДАВАТЕЛЯ ============ -->
+<div class="sheet-backdrop" id="teacherBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="teacherTitle">
+    <button class="sheet-close" id="teacherClose" type="button" aria-label="Закрыть">
+      <svg class="icon icon-sm"><use href="#i-close"/></svg>
+    </button>
+    <span class="row-icon tone-blue sheet-icon"><svg class="icon"><use href="#i-teacher"/></svg></span>
+    <h2 class="sheet-title" id="teacherTitle"></h2>
+    <div class="teacher-body" id="teacherBody"></div>
+  </div>
+</div>
+
+<script>
+/* Загрузчик и сторожок. Классический ES5-скрипт: исполняется даже там, где приложение (современный JS) не запустится.
+   1) подгружает Telegram SDK, но ждёт его не дольше 4 секунд (иначе медленный telegram.org вешал запуск);
+   2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
+   3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
+(function () {
+  var BUNDLE = '/app.bundle.js?v=11bd276e';
+  var byId = function (id) { return document.getElementById(id); };
+  var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
+
+  function fail(title, text, info) {
+    if (window.__bteuReady) return;
+    try { if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.ready(); } catch (e) {}
+    byId('bootSpin').style.display = 'none';
+    byId('bootText').style.display = 'none';
+    byId('bootErrTitle').textContent = title;
+    byId('bootErrText').textContent = text;
+    byId('bootErrInfo').textContent = (chrome ? 'WebView: Chrome ' + chrome + '. ' : '') + (info || '');
+    byId('bootErr').style.display = 'block';
+  }
+  window.__bteuFail = fail;
+  byId('bootReload').onclick = function () { location.reload(); };
+
+  function oldWebView() {
+    fail('Приложение не запустилось',
+      'Похоже, на устройстве устаревшая версия Android System WebView. Обновите «Android System WebView» и «Google Chrome» в Google Play и откройте приложение снова.',
+      'Если обновить нельзя — напишите об этом боту через «Жалоба или идея».');
+  }
+
+  window.addEventListener('error', function (event) {
+    if (window.__bteuReady || window.__bteuBoot) return;
+    if (event.target && event.target !== window) return; // ошибки загрузки ресурсов обрабатываются отдельно
+    if (!event.filename || /app\.bundle\.js/.test(event.filename)) oldWebView();
+  }, true);
+  window.addEventListener('unhandledrejection', function (event) {
+    if (window.__bteuReady) return;
+    fail('Не удалось запустить приложение', 'Закройте мини-приложение и откройте его заново.', String((event.reason && event.reason.message) || event.reason || '').slice(0, 120));
+  });
+  setTimeout(function () {
+    if (window.__bteuReady) return;
+    if (!window.__bteuBoot) oldWebView();
+    else fail('Сервер долго отвечает', 'Проверьте интернет и нажмите «Обновить». Если не помогает, отключите «Частный DNS» или VPN и откройте приложение заново.', '');
+  }, 25000);
+
+  function startApp() {
+    var script = document.createElement('script');
+    script.src = BUNDLE;
+    script.onerror = function () { fail('Не удалось загрузить приложение', 'Проверьте интернет, личный DNS и VPN, затем нажмите «Обновить».', ''); };
+    document.body.appendChild(script);
+  }
+  function afterSdk() {
+    try { if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.ready(); } catch (e) {}
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
+    else startApp();
+  }
+  var sdkDone = false;
+  function sdkNext() { if (sdkDone) return; sdkDone = true; afterSdk(); }
+  var sdk = document.createElement('script');
+  sdk.src = 'https://telegram.org/js/telegram-web-app.js';
+  sdk.onload = sdkNext;
+  sdk.onerror = sdkNext;
+  document.head.appendChild(sdk);
+  setTimeout(sdkNext, 4000);
+})();
+</script>
+<script src="/newyear-v7.js?v=2026-12-01-2"></script>
+<!-- Unic 0.6.1 offline shell asset marker -->
+</body>
+</html>

@@ -1,0 +1,73 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const html = read('public/index.html');
+const app = read('public/app.js');
+
+test('шкала шрифтов: не мельче 11px и не больше 11 размеров во всех стилях', () => {
+  const sizes = new Set();
+  for (const file of ['public/style.css', 'public/winter-edition-v8.css', 'public/motion-v2.css', 'public/design-v2.css']) {
+    for (const m of read(file).matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) sizes.add(Number(m[1]));
+  }
+  assert.ok(Math.min(...sizes) >= 11, `минимальный кегль ${Math.min(...sizes)}px`);
+  assert.ok(sizes.size <= 11, `размеров шрифта: ${[...sizes].sort((a, b) => a - b).join(', ')}`);
+});
+
+test('таббар подписан, у «Зачётов» своя иконка', () => {
+  const nav = html.slice(html.indexOf('<nav class="tabbar"'), html.indexOf('</nav>'));
+  for (const label of ['Расписание', 'Звонки', 'Зачёты', 'Профиль']) {
+    assert.match(nav, new RegExp(`<span class="tabbar-label">${label}</span>`));
+  }
+  assert.match(nav, /#i-exam/);
+  assert.match(html, /<symbol id="i-exam"/);
+});
+
+test('у переключателя «День / Неделя» скользящая подложка', () => {
+  assert.match(html, /id="viewSwitchThumb"/);
+  assert.match(app, /function moveViewThumb\(/);
+  assert.match(read('public/style.css'), /\.segmented-thumb \{/);
+});
+
+test('подзаголовок «Зачётов» не дублируется внутри списка', () => {
+  assert.match(html, /id="examsSub"/);
+  assert.doesNotMatch(app, /examsBody\.innerHTML = `<p class="screen-sub">/);
+});
+
+test('старые версии сезонных файлов удалены, в HTML подключены только актуальные', () => {
+  for (const file of ['winter-edition.css', 'winter-edition-v7.css', 'newyear.js', 'newyear-v6.js', 'motion-v1.css']) {
+    assert.equal(existsSync(new URL(`../public/${file}`, import.meta.url)), false, `${file} должен быть удалён`);
+  }
+  const assets = [...html.matchAll(/(?:href|src)="\/([\w.-]+\.(?:css|js))\?/g)].map((m) => m[1]);
+  assets.forEach((asset) => assert.ok(existsSync(new URL(`../public/${asset}`, import.meta.url)), `${asset} подключён, но отсутствует`));
+});
+
+test('пользовательская смена темы отключена, стандарт БТЭУ закреплён', () => {
+  assert.doesNotMatch(html, /единая стандартная тема БТЭУ|Для всех пользователей установлена/);
+  assert.doesNotMatch(html, /data-theme-palette|data-appearance-mode|data-theme-color-input|data-theme-custom-save/);
+  assert.match(html, /data-holiday-mode="normal"/);
+  assert.match(html, /data-holiday-mode="auto"/);
+  assert.match(html, /id="holidayThemeStatus"/);
+  const theme = read('public/theme-system-v1.js');
+  assert.ok(theme.includes("appearance: 'dark', palette: 'bteu'"));
+  assert.ok(theme.includes('removeItem(APPEARANCE_KEY)'));
+});
+
+test('история изменений расписания удалена из интерфейса и API', () => {
+  assert.doesNotMatch(html, /История изменений|rowChanges|changeHistoryPanel/);
+  const worker = read('worker/index.js');
+  assert.ok(!worker.includes('apiChanges') && !worker.includes('syncScheduleChanges') && !worker.includes('/api/changes'));
+});
+
+test('в текущей теме восстановлен фирменный фоновый слой', () => {
+  const css = read('public/theme-system-v1.css');
+  assert.ok(css.includes("url('/bg.webp')"));
+  assert.ok(css.includes('theme-bg-rgb'));
+});
+
+test('публичные команды темы возвращают стандартную палитру БТЭУ', () => {
+  const theme = read('public/theme-system-v1.js');
+  assert.ok(theme.includes('setAppearance:setAppearance') && theme.includes('setPalette:setPalette'));
+  assert.ok(theme.includes("function setPalette() { state.appearance='dark'; state.palette='bteu';"));
+});

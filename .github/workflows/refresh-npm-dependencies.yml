@@ -1,0 +1,62 @@
+name: Refresh npm dependencies
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/refresh-npm-dependencies.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: unic-refresh-npm-dependencies
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Update Wrangler lockfile and verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '26.14.0'
+          cache: npm
+
+      - name: Update Wrangler to current stable
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm pkg set 'devDependencies.wrangler=4.170.0'
+          npm install --package-lock-only --no-audit --no-fund
+          node -e "const p=require('./package-lock.json'); if(p.packages['node_modules/wrangler']?.version!=='4.170.0') process.exit(1)"
+          npm ci --no-audit --no-fund
+          npm test
+          npx wrangler --version
+
+      - name: Commit refreshed lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "Wrangler package and lockfile already current."
+          else
+            git commit -m "build: update Wrangler to 4.170.0 on Node 26 LTS"
+            git push origin HEAD:main
+          fi
+
+      - name: Dispatch verified Cloudflare deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cloudflare-deploy.yml --ref main
