@@ -1196,7 +1196,8 @@ html[data-design="v2"] .v21-spot-teacher {
 html[data-design="v2"] .v21-spot-teacher .teacher-link {
   color: var(--accent-strong);
   font-weight: 500;
-  min-height: 36px;
+  min-height: 40px;
+  padding: 4px 2px;
   display: inline-flex;
   align-items: center;
 }
@@ -1463,8 +1464,8 @@ html[data-design="v2"] .w2-head {
 }
 
 html[data-design="v2"] .w2-head .icon-button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
 }
 
@@ -2100,47 +2101,319 @@ html[data-design="v2"] .tabbar-spacer {
   height: 118px;
 }
 
-/* ── Modals, Calendar Sheet, Teacher Popup & 3D Badges ── */
-html[data-design="v2"] .calendar-sheet,
-html[data-design="v2"] .sheet {
-  border-radius: 30px 30px 0 0;
-  border-color: var(--glass-clear-border) !important;
-  background:
-    radial-gradient(ellipse at 90% 0%, rgba(var(--theme-accent-rgb, 61, 126, 230), 0.22), transparent 44%),
-    linear-gradient(
-      165deg,
-      rgba(var(--theme-surface-rgb, 17, 27, 46), 0.96) 0%,
-      var(--bg) 100%
-    ) !important;
-  box-shadow:
-    inset 0 1px 1px var(--glass-spec-line),
-    0 -22px 60px rgba(0, 4, 20, 0.85) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+/* ── Modals, Spatial Glass Calendar Sheet, Teacher Popup & 3D Badges ── */
+html[data-design="classic"] .cal-sheet-handle,
+html[data-design="classic"] .cal-hero-stage,
+html[data-design="classic"] .cal-hero-num,
+html[data-design="classic"] .cal-hero-sub {
+  display: none;
 }
 
-html[data-design="v2"][data-effective-appearance="light"] .calendar-sheet,
-html[data-design="v2"][data-effective-appearance="light"] .sheet {
-  border-color: rgba(255, 255, 255, 0.92) !important;
-  background:
-    radial-gradient(ellipse at 90% 0%, rgba(var(--theme-accent-rgb, 41, 98, 201), 0.14), transparent 46%),
-    linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, var(--bg) 100%) !important;
-  box-shadow:
-    inset 0 1px 1px #ffffff,
-    0 -18px 54px rgba(var(--theme-deep-rgb, 20, 48, 110), 0.24) !important;
+html[data-design="classic"] .calendar-monthbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+html[data-design="classic"] .cal-month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 html[data-design="v2"] .calendar-backdrop,
 html[data-design="v2"] .sheet-backdrop {
-  background: rgba(var(--theme-bg-rgb, 6, 11, 23), 0.72);
+  background: rgba(var(--theme-bg-rgb, 6, 11, 23), 0.68);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 html[data-design="v2"][data-effective-appearance="light"] .calendar-backdrop,
 html[data-design="v2"][data-effective-appearance="light"] .sheet-backdrop {
-  background: rgba(var(--theme-deep-rgb, 20, 48, 110), 0.34);
+  background: rgba(var(--theme-deep-rgb, 20, 48, 110), 0.3);
 }
 
-html[data-design="v2"] .calendar-3d-badge,
+html[data-design="v2"] .calendar-sheet,
+html[data-design="v2"] .sheet {
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 32px 32px 0 0;
+  border: 1px solid rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.24) !important;
+  background:
+    radial-gradient(ellipse at 92% -4%, rgba(var(--theme-accent-rgb, 61, 126, 230), 0.26), transparent 48%),
+    radial-gradient(ellipse at 8% 104%, rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.1), transparent 46%),
+    linear-gradient(
+      165deg,
+      rgba(var(--theme-surface-rgb, 17, 27, 46), 0.9) 0%,
+      rgba(var(--theme-bg-rgb, 6, 11, 23), 0.96) 100%
+    ) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 24px 64px -16px rgba(0, 4, 20, 0.85) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .calendar-sheet,
+html[data-design="v2"][data-effective-appearance="light"] .sheet {
+  border-color: rgba(255, 255, 255, 0.96) !important;
+  background:
+    radial-gradient(ellipse at 92% -4%, rgba(var(--theme-accent-rgb, 41, 98, 201), 0.14), transparent 50%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 246, 255, 0.94) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 24px 56px -14px rgba(var(--theme-deep-rgb, 20, 48, 110), 0.24) !important;
+}
+
+html[data-design="v2"] .calendar-sheet {
+  padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+}
+
+html[data-design="v2"] .cal-sheet-handle {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.28);
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal-sheet-handle {
+  background: rgba(var(--theme-deep-rgb, 20, 48, 110), 0.16);
+}
+
+html[data-design="v2"] .cal-hero-stage {
+  position: absolute;
+  top: -28px;
+  right: -24px;
+  width: 176px;
+  height: 176px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.46;
+  filter: var(--cosmic-3d-hue);
+  -webkit-mask-image: radial-gradient(circle at 58% 42%, #000 32%, transparent 74%);
+  mask-image: radial-gradient(circle at 58% 42%, #000 32%, transparent 74%);
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal-hero-stage {
+  opacity: 0.34;
+}
+
+html[data-design="v2"] .cal-hero-sphere,
+html[data-design="v2"] .cal-hero-orbit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+html[data-design="v2"] .cal-hero-sphere {
+  transform: scale(0.86);
+  opacity: 0.85;
+}
+
+html[data-design="v2"] .cal-hero-orbit {
+  animation: sfHeroRingDrift 8s ease-in-out infinite;
+}
+
+html[data-design="v2"] .calendar-heading {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+}
+
+html[data-design="v2"] .cal-hero-readout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+html[data-design="v2"] .cal-hero-num {
+  flex: none;
+  font-size: 42px;
+  line-height: 0.92;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(175deg, #ffffff 18%, var(--accent-strong) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal-hero-num {
+  background: linear-gradient(175deg, var(--brand-deep) 10%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-design="v2"] .calendar-heading-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+html[data-design="v2"] .cal-sr-title {
+  margin: 0 0 2px;
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+
+html[data-design="v2"] .calendar-title {
+  display: block;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-design="v2"] .cal-hero-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--accent-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal-hero-sub {
+  color: var(--accent);
+}
+
+html[data-design="v2"] .calendar-close {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-thin-border) !important;
+  background: rgba(var(--theme-surface-rgb, 17, 27, 46), 0.72) !important;
+  color: var(--text) !important;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .calendar-close {
+  border-color: rgba(var(--theme-deep-rgb, 20, 48, 110), 0.14) !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  color: var(--text) !important;
+  box-shadow: 0 4px 12px -4px rgba(var(--theme-deep-rgb, 20, 48, 110), 0.18);
+}
+
+html[data-design="v2"] .calendar-close:hover,
+html[data-design="v2"] .calendar-month-button:hover {
+  background: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.16) !important;
+  border-color: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.34) !important;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .calendar-close:hover,
+html[data-design="v2"][data-effective-appearance="light"] .calendar-month-button:hover {
+  background: rgba(255, 255, 255, 0.98) !important;
+  border-color: rgba(var(--theme-accent-rgb, 41, 98, 201), 0.32) !important;
+}
+
+html[data-design="v2"] .calendar-monthbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 12px;
+  padding: 0 2px;
+}
+
+html[data-design="v2"] .calendar-month {
+  text-align: left;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+html[data-design="v2"] .cal-month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-design="v2"] .calendar-month-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-thin-border) !important;
+  background: var(--glass-thin-bg) !important;
+  color: var(--text) !important;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .calendar-month-button {
+  border-color: rgba(var(--theme-deep-rgb, 20, 48, 110), 0.13) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: var(--text) !important;
+  box-shadow: 0 2px 8px -3px rgba(var(--theme-deep-rgb, 20, 48, 110), 0.14);
+}
+
+html[data-design="v2"] .cal-grid-tray {
+  position: relative;
+  z-index: 2;
+  padding: 12px 8px 10px;
+  border-radius: 22px;
+  background: rgba(var(--theme-bg-rgb, 6, 11, 23), 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal-grid-tray {
+  background: rgba(var(--theme-deep-rgb, 20, 48, 110), 0.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+html[data-design="v2"] .calendar-weekdays {
+  margin-bottom: 6px;
+}
+
+html[data-design="v2"] .calendar-weekdays span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+html[data-design="v2"] .calendar-weekdays span:nth-last-child(-n+2) {
+  color: var(--accent-strong);
+  opacity: 0.85;
+}
+
+html[data-design="v2"] .calendar-grid {
+  row-gap: 4px;
+  column-gap: 4px;
+}
+
+html[data-design="v2"] .calendar-grid[data-month-dir="next"] {
+  animation: v21SlideNext 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-design="v2"] .calendar-grid[data-month-dir="prev"] {
+  animation: v21SlidePrev 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 html[data-design="v2"] .sheet-3d-badge {
   width: 50px;
   height: 50px;
@@ -2149,6 +2422,7 @@ html[data-design="v2"] .sheet-3d-badge {
   place-items: center;
   flex: none;
   padding: 4px;
+  margin-bottom: 12px;
   background: linear-gradient(
     155deg,
     rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.18),
@@ -2160,7 +2434,6 @@ html[data-design="v2"] .sheet-3d-badge {
     0 12px 24px -12px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.55);
 }
 
-html[data-design="v2"][data-effective-appearance="light"] .calendar-3d-badge,
 html[data-design="v2"][data-effective-appearance="light"] .sheet-3d-badge {
   background: linear-gradient(
     155deg,
@@ -2169,11 +2442,6 @@ html[data-design="v2"][data-effective-appearance="light"] .sheet-3d-badge {
   );
 }
 
-html[data-design="v2"] .sheet-3d-badge {
-  margin-bottom: 12px;
-}
-
-html[data-design="v2"] .calendar-3d-badge img,
 html[data-design="v2"] .sheet-3d-badge img {
   width: 100%;
   height: 100%;
@@ -2181,26 +2449,29 @@ html[data-design="v2"] .sheet-3d-badge img {
   display: block;
 }
 
-html[data-design="v2"] .calendar-selected {
-  border-radius: 18px;
-  background: var(--glass-thin-bg);
-  border: 1px solid var(--glass-thin-border);
-}
-
-html[data-design="v2"] .calendar-selected-icon {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  border-radius: 12px;
-}
-
 html[data-design="v2"] .calendar-day {
-  border-radius: 14px;
+  min-height: 46px !important;
+  padding: 5px 0 11px;
+  border-radius: 15px;
+  border: 1px solid transparent;
   color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease;
+}
+
+html[data-design="v2"] .calendar-day:hover:not(.is-selected) {
+  background: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.11);
+  border-color: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.16);
+}
+
+html[data-design="v2"] .calendar-day:active {
+  transform: scale(0.92);
 }
 
 html[data-design="v2"] .calendar-day.is-outside {
   color: var(--dim);
-  opacity: 0.65;
+  opacity: 0.45;
 }
 
 html[data-design="v2"] .calendar-day.is-weekend {
@@ -2209,16 +2480,111 @@ html[data-design="v2"] .calendar-day.is-weekend {
 
 html[data-design="v2"] .calendar-day.is-today:not(.is-selected) {
   border-color: var(--gold-border);
-  background: var(--gold-soft);
+  background: rgba(242, 194, 79, 0.1);
   color: var(--gold);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.2);
 }
 
 html[data-design="v2"][data-effective-appearance="light"] .calendar-day.is-today:not(.is-selected) {
   color: #704f0b;
+  background: rgba(242, 194, 79, 0.16);
+}
+
+html[data-design="v2"] .calendar-day.is-selected {
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  background: linear-gradient(155deg, var(--accent-strong) 0%, var(--accent) 48%, var(--brand-deep) 100%) !important;
+  color: #fff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 10px 24px -8px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.72) !important;
 }
 
 html[data-design="v2"] .calendar-day.is-selected.is-weekend {
-  color: #fff;
+  color: #fff !important;
+}
+
+html[data-design="v2"] .cal2-marks {
+  bottom: 5px;
+  gap: 2.5px;
+}
+
+html[data-design="v2"] .cal2-marks i {
+  width: 5px;
+  height: 2.5px;
+  border-radius: 2px;
+  opacity: 0.9;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal2-marks i:not(.is-exam) {
+  background: var(--accent) !important;
+  opacity: 0.74;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .calendar-day.is-selected .cal2-marks i:not(.is-exam) {
+  background: #ffffff !important;
+  opacity: 0.95;
+}
+
+html[data-design="v2"] .cal2-legend {
+  position: relative;
+  z-index: 2;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal2-l-pairs i {
+  background: var(--accent);
+}
+
+html[data-design="v2"] .calendar-footer {
+  position: relative;
+  z-index: 2;
+  margin-top: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+html[data-design="v2"] .calendar-footer-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+html[data-design="v2"] .calendar-today-button {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-thin-border) !important;
+  background: var(--glass-thin-bg) !important;
+  color: var(--text) !important;
+  font-size: 14px;
+  font-weight: 600;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .calendar-today-button {
+  border-color: rgba(var(--theme-deep-rgb, 20, 48, 110), 0.13) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: var(--text) !important;
+  box-shadow: 0 2px 10px -4px rgba(var(--theme-deep-rgb, 20, 48, 110), 0.14);
+}
+
+html[data-design="v2"] .calendar-today-button:hover {
+  background: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.16) !important;
+  border-color: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.34) !important;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .calendar-today-button:hover {
+  background: #ffffff !important;
+  border-color: rgba(var(--theme-accent-rgb, 41, 98, 201), 0.32) !important;
+}
+
+html[data-design="v2"] .calendar-confirm {
+  min-height: 48px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 html[data-design="v2"] .sheet-steps {
@@ -2464,22 +2830,897 @@ html[data-design="v2"] .teacher-day h3 b {
     border-radius: 30px;
     margin-bottom: 24px;
   }
+  html[data-design="v2"] .calendar-sheet {
+    max-width: 468px;
+    padding: 24px 24px 22px;
+  }
+  html[data-design="v2"] .cal-sheet-handle {
+    display: none;
+  }
   html[data-design="v2"] .sheet-backdrop,
   html[data-design="v2"] .calendar-backdrop {
     align-items: center;
   }
 }
 
+/* ── Interactive 3D Spatial Glass Forms (Empty States & Error Gate) ── */
+.sf-wrap {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 10px;
+}
+
+.sf-stage-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 136px;
+  height: 136px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-strong, #8bb9ff);
+  cursor: pointer;
+  perspective: 720px;
+  transform-style: preserve-3d;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.sf-wrap.is-compact .sf-stage-btn {
+  width: 102px;
+  height: 102px;
+}
+
+.sf-stage-btn:focus-visible {
+  outline: 2px solid var(--accent-strong, #8bb9ff);
+  outline-offset: 4px;
+}
+
+.sf-stage-btn:active {
+  transform: scale3d(0.93, 0.93, 1);
+}
+
+@media (hover: hover) {
+  .sf-stage-btn:hover {
+    transform: translate3d(0, -3px, 0) scale3d(1.04, 1.04, 1);
+  }
+}
+
+.sf-ambient {
+  position: absolute;
+  width: 78%;
+  height: 78%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 42% 36%,
+    rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.34),
+    rgba(var(--theme-accent-rgb, 61, 126, 230), 0.14) 55%,
+    transparent 74%
+  );
+  filter: blur(12px);
+  pointer-events: none;
+  animation: sfAmbientPulse 5.2s ease-in-out infinite;
+}
+
+.sf-rig {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transform-style: preserve-3d;
+  animation: sfFloat3d 5.4s ease-in-out infinite;
+}
+
+.sf-model {
+  position: absolute;
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: var(--cosmic-3d-hue, hue-rotate(0deg)) var(--cosmic-3d-shadow, drop-shadow(0 16px 26px rgba(14, 48, 128, 0.52)));
+}
+
+.sf-model-back {
+  width: 72%;
+  height: 72%;
+  opacity: 0.72;
+  transform: translate3d(-14px, -8px, -24px) scale3d(0.84, 0.84, 1);
+  animation: sfDriftBack 6.4s ease-in-out infinite;
+}
+
+.sf-rig-signal .sf-model-back {
+  width: 86%;
+  height: 86%;
+  opacity: 0.9;
+  transform: translate3d(0, 2px, -18px) rotate(-14deg);
+}
+
+.sf-rig-signal .sf-model-main {
+  width: 56%;
+  height: 56%;
+  transform: translate3d(0, -2px, 12px);
+}
+
+.sf-rig-calls .sf-model-back {
+  width: 58%;
+  height: 58%;
+  opacity: 0.92;
+  transform: translate3d(0, 0, -14px);
+}
+
+.sf-rig-calls .sf-model-main {
+  width: 82%;
+  height: 82%;
+  transform: translate3d(0, 0, 14px) rotate(12deg);
+}
+
+.sf-rig-search .sf-model-main {
+  width: 68%;
+  height: 68%;
+}
+
+.sf-rig-search .sf-model-ring {
+  width: 92%;
+  height: 92%;
+  transform: rotate(-10deg) translate3d(0, 0, 12px);
+  animation: sfRingTilt 6.2s ease-in-out infinite;
+}
+
+/* Pure CSS 3D volumetric glass core & satellite orb (visible as depth layer + image fallback) */
+.sf-core-glass {
+  position: absolute;
+  width: 52%;
+  height: 52%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.42) 32%,
+    rgba(var(--theme-accent-rgb, 61, 126, 230), 0.30) 68%,
+    rgba(var(--theme-deep-rgb, 14, 48, 128), 0.46) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset -8px -10px 18px rgba(var(--theme-deep-rgb, 14, 48, 128), 0.55),
+    inset 6px 6px 14px rgba(255, 255, 255, 0.48),
+    0 12px 26px -10px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.45);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.sf-core-crystal {
+  border-radius: 26% 74% 38% 62% / 44% 30% 70% 56%;
+  transform: rotate(-18deg);
+}
+
+.sf-core-flow {
+  border-radius: 64% 36% 52% 48% / 40% 60% 40% 60%;
+}
+
+.sf-orb-satellite {
+  position: absolute;
+  right: 12%;
+  top: 16%;
+  width: 24%;
+  height: 24%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.78) 42%,
+    rgba(var(--theme-accent-rgb, 61, 126, 230), 0.75) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset -4px -5px 9px rgba(var(--theme-deep-rgb, 14, 48, 128), 0.55),
+    0 8px 18px -4px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.65);
+  animation: sfSatelliteOrbit 4.8s ease-in-out infinite;
+}
+
+/* Front / Back Split 3D Orbital Ring passing behind and in front of the 3D sculpture */
+.sf-orbit {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 50%;
+  height: 44%;
+  margin-top: -22%;
+  pointer-events: none;
+  transform: rotate(-18deg);
+}
+
+.sf-orbit-back {
+  z-index: 2;
+  clip-path: inset(0 0 50% 0);
+}
+
+.sf-orbit-front {
+  z-index: 6;
+  clip-path: inset(50% 0 0 0);
+}
+
+.sf-orbit-ring {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 12px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.28);
+}
+
+.sf-orbit-back .sf-orbit-ring {
+  border-color: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.24);
+}
+
+.sf-orbit-node {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  top: 50%;
+  left: 50%;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 12px 2px rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.92);
+  animation: sfOrbiterSweep 4.6s linear infinite;
+}
+
+.sf-wrap.is-compact .sf-orbit-node {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+}
+
+/* Expanding Glass Refraction Wave on Tap / Click */
+.sf-wave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 7;
+}
+
+.sf-wave i {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.65);
+  opacity: 0;
+}
+
+.sf-wave i:nth-child(2) {
+  border-color: rgba(var(--theme-teal-rgb, 87, 214, 189), 0.55);
+}
+
+.sf-stage-btn.is-spun .sf-rig {
+  animation: sfGyroImpulse 0.78s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+.sf-stage-btn.is-spun .sf-wave i:nth-child(1) {
+  animation: sfWavePulse 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sf-stage-btn.is-spun .sf-wave i:nth-child(2) {
+  animation: sfWavePulse 0.72s 0.11s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Gate Error Screen, Empty CTAs, Search Empty & Warning Banner ── */
+.gate-form-slot {
+  min-height: 136px;
+  display: grid;
+  place-items: center;
+}
+
+.gate-code {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin: 2px auto 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--glass-thin-bg, rgba(139, 185, 255, 0.10));
+  border: 1px solid var(--glass-thin-border, rgba(139, 185, 255, 0.22));
+  word-break: break-word;
+}
+
+.gate-code[hidden] {
+  display: none !important;
+}
+
+.gate-retry-btn {
+  margin-top: 8px;
+  max-width: 248px;
+}
+
+html[data-design="v2"] .empty {
+  padding: 28px 20px;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  width: 100%;
+}
+
+.empty-cta {
+  width: auto;
+  min-width: 196px;
+  max-width: 260px;
+  margin-top: 12px;
+}
+
+.empty-actions .empty-cta {
+  margin-top: 0;
+  min-width: 168px;
+}
+
+.empty-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  margin-top: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-thin-border, rgba(139, 185, 255, 0.26));
+  background: var(--glass-thin-bg, rgba(255, 255, 255, 0.08));
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.empty-actions .empty-cta-ghost {
+  margin-top: 0;
+}
+
+.empty-cta-ghost:active {
+  transform: scale(0.97);
+}
+
+.g2-empty,
+.teacher-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 16px;
+  border-radius: 22px;
+  border: 1px dashed var(--glass-thin-border, var(--border));
+  background: var(--glass-thin-bg, rgba(255, 255, 255, 0.04));
+  text-align: center;
+  animation: v21FadeSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.g2-empty-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.g2-empty-sub {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  max-width: 280px;
+}
+
+.g2-empty-reset {
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border, rgba(122, 182, 242, 0.45));
+  background: var(--accent-soft, rgba(61, 126, 230, 0.18));
+  color: var(--accent-strong, #8bb9ff);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.18s ease;
+}
+
+html[data-effective-appearance="light"] .g2-empty-reset {
+  color: var(--accent);
+}
+
+.g2-empty-reset:active {
+  transform: scale(0.96);
+}
+
+.data-warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 8;
+  animation: v21FadeSlideDown 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.data-warning[hidden] {
+  display: none !important;
+}
+
+.data-warning-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--gold, #f2c24f);
+  box-shadow: 0 0 8px rgba(var(--theme-gold-rgb, 242, 194, 79), 0.72);
+}
+
+.data-warning-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.data-warning-btn {
+  flex: none;
+  min-height: 36px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.data-warning-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* ── Feedback Status Readability & Motion ── */
+html[data-design="v2"] .fb-status:not(:empty) {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+
+html[data-design="v2"] .fb-status.is-error {
+  color: #ffb0ba;
+  background: rgba(255, 92, 114, 0.14);
+  border: 1px solid rgba(255, 118, 138, 0.36);
+  animation: v21StatusShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .fb-status.is-error {
+  color: #a61b2b;
+  background: rgba(214, 42, 66, 0.10);
+  border-color: rgba(190, 34, 52, 0.28);
+}
+
+html[data-design="v2"] .fb-status.is-ok {
+  color: var(--live);
+  background: var(--live-soft);
+  border: 1px solid var(--live-border);
+  animation: v21StatusPop 0.34s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+/* ── Complete Spatial Motion & UI Animations (Compositor-Only) ── */
+html[data-design="v2"] .calendar-close,
+html[data-design="v2"] .sheet-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-design="v2"] .hero-ring {
+  animation: sfHeroRingDrift 7.5s ease-in-out infinite;
+}
+
+html[data-design="v2"] .sheet-3d-badge img {
+  animation: spatialOrbFloat 5.6s ease-in-out infinite;
+}
+
+html[data-design="v2"] #weekHeroStage:not([hidden]),
+html[data-design="v2"] #dateNav:not([hidden]) {
+  animation: v21FadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+html[data-design="v2"] .v21-live-dot {
+  position: relative;
+}
+
+html[data-design="v2"] .v21-live-dot::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  background: var(--live);
+  animation: v21LivePulse 2.2s ease-out infinite;
+}
+
+html[data-design="v2"] #scheduleBody.is-quiet .v21-live-dot::after {
+  animation: none;
+}
+
+html[data-design="v2"] .v21-spot-bar b,
+html[data-design="v2"] .c2-hour.is-now .c2-fill {
+  overflow: hidden;
+}
+
+html[data-design="v2"] .v21-spot-bar b::after,
+html[data-design="v2"] .c2-hour.is-now .c2-fill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: v21BarSheen 3s ease-in-out infinite;
+}
+
+/* Staggered Day / Week / Calls / Exams / Picker entrances */
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .v21-spot {
+  animation: v21FadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .v21-step {
+  animation: v21FadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .v21-step:nth-child(2) { animation-delay: 28ms; }
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .v21-step:nth-child(3) { animation-delay: 56ms; }
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .v21-step:nth-child(4) { animation-delay: 84ms; }
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .v21-step:nth-child(n+5) { animation-delay: 112ms; }
+
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .d2-slot,
+html[data-design="v2"] #callsBody:not(.is-quiet) .d2-slot {
+  animation: v21FadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .d2-gap {
+  animation: v21FadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms + 20ms);
+}
+
+html[data-design="v2"] #scheduleBody:not(.is-quiet) .w2-day {
+  animation: v21FadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 42ms);
+}
+
+/* Directional Day & Week transitions */
+html[data-design="v2"] #scheduleBody:not(.is-quiet)[data-dir="next"] .v21-day-main,
+html[data-design="v2"] #scheduleBody:not(.is-quiet)[data-dir="next"] .d2-slot,
+html[data-design="v2"] #scheduleBody:not(.is-quiet)[data-dir="next"] .w2-day {
+  animation-name: v21SlideNext;
+}
+
+html[data-design="v2"] #scheduleBody:not(.is-quiet)[data-dir="prev"] .v21-day-main,
+html[data-design="v2"] #scheduleBody:not(.is-quiet)[data-dir="prev"] .d2-slot,
+html[data-design="v2"] #scheduleBody:not(.is-quiet)[data-dir="prev"] .w2-day {
+  animation-name: v21SlidePrev;
+}
+
+html[data-design="v2"] .x2-item {
+  animation: v21SoftFade 0.28s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 32ms);
+}
+
+html[data-design="v2"] .tv2-day {
+  animation: v21FadeSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 36ms);
+}
+
+html[data-design="v2"] .sheet-backdrop:not(.is-closing) .sheet,
+html[data-design="v2"] .calendar-backdrop:not(.is-closing) .calendar-sheet {
+  animation: v21SheetIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+html[data-design="v2"] .v21-step.is-just-picked {
+  animation: v21StepPulse 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+html[data-design="v2"] .d2-slot.is-highlighted {
+  animation: v21SlotFocus 0.56s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+html[data-design="v2"] .calendar-day.is-selected {
+  animation: v21CalPop 0.28s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+html[data-design="v2"] .theme-palette-option.is-active .theme-palette-swatches {
+  animation: v21CalPop 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+html[data-design="v2"] .g2-course {
+  animation: v21FadeSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+html[data-design="v2"] .empty {
+  animation: v21FadeSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── Keyframes (Compositor-Only transform & opacity) ── */
+@keyframes sfFloat3d {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(-4deg);
+  }
+  50% {
+    transform: translate3d(0, -7px, 8px) rotateX(4deg) rotateY(6deg);
+  }
+}
+
+@keyframes sfDriftBack {
+  0%, 100% {
+    transform: translate3d(-12px, -6px, -24px) scale3d(0.84, 0.84, 1);
+  }
+  50% {
+    transform: translate3d(-8px, -11px, -20px) scale3d(0.88, 0.88, 1);
+  }
+}
+
+@keyframes sfRingTilt {
+  0%, 100% {
+    transform: rotate(-10deg) translate3d(0, 0, 12px);
+  }
+  50% {
+    transform: rotate(-4deg) translate3d(0, -3px, 16px);
+  }
+}
+
+@keyframes sfSatelliteOrbit {
+  0%, 100% {
+    transform: translate3d(0, 0, 14px) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: translate3d(-6px, 8px, 24px) scale3d(1.08, 1.08, 1);
+  }
+}
+
+@keyframes sfOrbiterSweep {
+  0% {
+    transform: translate3d(-52px, -2px, 0) scale3d(0.8, 0.8, 1);
+    opacity: 0.45;
+  }
+  25% {
+    transform: translate3d(-12px, 18px, 0) scale3d(1.1, 1.1, 1);
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(52px, 2px, 0) scale3d(0.85, 0.85, 1);
+    opacity: 0.5;
+  }
+  75% {
+    transform: translate3d(10px, -18px, 0) scale3d(0.65, 0.65, 1);
+    opacity: 0.12;
+  }
+  100% {
+    transform: translate3d(-52px, -2px, 0) scale3d(0.8, 0.8, 1);
+    opacity: 0.45;
+  }
+}
+
+@keyframes sfAmbientPulse {
+  0%, 100% {
+    transform: scale3d(0.96, 0.96, 1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale3d(1.06, 1.06, 1);
+    opacity: 1;
+  }
+}
+
+@keyframes sfGyroImpulse {
+  0% {
+    transform: rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1);
+  }
+  28% {
+    transform: rotateX(14deg) rotateY(-22deg) scale3d(1.08, 1.08, 1);
+  }
+  64% {
+    transform: rotateX(-10deg) rotateY(18deg) scale3d(0.98, 0.98, 1);
+  }
+  100% {
+    transform: rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes sfWavePulse {
+  0% {
+    transform: scale3d(0.55, 0.55, 1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale3d(1.55, 1.55, 1);
+    opacity: 0;
+  }
+}
+
+@keyframes sfHeroRingDrift {
+  0%, 100% {
+    transform: rotate(-4deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(-1.5deg) translate3d(0, -3px, 0);
+  }
+}
+
+@keyframes v21BarSheen {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  60% {
+    transform: translate3d(260%, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes v21LivePulse {
+  0% { transform: scale3d(1, 1, 1); opacity: 0.72; }
+  75%, 100% { transform: scale3d(2.4, 2.4, 1); opacity: 0; }
+}
+
+@keyframes v21SoftFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes v21FadeSlideUp {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes v21FadeSlideDown {
+  from { opacity: 0; transform: translate3d(0, -10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes v21SheetIn {
+  from { opacity: 0; transform: translate3d(0, 32px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes v21SlideNext {
+  from { opacity: 0; transform: translate3d(20px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes v21SlidePrev {
+  from { opacity: 0; transform: translate3d(-20px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes v21StepPulse {
+  0% { transform: scale3d(1, 1, 1); }
+  45% { transform: scale3d(1.08, 1.08, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+
+@keyframes v21SlotFocus {
+  0% { transform: scale3d(1, 1, 1); }
+  40% { transform: scale3d(1.02, 1.02, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+
+@keyframes v21CalPop {
+  0% { transform: scale3d(0.92, 0.92, 1); }
+  55% { transform: scale3d(1.06, 1.06, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+
+@keyframes v21StatusShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-6px, 0, 0); }
+  40% { transform: translate3d(6px, 0, 0); }
+  60% { transform: translate3d(-4px, 0, 0); }
+  80% { transform: translate3d(3px, 0, 0); }
+}
+
+@keyframes v21StatusPop {
+  from { opacity: 0; transform: scale3d(0.95, 0.95, 1); }
+  to { opacity: 1; transform: scale3d(1, 1, 1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-design="v2"] .hero-stage,
+  html[data-design="v2"] .hero-ring,
   html[data-design="v2"] .picker-campus-art,
   html[data-design="v2"] .screen-hero-3d,
   html[data-design="v2"] .spatial-empty-3d,
-  html[data-design="v2"] .unic-ribbon-3d {
+  html[data-design="v2"] .unic-ribbon-3d,
+  html[data-design="v2"] .cal-hero-orbit,
+  html[data-design="v2"] .sheet-3d-badge img,
+  .sf-ambient,
+  .sf-rig,
+  .sf-model-back,
+  .sf-model-ring,
+  .sf-orb-satellite,
+  .sf-orbit-node,
+  .sf-stage-btn.is-spun .sf-rig,
+  .sf-stage-btn.is-spun .sf-wave i,
+  .data-warning,
+  html[data-design="v2"] #weekHeroStage:not([hidden]),
+  html[data-design="v2"] #dateNav:not([hidden]),
+  html[data-design="v2"] .v21-live-dot::after,
+  html[data-design="v2"] .v21-spot-bar b::after,
+  html[data-design="v2"] .c2-hour.is-now .c2-fill::after,
+  html[data-design="v2"] .v21-spot,
+  html[data-design="v2"] .v21-step,
+  html[data-design="v2"] .d2-slot,
+  html[data-design="v2"] .d2-gap,
+  html[data-design="v2"] .w2-day,
+  html[data-design="v2"] .x2-item,
+  html[data-design="v2"] .tv2-day,
+  html[data-design="v2"] .sheet,
+  html[data-design="v2"] .calendar-sheet,
+  html[data-design="v2"] .calendar-grid,
+  html[data-design="v2"] .v21-day-main,
+  html[data-design="v2"] .v21-step.is-just-picked,
+  html[data-design="v2"] .d2-slot.is-highlighted,
+  html[data-design="v2"] .calendar-day.is-selected,
+  html[data-design="v2"] .theme-palette-option.is-active .theme-palette-swatches,
+  html[data-design="v2"] .g2-course,
+  html[data-design="v2"] .empty,
+  html[data-design="v2"] .g2-empty,
+  html[data-design="v2"] .teacher-empty,
+  html[data-design="v2"] .fb-status.is-error,
+  html[data-design="v2"] .fb-status.is-ok {
     animation: none !important;
   }
   html[data-design="v2"] .v21-step,
-  html[data-design="v2"] .picker-campus-art {
+  html[data-design="v2"] .picker-campus-art,
+  .sf-stage-btn,
+  .empty-cta-ghost,
+  .g2-empty-reset,
+  html[data-design="v2"] .calendar-day,
+  html[data-design="v2"] .calendar-today-button {
     transition: none !important;
   }
 }

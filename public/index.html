@@ -43,14 +43,18 @@
 <link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-08-5">
-<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-6">
+<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-9">
 <script src="/theme-system-v1.js?v=2026-12-08-4"></script>
 <style>
 /* стартовая заставка и экран сбоя: не зависят от style.css и работают в старых WebView (без gap/inset/var) */
 .boot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:24px;text-align:center;background:#070a14;color:#8b96b4;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
 .boot-spin{width:34px;height:34px;border:3px solid rgba(139,150,180,.25);border-top-color:#6d97ff;border-radius:50%;-webkit-animation:bootspin .9s linear infinite;animation:bootspin .9s linear infinite}
 @-webkit-keyframes bootspin{to{-webkit-transform:rotate(360deg)}}@keyframes bootspin{to{transform:rotate(360deg)}}
+@-webkit-keyframes bootfloat{0%,100%{-webkit-transform:translate3d(0,0,0)}50%{-webkit-transform:translate3d(0,-5px,0)}}
+@keyframes bootfloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-5px,0)}}
 .boot-text{margin:14px 0 0}
+.boot-form{width:108px;height:108px;margin:0 auto 12px;-webkit-animation:bootfloat 3.4s ease-in-out infinite;animation:bootfloat 3.4s ease-in-out infinite}
+.boot-form svg{width:100%;height:100%;display:block}
 .boot-err{max-width:340px}.boot-err b{display:block;margin-bottom:8px;color:#e8ecf8;font-size:19px}
 .boot-err p{margin:0 0 8px}.boot-err small{display:block;margin-bottom:16px;opacity:.7;word-break:break-word}
 .boot-err button{padding:12px 24px;border:0;border-radius:12px;background:#6d97ff;color:#fff;font-size:15px;font-weight:600}
@@ -63,6 +67,29 @@
   <div class="boot-spin" id="bootSpin"></div>
   <p class="boot-text" id="bootText">Загружаю расписание…</p>
   <div class="boot-err" id="bootErr" style="display:none">
+    <div class="boot-form" aria-hidden="true">
+      <svg viewBox="0 0 120 120" fill="none">
+        <defs>
+          <radialGradient id="bootOrbGrad" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#D8E8FF"/>
+            <stop offset="35%" stop-color="#6D97FF"/>
+            <stop offset="78%" stop-color="#1E469C"/>
+            <stop offset="100%" stop-color="#0B1836"/>
+          </radialGradient>
+          <linearGradient id="bootRingGrad" x1="12" y1="74" x2="108" y2="44" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#8BB9FF" stop-opacity=".18"/>
+            <stop offset="50%" stop-color="#D7E8FF" stop-opacity=".85"/>
+            <stop offset="100%" stop-color="#57D6BD" stop-opacity=".35"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="60" cy="104" rx="28" ry="5" fill="#6D97FF" opacity=".18"/>
+        <ellipse cx="60" cy="60" rx="46" ry="15" transform="rotate(-22 60 60)" stroke="url(#bootRingGrad)" stroke-width="2.5" opacity=".45"/>
+        <circle cx="60" cy="60" r="27" fill="url(#bootOrbGrad)"/>
+        <path d="M43 47c5-6 14-9 23-7" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+        <path d="M18 76c14 7 68-15 84-32" stroke="url(#bootRingGrad)" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="95" cy="49" r="3.5" fill="#8BB9FF"/>
+      </svg>
+    </div>
     <b id="bootErrTitle"></b>
     <p id="bootErrText"></p>
     <small id="bootErrInfo"></small>
@@ -110,9 +137,7 @@
   <!-- ============ ЭКРАН ОШИБКИ / ЗАГРУЗКИ ============ -->
   <section class="screen" id="screen-gate" hidden>
     <div class="gate">
-      <div class="spatial-empty-art" aria-hidden="true">
-        <img class="spatial-empty-3d" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      </div>
+      <div class="gate-form-slot" id="gateForm"></div>
       <h1 class="gate-title" id="gateTitle">Не удалось загрузить расписание</h1>
       <p class="gate-text" id="gateMessage">
         Проверьте подключение к интернету и попробуйте обновить страницу.
@@ -120,7 +145,8 @@
       <p class="gate-text" id="gateHint">
         Если используется VPN или личный DNS, попробуйте временно отключить их.
       </p>
-      <button class="button button-primary" id="gateRetry" type="button" style="margin-top:6px;max-width:240px"><span>Обновить</span></button>
+      <div class="gate-code" id="gateCode" hidden></div>
+      <button class="button button-primary gate-retry-btn" id="gateRetry" type="button"><span>Попробовать снова</span></button>
     </div>
   </section>
 
@@ -636,34 +662,40 @@
 <!-- ============ КАСТОМНЫЙ КАЛЕНДАРЬ ============ -->
 <div class="calendar-backdrop" id="datePickerBackdrop" hidden>
   <section class="calendar-sheet" role="dialog" aria-modal="true" aria-labelledby="datePickerTitle">
+    <span class="cal-sheet-handle" aria-hidden="true"></span>
+    <div class="cal-hero-stage" aria-hidden="true">
+      <img class="cal-hero-sphere" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      <img class="cal-hero-orbit" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+    </div>
     <div class="calendar-heading">
-      <span class="calendar-3d-badge" aria-hidden="true">
-        <img src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      </span>
-      <div class="calendar-heading-copy">
-        <span class="calendar-eyebrow">РАСПИСАНИЕ UNIC</span>
-        <h2 class="calendar-title" id="datePickerTitle">Выбор даты</h2>
+      <div class="cal-hero-readout">
+        <span class="cal-hero-num" id="datePickerDayNum">—</span>
+        <div class="calendar-heading-copy">
+          <h2 class="cal-sr-title" id="datePickerTitle">Выбор даты</h2>
+          <strong class="calendar-title" id="datePickerSelected">—</strong>
+          <p class="cal-hero-sub" id="datePickerSummary">Выберите день в календаре</p>
+        </div>
       </div>
       <button class="calendar-close" id="datePickerClose" type="button" aria-label="Закрыть календарь">
         <svg class="icon icon-sm"><use href="#i-close"/></svg>
       </button>
     </div>
     <div class="calendar-monthbar">
-      <button class="calendar-month-button" id="datePickerPrev" type="button" aria-label="Предыдущий месяц"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
-      <div class="calendar-month" id="datePickerMonth" aria-live="polite">Ноябрь 2026</div>
-      <button class="calendar-month-button" id="datePickerNext" type="button" aria-label="Следующий месяц"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+      <div class="calendar-month" id="datePickerMonth" aria-live="polite">Декабрь 2026</div>
+      <div class="cal-month-nav">
+        <button class="calendar-month-button" id="datePickerPrev" type="button" aria-label="Предыдущий месяц"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
+        <button class="calendar-month-button" id="datePickerNext" type="button" aria-label="Следующий месяц"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+      </div>
     </div>
-    <div class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
-    <div class="calendar-grid" id="datePickerGrid" aria-label="Дни месяца"></div>
+    <div class="cal-grid-tray">
+      <div class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+      <div class="calendar-grid" id="datePickerGrid" aria-label="Дни месяца"></div>
+    </div>
     <p class="cal2-legend" aria-hidden="true"><span class="cal2-l-pairs"><i></i><i></i><i></i></span>число пар<span class="cal2-l-exam"><i></i></span>зачёт или консультация</p>
     <div class="calendar-footer">
-      <div class="calendar-selected">
-        <span class="calendar-selected-icon"><svg class="icon icon-sm"><use href="#i-calendar"/></svg></span>
-        <div class="calendar-selected-copy"><span class="calendar-selected-caption">ВЫБРАННАЯ ДАТА</span><strong id="datePickerSelected">—</strong></div>
-      </div>
       <div class="calendar-footer-actions">
         <button class="calendar-today-button" id="datePickerToday" type="button">Сегодня</button>
-        <button class="button button-primary calendar-confirm" id="datePickerConfirm" type="button">Выбрать дату</button>
+        <button class="button button-primary calendar-confirm" id="datePickerConfirm" type="button">Показать день</button>
       </div>
     </div>
   </section>
@@ -708,7 +740,7 @@
    2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
    3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
 (function () {
-  var BUNDLE = '/app.bundle.js?v=dfa80722';
+  var BUNDLE = '/app.bundle.js?v=a7113671';
   var byId = function (id) { return document.getElementById(id); };
   var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
 

@@ -136,6 +136,16 @@ test('звонки лентой: текущий час подсвечен, пе�
   assert.match(html, /до конца 1 ч 15 мин/);
   assert.match(html, /Большой перерыв 30 мин/);
   assert.match(html, /Окончание занятий в 14:30/);
+  const emptyCalls = callsRail([], [], { minutes: 0, current: null });
+  assert.match(emptyCalls, /data-form-kind="calls"/);
+  assert.match(emptyCalls, /sf-orbit-ring/);
+  assert.match(emptyCalls, /Звонки пока недоступны/);
+
+  const app = read('public/app.js');
+  const showScreen = app.slice(app.indexOf('function showScreen(name)'), app.indexOf('/** Двигаем «пилюлю»'));
+  assert.ok(showScreen.indexOf('dom.tabbar.hidden = fullScreen;') < showScreen.indexOf('moveGlider('));
+  assert.match(app, /showDataWarning\(/);
+  assert.match(app, /finalizeLoadedData\(/);
 });
 
 test('повторная дата зачёта показывается у каждого события одного дня', () => {

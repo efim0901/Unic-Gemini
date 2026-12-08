@@ -1,4 +1,4 @@
-/* build-src-hash: f9f627977e1a1bf5 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
+/* build-src-hash: 063ddb2874f10c3f · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
 /* Мелкие полифилы для старых Android WebView (Chrome < 73). Подмешиваются в public/app.bundle.js при сборке. */
 (function () {
   var A = Array.prototype;
@@ -439,6 +439,26 @@
   function normalizeDesign(value) {
     return DESIGNS.includes(value) ? value : DEFAULT_DESIGN;
   }
+  var SPATIAL_FORM_KINDS = ["signal", "search", "chill", "exams", "calls"];
+  function formRig(kind) {
+    if (kind === "signal") {
+      return '<span class="sf-rig sf-rig-signal" aria-hidden="true">\n        <span class="sf-core-glass sf-core-ring"></span>\n        <img class="sf-model sf-model-back" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <img class="sf-model sf-model-main" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      </span>';
+    }
+    if (kind === "search") {
+      return '<span class="sf-rig sf-rig-search" aria-hidden="true">\n        <span class="sf-core-glass sf-core-orb"></span>\n        <img class="sf-model sf-model-main" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <img class="sf-model sf-model-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <span class="sf-orb-satellite"></span>\n      </span>';
+    }
+    if (kind === "chill") {
+      return '<span class="sf-rig sf-rig-chill" aria-hidden="true">\n        <span class="sf-core-glass sf-core-flow"></span>\n        <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <img class="sf-model sf-model-main" src="/assets/3d/flow.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      </span>';
+    }
+    if (kind === "exams") {
+      return '<span class="sf-rig sf-rig-exams" aria-hidden="true">\n        <span class="sf-core-glass sf-core-crystal"></span>\n        <img class="sf-model sf-model-main" src="/assets/3d/crystal.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      </span>';
+    }
+    return '<span class="sf-rig sf-rig-calls" aria-hidden="true">\n      <span class="sf-core-glass sf-core-orb"></span>\n      <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      <img class="sf-model sf-model-main" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n    </span>';
+  }
+  function spatialForm(kind = "signal", { compact = false } = {}) {
+    const safeKind = SPATIAL_FORM_KINDS.includes(kind) ? kind : "signal";
+    return '<div class="sf-wrap'.concat(compact ? " is-compact" : "", '">\n      <button class="sf-stage-btn" type="button" data-spatial-form data-form-kind="').concat(safeKind, '" aria-label="Анимированная 3D-форма">\n        <span class="sf-ambient" aria-hidden="true"></span>\n        <span class="sf-orbit sf-orbit-back" aria-hidden="true"><i class="sf-orbit-ring"></i></span>\n        ').concat(formRig(safeKind), '\n        <span class="sf-orbit sf-orbit-front" aria-hidden="true"><i class="sf-orbit-ring"></i><i class="sf-orbit-node"></i></span>\n        <span class="sf-wave" aria-hidden="true"><i></i><i></i></span>\n      </button>\n    </div>');
+  }
   function gapKind(minutes) {
     if (minutes >= 60) return "window";
     if (minutes >= 25) return "big";
@@ -645,7 +665,9 @@
       const timeText = slot.end ? "".concat(slot.start, "–").concat(slot.end) : slot.start;
       const kicker = spotlightKicker(slot.items[0], nowIdx, "now", true);
       const entries = slot.items.map((item) => spotlightEntry(item, { isNow: true, minutes, notes: notesOf(item), showProgress: true })).join("");
-      spotCard = '<article class="v21-spot is-now" data-jump-slot="'.concat(nowIdx, '">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker"><i class="v21-live-dot" aria-hidden="true"></i>').concat(escapeHtml(kicker), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(timeText), "</div>\n        </div>\n        ").concat(entries, "\n      </article>");
+      const nextUp = nowIdx + 1 < slots.length ? slots[nowIdx + 1] : null;
+      const nextHintLine = nextUp ? '<div class="v21-spot-meta v21-spot-next-inline">Далее в '.concat(escapeHtml(nextUp.start), ": ").concat(escapeHtml(nextUp.items[0].subject || "Пара")).concat(nextUp.items[0].room ? " · ауд. ".concat(escapeHtml(nextUp.items[0].room)) : "", "</div>") : "";
+      spotCard = '<article class="v21-spot is-now" data-jump-slot="'.concat(nowIdx, '">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker"><i class="v21-live-dot" aria-hidden="true"></i>').concat(escapeHtml(kicker), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(timeText), "</div>\n        </div>\n        ").concat(entries, "\n        ").concat(nextHintLine, "\n      </article>");
     } else if (inGap) {
       const prevSlot = slots[nextIdx - 1];
       const nextSlot = slots[nextIdx];
@@ -654,28 +676,26 @@
       const fill = gapTotal > 0 ? Math.max(0, Math.min(1, 1 - gapLeft / gapTotal)) : 0;
       const nextTime = nextSlot.end ? "".concat(nextSlot.start, "–").concat(nextSlot.end) : nextSlot.start;
       const entries = nextSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes, notes: notesOf(item), showProgress: false })).join("");
-      spotCard = '<article class="v21-spot is-break">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">'.concat(escapeHtml(gapLabel(gapTotal)), " · через ").concat(escapeHtml(formatMinutes(gapLeft)), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(nextTime), '</div>\n        </div>\n        <div class="v21-spot-bar is-accent" aria-hidden="true"><b style="width:').concat((fill * 100).toFixed(1), '%"></b></div>\n        <div class="v21-spot-next-label">Далее по расписанию</div>\n        ').concat(entries, "\n      </article>");
+      spotCard = '<article class="v21-spot is-break" data-jump-slot="'.concat(nextIdx, '">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">').concat(escapeHtml(gapLabel(gapTotal)), " · через ").concat(escapeHtml(formatMinutes(gapLeft)), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(nextTime), '</div>\n        </div>\n        <div class="v21-spot-bar is-accent" aria-hidden="true"><b style="width:').concat((fill * 100).toFixed(1), '%"></b></div>\n        <div class="v21-spot-next-label">Далее по расписанию</div>\n        ').concat(entries, "\n      </article>");
     } else if (beforeFirst) {
       const wait = minutesOf(firstSlot.start) - minutes;
       const timeText = firstSlot.end ? "".concat(firstSlot.start, "–").concat(firstSlot.end) : firstSlot.start;
       const kicker = spotlightKicker(firstSlot.items[0], 0, "", true, wait);
       const entries = firstSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes, notes: notesOf(item), showProgress: false })).join("");
-      spotCard = '<article class="v21-spot is-soon'.concat(wait > 180 ? " is-desktop-only-spot" : "", '">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">').concat(escapeHtml(kicker), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(timeText), "</div>\n        </div>\n        ").concat(entries, "\n      </article>");
+      spotCard = '<article class="v21-spot is-soon'.concat(wait > 180 ? " is-desktop-only-spot" : "", '" data-jump-slot="0">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">').concat(escapeHtml(kicker), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(timeText), "</div>\n        </div>\n        ").concat(entries, "\n      </article>");
     } else if (allDone) {
       activeStepIdx = -1;
-      spotCard = '<article class="v21-spot is-done">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">Пары закончились</div>\n          <div class="v21-spot-time">'.concat(escapeHtml(lastEnd ? "с ".concat(lastEnd) : "Готово"), '</div>\n        </div>\n        <div class="v21-spot-sub">На сегодня всё</div>\n        <div class="v21-spot-meta">').concat(escapeHtml(lessons.length ? "".concat(pairsWord(lessons.length), " позади · полное расписание дня открыто ниже") : "Все занятия на сегодня завершены"), "</div>\n      </article>");
+      spotCard = '<article class="v21-spot is-done">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">Пары закончились</div>\n          <div class="v21-spot-time">'.concat(escapeHtml(lastEnd ? "с ".concat(lastEnd) : "Готово"), '</div>\n        </div>\n        <div class="v21-spot-sub">На сегодня всё</div>\n        <div class="v21-spot-meta">').concat(escapeHtml(lessons.length ? "".concat(pairsWord(lessons.length), " позади · расписание дня открыто ниже") : "Все занятия на сегодня завершены"), "</div>\n      </article>");
     } else {
       const windows = countWindows(slots);
       const firstItem = firstSlot.items[0];
-      const overviewMeta = [
-        summaryText,
-        windows ? plural(windows, "окно", "окна", "окон") : slots.length > 1 ? "без окон" : ""
-      ].filter(Boolean).join(" · ");
+      const cadence = lessons.length ? "".concat(pairsWord(lessons.length)).concat(windows ? " · ".concat(windows, " ").concat(plural(windows, "окно", "окна", "окон")) : slots.length > 1 ? " · без окон" : "") : "".concat(slots.length, " ").concat(plural(slots.length, "событие", "события", "событий"));
       const firstHint = [firstSlot.start ? "Первая в ".concat(firstSlot.start) : "", firstItem.subject, firstItem.room ? "ауд. ".concat(firstItem.room) : ""].filter(Boolean).join(" · ");
-      spotCard = '<article class="v21-spot is-overview is-desktop-only-spot">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">Обзор дня</div>\n          <div class="v21-spot-time">'.concat(escapeHtml(span || firstSlot.start), '</div>\n        </div>\n        <div class="v21-spot-sub">').concat(escapeHtml(lessons.length ? pairsWord(lessons.length) : "".concat(slots.length, " ").concat(plural(slots.length, "событие", "события", "событий"))), "</div>\n        ").concat(overviewMeta ? '<div class="v21-spot-meta">'.concat(escapeHtml(overviewMeta), "</div>") : "", "\n        ").concat(firstHint ? '<div class="v21-spot-meta v21-spot-first">'.concat(escapeHtml(firstHint), "</div>") : "", "\n      </article>");
+      const finishHint = lastEnd ? "Окончание занятий в ".concat(lastEnd) : "";
+      spotCard = '<article class="v21-spot is-overview is-desktop-only-spot">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">Сводка дня</div>\n          <div class="v21-spot-time">'.concat(escapeHtml(span || firstSlot.start), '</div>\n        </div>\n        <div class="v21-spot-sub">').concat(escapeHtml(cadence), "</div>\n        ").concat(firstHint ? '<div class="v21-spot-meta v21-spot-first">'.concat(escapeHtml(firstHint), "</div>") : "", "\n        ").concat(finishHint ? '<div class="v21-spot-meta">'.concat(escapeHtml(finishHint), "</div>") : "", "\n      </article>");
     }
     const remaining = isToday ? states.filter((st) => st !== "done").length : slots.length;
-    const railMeta = isToday ? remaining > 0 ? "осталось ".concat(remaining, " из ").concat(slots.length) : "день завершён" : summaryText || "".concat(slots.length, " ").concat(plural(slots.length, "занятие", "занятия", "занятий"));
+    const railMeta = isToday ? remaining > 0 ? "осталось ".concat(remaining, " из ").concat(slots.length) : "день завершён" : "по порядку";
     const steps = dayStepsMap(slots, states, isToday, activeStepIdx);
     const rail = dayRail(items, { isToday, minutes, notesOf });
     return '<div class="v21-day-grid">\n      <div class="v21-day-main">\n        <div class="v21-day-head">\n          <h2 class="v21-sec-title">'.concat(escapeHtml(heading), "</h2>\n          ").concat(summaryText ? '<span class="v21-sec-meta">'.concat(escapeHtml(summaryText), "</span>") : "", "\n        </div>\n        ").concat(spotCard, "\n        ").concat(steps, '\n      </div>\n      <div class="v21-rail-wrap is-open" id="v21DayRailWrap">\n        <div class="v21-rail-head">\n          <span>Все занятия дня</span>\n          <span>').concat(escapeHtml(railMeta), "</span>\n        </div>\n        ").concat(rail, "\n      </div>\n    </div>");
@@ -730,6 +750,9 @@
     return '<div class="w2">\n      <div class="w2-head">\n        <button class="icon-button" type="button" data-week-shift="-1" aria-label="Предыдущая неделя"><svg class="icon"><use href="#i-chevron-left"/></svg></button>\n        <div class="w2-title"><b>'.concat(escapeHtml(title), "</b><span>").concat(escapeHtml(sub), '</span></div>\n        <button class="icon-button" type="button" data-week-shift="1" aria-label="Следующая неделя"><svg class="icon"><use href="#i-chevron-right"/></svg></button>\n      </div>\n      <div class="w2-legend" aria-hidden="true"><span data-tone="lecture">Лекция</span><span data-tone="practice">Практика</span><span data-tone="info">Инфочас</span><span data-tone="exam">Зачёт</span></div>\n      <ol class="w2-days">').concat(cards, "</ol>\n    </div>");
   }
   function callsRail(calls, segments, now) {
+    if (!calls || !calls.length) {
+      return '<div class="empty">'.concat(spatialForm("calls"), '<div class="empty-title">Звонки пока недоступны</div><div class="empty-sub">Расписание звонков появится, когда данные обновятся.</div></div>');
+    }
     const running = now.current;
     const rows = [];
     calls.forEach((call, index) => {
@@ -792,7 +815,9 @@
   function groupPicker(groups, { selected = null, query = "" } = {}) {
     const q = searchKey(query);
     const list = q ? groups.filter((group) => searchKey(group).includes(q)) : groups.slice();
-    if (!list.length) return '<p class="g2-empty">Группа «'.concat(escapeHtml(query.trim()), "» не найдена. Проверьте букву и номер, например «П-11».</p>");
+    if (!list.length) {
+      return '<div class="g2-empty">'.concat(spatialForm("search", { compact: true }), '<div class="g2-empty-title">Группа не найдена</div><div class="g2-empty-sub">По запросу «').concat(escapeHtml(query.trim()), '» ничего не нашлось. Проверьте букву и номер, например «П-11».</div><button class="g2-empty-reset" type="button" data-clear-group-search>Сбросить поиск</button></div>');
+    }
     const byCourse = /* @__PURE__ */ new Map();
     for (const group of list) {
       const course = courseOf(group);
@@ -816,7 +841,9 @@
   function teacherDays(days, { today = "", minutes = 0, status = null } = {}) {
     const chip = status ? '<div class="d2-summary tv2-summary"><span class="d2-chip'.concat(status.kind === "now" ? " is-live" : status.kind === "next" ? " is-soon" : "", '">').concat(status.kind === "now" ? "<i></i>" : "").concat(escapeHtml(status.text), "</span></div>") : "";
     const filled = days.filter((day) => day.items.length);
-    if (!filled.length) return "".concat(chip, '<p class="g2-empty">В ближайшие 7 дней пар в расписании не найдено.</p>');
+    if (!filled.length) {
+      return "".concat(chip, '<div class="g2-empty">').concat(spatialForm("chill", { compact: true }), '<div class="g2-empty-title">Свободная неделя</div><div class="g2-empty-sub">В ближайшие 7 дней пар в расписании не найдено.</div></div>');
+    }
     const cards = filled.map((day, index) => {
       const isToday = day.iso === today;
       const lastEnd = day.items.reduce((acc, item) => item.end && item.end > acc ? item.end : acc, "");
@@ -1188,15 +1215,74 @@
     console.error("Сбой запуска", error);
     const code = String(error && error.message || error).slice(0, 120);
     try {
+      lastDataError = code;
       showScreen("gate");
       renderGate("data_unavailable");
-      el("gateHint").textContent += " (код: ".concat(code, ")");
       markReady();
     } catch (inner) {
       if (window.__bteuFail) window.__bteuFail("Не удалось запустить приложение", "Закройте мини-приложение и откройте его заново.", code);
     }
   }
-  async function loadData() {
+  function showDataWarning(message, { retry = false } = {}) {
+    const box = el("dataWarning");
+    if (!box) return;
+    box.innerHTML = '<span class="data-warning-dot" aria-hidden="true"></span><span class="data-warning-text">'.concat(escapeHtml(message), "</span>").concat(retry ? '<button class="data-warning-btn" type="button" data-retry-online>Обновить</button>' : "", '<button class="data-warning-close" type="button" data-dismiss-warning aria-label="Скрыть предупреждение"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>');
+    box.hidden = false;
+  }
+  function hideDataWarning() {
+    const box = el("dataWarning");
+    if (!box) return;
+    box.hidden = true;
+    box.innerHTML = "";
+  }
+  async function finalizeLoadedData({ targetScreen = null, restoring = null, pendingSync = false } = {}) {
+    var _a2, _b, _c;
+    if (!state.group && restoring && state.data) {
+      const restored = await restoring;
+      if (restored && restored.group) {
+        state.group = restored.group;
+        if (restored.lang && !state.lang) state.lang = restored.lang;
+      }
+    }
+    if (!state.data) {
+      showScreen("gate");
+      renderGate(state.error || "data_unavailable");
+      return;
+    }
+    if (state.group) {
+      const valid = findGroup(state.data, state.group);
+      state.group = valid;
+      if (valid) {
+        persistSettings();
+        if (pendingSync) syncSettingsToBot();
+      }
+      if (valid && state.lang && !languagesOf(state.data, valid).some((o) => o.code === state.lang)) {
+        state.lang = null;
+      }
+    }
+    if (!state.group) {
+      state.picker.faculty = ((_c = (_b = (_a2 = state.data) == null ? void 0 : _a2.faculties) == null ? void 0 : _b[0]) == null ? void 0 : _c.code) || null;
+      state.picker.group = null;
+      state.picker.lang = null;
+      renderPicker();
+      showScreen("picker");
+      return;
+    }
+    renderAll();
+    if (targetScreen) {
+      if (targetScreen === "picker") {
+        openPickerScreen();
+        return;
+      }
+      if (targetScreen === "feedback") renderFeedback();
+      showScreen(targetScreen);
+      return;
+    }
+    if (state.screen === "gate") {
+      showScreen(state.previousScreen && state.previousScreen !== "gate" ? state.previousScreen : "schedule");
+    }
+  }
+  async function loadData({ fromBoot = false } = {}) {
     state.data = null;
     state.error = null;
     renderSkeletons();
@@ -1215,7 +1301,8 @@
         if (!result.ok || !data || !data.groups || !data.faculties) throw new Error("HTTP " + result.status + (result.diag || ""));
         state.data = data;
         state.error = null;
-        renderAll();
+        hideDataWarning();
+        if (!fromBoot) await finalizeLoadedData();
         return;
       } catch (error) {
         lastDataError = error && error.message ? error.message : "network";
@@ -1300,6 +1387,8 @@
         node.classList.add("enter-up");
       }
     }
+    const fullScreen = name === "picker" || name === "gate" || name === "feedback";
+    if (dom.tabbar) dom.tabbar.hidden = fullScreen;
     const items = ((_a2 = dom.tabbar) == null ? void 0 : _a2.querySelectorAll(".tabbar-item")) || [];
     items.forEach((item, index) => {
       const active = index === TAB_BY_SCREEN[name];
@@ -1309,8 +1398,6 @@
     });
     moveGlider(TAB_BY_SCREEN[name]);
     if (name === "schedule") moveViewThumb();
-    const fullScreen = name === "picker" || name === "gate" || name === "feedback";
-    if (dom.tabbar) dom.tabbar.hidden = fullScreen;
     syncTelegramBackButton();
     window.scrollTo(0, 0);
   }
@@ -1686,12 +1773,12 @@
     state.swapDir = null;
     if (state.error) {
       dom.liveCard.innerHTML = "";
-      dom.scheduleBody.innerHTML = emptyState("Нет данных", state.error, true);
+      dom.scheduleBody.innerHTML = emptyState("Нет связи с сервером", "Не удалось загрузить расписание — проверьте сеть или отключите VPN.", true, "signal");
       return;
     }
     if (!state.group) {
       dom.liveCard.innerHTML = "";
-      dom.scheduleBody.innerHTML = emptyState("Группа не выбрана", "Выберите факультет и группу, чтобы увидеть пары.", true);
+      dom.scheduleBody.innerHTML = emptyState("Группа не выбрана", "Выберите факультет и группу, чтобы увидеть пары на каждый день.", "picker", "search");
       return;
     }
     if (state.view === "week") {
@@ -1705,12 +1792,18 @@
     if (isV2()) dom.liveCard.innerHTML = "";
     else renderLiveCard();
     const info = dayData(state.date);
+    const todayIso = toISODate(minskNow());
     if (info.weekday === 7 && !info.exams.length && !info.lessons.length) {
-      dom.scheduleBody.innerHTML = emptyState("Воскресенье", "Выходной день — занятий нет.");
+      dom.scheduleBody.innerHTML = emptyState(
+        "Воскресенье — выходной",
+        "Сегодня можно выспаться и набраться сил перед новой неделей.",
+        state.date !== todayIso ? "today" : "calendar",
+        "chill"
+      );
       return;
     }
     if (!info.group) {
-      dom.scheduleBody.innerHTML = emptyState("Группа не найдена", "В базе нет группы ".concat(state.group, "."));
+      dom.scheduleBody.innerHTML = emptyState("Группа не найдена", "В обновлённой базе нет группы ".concat(state.group, " — выберите актуальную."), "picker", "search");
       return;
     }
     state.dayTimelineSource = { lessons: info.lessons, iso: state.date };
@@ -1719,11 +1812,15 @@
       const box = document.getElementById("dayTimeline");
       if (box) box.hidden = true;
       if (!items.length) {
-        dom.scheduleBody.innerHTML = emptyState("Свободный день", "На эту дату пар нет.");
+        dom.scheduleBody.innerHTML = emptyState(
+          "Свободный день",
+          "На эту дату занятий не запланировано — хороший повод отдохнуть.",
+          state.date !== todayIso ? "today" : "calendar",
+          "chill"
+        );
         return;
       }
       const now = minskNow();
-      const todayIso = toISODate(now);
       const tomorrowIso = toISODate(addDays(fromISODate(todayIso), 1));
       const heading = state.date === todayIso ? "Занятия на сегодня" : state.date === tomorrowIso ? "Занятия на завтра" : "Занятия на ".concat(monthDay(fromISODate(state.date)));
       dom.scheduleBody.innerHTML = daySpotlight(items, {
@@ -1736,7 +1833,12 @@
     }
     renderDayTimeline(info.lessons, state.date);
     if (!items.length) {
-      dom.scheduleBody.innerHTML = emptyState("Свободный день", "На эту дату пар нет.");
+      dom.scheduleBody.innerHTML = emptyState(
+        "Свободный день",
+        "На эту дату занятий не запланировано — хороший повод отдохнуть.",
+        state.date !== todayIso ? "today" : "calendar",
+        "chill"
+      );
       return;
     }
     dom.scheduleBody.innerHTML = items.map((lesson, index) => lessonCard(lesson, index, lesson.exam ? 0 : variantCount(info.raw, lesson.pair))).join("");
@@ -1823,14 +1925,14 @@
     const group = groupData(state.group);
     if (!group) {
       if (dom.examsSub) dom.examsSub.textContent = EXAMS_SUB_DEFAULT;
-      dom.examsBody.innerHTML = emptyState("Группа не выбрана", "Выберите группу, чтобы посмотреть зачёты и защиты.");
+      dom.examsBody.innerHTML = emptyState("Группа не выбрана", "Выберите свою группу, чтобы увидеть зачёты, консультации и защиты.", "picker", "search");
       return;
     }
     const today = toISODate(minskNow());
     const items = (group.exams || []).filter((item) => item.date >= today).slice().sort((a, b) => "".concat(a.date, " ").concat(a.start).localeCompare("".concat(b.date, " ").concat(b.start)));
     if (!items.length) {
       if (dom.examsSub) dom.examsSub.textContent = "Группа ".concat(state.group, " · предстоящих событий нет");
-      dom.examsBody.innerHTML = emptyState("Предстоящих событий нет", "Для выбранной группы пока нет будущих зачётов, защит или консультаций.", false, "crystal");
+      dom.examsBody.innerHTML = emptyState("Пока всё спокойно", "Предстоящих зачётов, защит и консультаций для этой группы нет.", "schedule", "exams");
       return;
     }
     const parts = [];
@@ -1866,21 +1968,34 @@
     if (isV2()) {
       if (timeline) {
         timeline.classList.toggle("is-quiet", quiet);
-        const status = now.beforeStart && segments.length ? "До начала занятий ".concat(formatMinutes(segments[0].from - now.minutes)) : timelineStatus(now) || "Сейчас перерыв";
-        const live = running && running.kind !== "gap";
-        timeline.innerHTML = '<div class="d2-summary"><span class="d2-chip'.concat(live ? " is-live" : "", '">').concat(live ? "<i></i>" : "").concat(escapeHtml(status), "</span>").concat(calls.length ? '<span class="d2-chip">'.concat(escapeHtml(calls[0].start), " — ").concat(escapeHtml(calls[calls.length - 1].end), "</span>") : "", "</div>");
+        if (!calls.length) {
+          timeline.innerHTML = "";
+        } else {
+          const status = now.beforeStart && segments.length ? "До начала занятий ".concat(formatMinutes(segments[0].from - now.minutes)) : timelineStatus(now) || "Сейчас перерыв";
+          const live = running && running.kind !== "gap";
+          timeline.innerHTML = '<div class="d2-summary"><span class="d2-chip'.concat(live ? " is-live" : "", '">').concat(live ? "<i></i>" : "").concat(escapeHtml(status), '</span><span class="d2-chip">').concat(escapeHtml(calls[0].start), " — ").concat(escapeHtml(calls[calls.length - 1].end), "</span></div>");
+        }
       }
       dom.callsBody.innerHTML = callsRail(calls, segments, now);
       return;
     }
+    if (!calls.length) {
+      if (timeline) {
+        timeline.hidden = true;
+        timeline.innerHTML = "";
+      }
+      dom.callsBody.innerHTML = emptyState("Звонки пока недоступны", "Расписание звонков появится, когда данные обновятся.", false, "calls");
+      return;
+    }
     if (timeline) {
+      timeline.hidden = false;
       timeline.classList.toggle("is-quiet", quiet);
       const bar = segments.map((seg) => {
         const seg2 = seg.to <= now.minutes ? "done" : seg === running ? "now" : "todo";
         return '<span class="tl-seg tl-'.concat(seg.kind, '" data-state="').concat(seg2, '" style="flex:').concat(seg.to - seg.from, ' 1 0"></span>');
       }).join("");
       const status = now.beforeStart ? "До начала занятий ".concat(formatMinutes(segments[0].from - now.minutes)) : timelineStatus(now) || "Сейчас перерыв";
-      timeline.innerHTML = '\n      <div class="tl-bar">'.concat(bar, '<span class="tl-cursor').concat(now.progress > 0 && now.progress < 1 ? "" : " is-hidden", '" style="left:').concat((now.progress * 100).toFixed(2), '%"></span></div>\n      <div class="tl-scale"><span>').concat(calls.length ? escapeHtml(calls[0].start) : "", "</span><span>").concat(calls.length ? escapeHtml(calls[calls.length - 1].end) : "", '</span></div>\n      <p class="tl-status').concat(running ? " is-live" : "", '">').concat(escapeHtml(status), "</p>");
+      timeline.innerHTML = '\n      <div class="tl-bar">'.concat(bar, '<span class="tl-cursor').concat(now.progress > 0 && now.progress < 1 ? "" : " is-hidden", '" style="left:').concat((now.progress * 100).toFixed(2), '%"></span></div>\n      <div class="tl-scale"><span>').concat(escapeHtml(calls[0].start), "</span><span>").concat(escapeHtml(calls[calls.length - 1].end), '</span></div>\n      <p class="tl-status').concat(running ? " is-live" : "", '">').concat(escapeHtml(status), "</p>");
     }
     dom.callsBody.innerHTML = calls.map((call, index) => {
       const hours = pairHours(call);
@@ -1907,11 +2022,38 @@
     refreshHomeScreenStatus();
   }
   function emptyIllustration(kind) {
-    const src = kind === "crystal" ? "/assets/3d/crystal.webp" : "/assets/3d/orbit.webp";
-    return '<div class="spatial-empty-art" aria-hidden="true">\n    <img class="spatial-empty-3d" src="'.concat(src, '" alt="" decoding="async" onerror="this.style.display=\'none\'">\n  </div>');
+    const map = {
+      signal: "signal",
+      search: "search",
+      chill: "chill",
+      exams: "exams",
+      calls: "calls",
+      crystal: "exams",
+      flow: "chill"
+    };
+    return spatialForm(map[kind] || "chill");
   }
-  function emptyState(title, sub, retry = false, kind = "flow") {
-    return '\n    <div class="empty">\n      '.concat(emptyIllustration(kind), '\n      <div class="empty-title">').concat(escapeHtml(title), '</div>\n      <div class="empty-sub">').concat(escapeHtml(sub), "</div>\n      ").concat(retry ? '<button class="button button-primary" style="margin-top:14px;max-width:220px" id="retryButton" type="button"><span>Повторить</span></button>' : "", "\n    </div>");
+  function emptyActionMarkup(action) {
+    if (!action) return "";
+    if (action === true || action === "retry") {
+      return '<button class="button button-primary empty-cta" id="retryButton" type="button"><span>Попробовать снова</span></button>';
+    }
+    if (action === "picker") {
+      return '<button class="button button-primary empty-cta" type="button" data-open-picker><span>Выбрать группу</span></button>';
+    }
+    if (action === "today") {
+      return '<div class="empty-actions"><button class="button button-primary empty-cta" type="button" data-quick-jump-today><span>К сегодняшнему дню</span></button><button class="button empty-cta-ghost" type="button" data-calendar-open><span>Календарь</span></button></div>';
+    }
+    if (action === "calendar") {
+      return '<button class="button empty-cta-ghost" type="button" data-calendar-open><span>Открыть календарь</span></button>';
+    }
+    if (action === "schedule") {
+      return '<button class="button empty-cta-ghost" type="button" data-open-schedule><span>К расписанию</span></button>';
+    }
+    return "";
+  }
+  function emptyState(title, sub, action = false, kind = "chill") {
+    return '\n    <div class="empty">\n      '.concat(emptyIllustration(kind), '\n      <div class="empty-title">').concat(escapeHtml(title), '</div>\n      <div class="empty-sub">').concat(escapeHtml(sub), "</div>\n      ").concat(emptyActionMarkup(action), "\n    </div>");
   }
   var FEEDBACK_TOPICS = [
     { code: "schedule", label: "Ошибка в расписании" },
@@ -2113,7 +2255,7 @@
     const today = toISODate(now);
     const days = teacherRange(state.data, key, today, 7);
     const filled = days.filter((day) => day.items.length);
-    const list = filled.length ? filled.map((day) => '<section class="teacher-day"><h3><b>'.concat(escapeHtml(relativeDayLabel(day.iso, now)), "</b> · ").concat(escapeHtml(ruDate(day.iso)), " · ").concat(escapeHtml(DAY_SHORT[isoWeekday(fromISODate(day.iso))] || ""), "</h3><ul>").concat(day.items.map(teacherItemLine).join(""), "</ul></section>")).join("") : '<p class="teacher-empty">В ближайшие 7 дней пар в расписании не найдено.</p>';
+    const list = filled.length ? filled.map((day) => '<section class="teacher-day"><h3><b>'.concat(escapeHtml(relativeDayLabel(day.iso, now)), "</b> · ").concat(escapeHtml(ruDate(day.iso)), " · ").concat(escapeHtml(DAY_SHORT[isoWeekday(fromISODate(day.iso))] || ""), "</h3><ul>").concat(day.items.map(teacherItemLine).join(""), "</ul></section>")).join("") : '<div class="teacher-empty">'.concat(spatialForm("chill", { compact: true }), '<div class="g2-empty-title">Свободная неделя</div><div class="g2-empty-sub">В ближайшие 7 дней пар в расписании не найдено.</div></div>');
     dom.teacherTitle.textContent = label;
     if (isV2()) {
       const v2days = days.map((day) => ({
@@ -2155,13 +2297,37 @@
     var dayMonth = date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
     return dayMonth + " · " + (DAY_NAMES[isoWeekday(date)] || "");
   }
+  function formatCalendarSummary(iso) {
+    var parts = [];
+    if (state.data) {
+      var weekType = resolveWeekType(iso, state.data.weekCalendar, state.data.meta && state.data.meta.semesterStart);
+      if (weekType) parts.push(weekType);
+    }
+    if (state.data && state.group) {
+      var info = dayData(iso);
+      var lessonsCount = info.lessons ? info.lessons.length : 0;
+      var examsCount = info.exams ? info.exams.length : 0;
+      if (lessonsCount) parts.push(pairsWord(lessonsCount));
+      if (examsCount) parts.push(examsCount === 1 ? "зачёт" : "зачёты (" + examsCount + ")");
+      if (!lessonsCount && !examsCount) parts.push("свободный день");
+    }
+    return parts.join(" · ") || "Выберите день для просмотра";
+  }
   function renderDatePicker() {
     if (!datePickerMonth || !datePickerDraft) return;
     var year = datePickerMonth.getFullYear();
     var monthIndex = datePickerMonth.getMonth();
-    var monthLabel = datePickerMonth.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    var monthLabel = datePickerMonth.toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(/\s*г\.?$/i, "");
     dom.datePickerMonth.textContent = monthLabel.charAt(0).toLocaleUpperCase("ru-RU") + monthLabel.slice(1);
     dom.datePickerSelected.textContent = formatCalendarDate(datePickerDraft);
+    var dayNumNode = el("datePickerDayNum");
+    if (dayNumNode && isValidISODate(datePickerDraft)) {
+      dayNumNode.textContent = String(fromISODate(datePickerDraft).getDate()).padStart(2, "0");
+    }
+    var summaryNode = el("datePickerSummary");
+    if (summaryNode && isValidISODate(datePickerDraft)) {
+      summaryNode.textContent = formatCalendarSummary(datePickerDraft);
+    }
     var today = toISODate(minskNow());
     var marks = isV2() && state.group && state.data;
     var firstDay = new Date(year, monthIndex, 1);
@@ -2197,6 +2363,7 @@
     datePickerDraft = state.date;
     var selected = fromISODate(state.date);
     datePickerMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    if (dom.datePickerGrid) delete dom.datePickerGrid.dataset.monthDir;
     renderDatePicker();
     showOverlay(dom.datePickerBackdrop);
     document.body.classList.add("calendar-open");
@@ -2213,6 +2380,8 @@
   }
   function moveDatePickerMonth(offset) {
     datePickerMonth = new Date(datePickerMonth.getFullYear(), datePickerMonth.getMonth() + offset, 1);
+    if (dom.datePickerGrid) dom.datePickerGrid.dataset.monthDir = offset >= 0 ? "next" : "prev";
+    haptic();
     renderDatePicker();
   }
   function chooseDatePickerDay(iso) {
@@ -2221,6 +2390,8 @@
     var selected = fromISODate(iso);
     if (selected.getMonth() !== datePickerMonth.getMonth() || selected.getFullYear() !== datePickerMonth.getFullYear()) {
       datePickerMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    } else if (dom.datePickerGrid) {
+      delete dom.datePickerGrid.dataset.monthDir;
     }
     haptic();
     renderDatePicker();
@@ -2294,6 +2465,15 @@
       renderPicker();
     });
     dom.groupGrid.addEventListener("click", (event) => {
+      var _a3;
+      if (event.target.closest("[data-clear-group-search]")) {
+        haptic();
+        state.picker.query = "";
+        if (dom.groupSearch) dom.groupSearch.value = "";
+        renderGroupGrid();
+        (_a3 = dom.groupSearch) == null ? void 0 : _a3.focus();
+        return;
+      }
       const chip = event.target.closest("[data-group]");
       if (!chip) return;
       state.picker.group = chip.dataset.group;
@@ -2341,9 +2521,14 @@
       openPickerScreen();
     });
     window.addEventListener("online", () => {
-      loadData();
+      hideDataWarning();
+      if (!state.data || state.error) loadData();
     });
     window.addEventListener("offline", () => {
+      if (state.data) {
+        showDataWarning("Нет подключения к сети — показываем уже открытое расписание.");
+        return;
+      }
       state.data = null;
       state.error = "data_unavailable";
       showScreen("gate");
@@ -2382,10 +2567,7 @@
       renderAll();
     });
     dom.quickRow.addEventListener("click", (event) => {
-      if (event.target.closest("[data-calendar-open]")) {
-        openDatePicker();
-        return;
-      }
+      if (event.target.closest("[data-calendar-open]")) return;
       const chip = event.target.closest("[data-quick]");
       if (!chip) return;
       const base = minskNow();
@@ -2408,6 +2590,12 @@
       const jumpSlot = event.target.closest("[data-jump-slot]");
       if (jumpSlot && !event.target.closest("button.teacher-link")) {
         const slotIndex = jumpSlot.dataset.jumpSlot;
+        if (jumpSlot.classList.contains("v21-step")) {
+          jumpSlot.classList.remove("is-just-picked");
+          void jumpSlot.offsetWidth;
+          jumpSlot.classList.add("is-just-picked");
+          setTimeout(() => jumpSlot.classList.remove("is-just-picked"), 480);
+        }
         const target = dom.scheduleBody.querySelector('#v21DayRailWrap [data-slot-index="'.concat(slotIndex, '"]'));
         if (target) {
           haptic();
@@ -2475,8 +2663,60 @@
       if (answer) answer.setAttribute("aria-hidden", String(!isOpen));
     });
     document.addEventListener("click", (event) => {
-      if (event.target.closest("#gateRetry")) {
-        location.reload();
+      const formBtn = event.target.closest("[data-spatial-form]");
+      if (formBtn) {
+        haptic("light");
+        formBtn.classList.remove("is-spun");
+        void formBtn.offsetWidth;
+        formBtn.classList.add("is-spun");
+        window.clearTimeout(Number(formBtn.dataset.spinTimer || 0));
+        const timer = window.setTimeout(() => formBtn.classList.remove("is-spun"), 820);
+        formBtn.dataset.spinTimer = String(timer);
+        return;
+      }
+      if (event.target.closest("[data-open-picker]")) {
+        haptic();
+        openPickerScreen();
+        return;
+      }
+      if (event.target.closest("[data-quick-jump-today]")) {
+        haptic();
+        setScheduleDate(toISODate(minskNow()));
+        state.followToday = true;
+        renderAll();
+        return;
+      }
+      if (event.target.closest("[data-calendar-open]")) {
+        haptic();
+        openDatePicker();
+        return;
+      }
+      if (event.target.closest("[data-open-schedule]")) {
+        haptic();
+        showScreen("schedule");
+        return;
+      }
+      if (event.target.closest("[data-dismiss-warning]")) {
+        haptic();
+        hideDataWarning();
+        return;
+      }
+      if (event.target.closest("[data-retry-online]")) {
+        haptic();
+        loadData();
+        return;
+      }
+      const gateRetry = event.target.closest("#gateRetry");
+      if (gateRetry) {
+        haptic();
+        if (state.error === "data_unavailable") {
+          gateRetry.disabled = true;
+          const label = gateRetry.querySelector("span");
+          if (label) label.textContent = "Проверяем…";
+          loadData();
+        } else {
+          location.reload();
+        }
         return;
       }
       if (event.target.closest("#retryButton")) {
@@ -2639,49 +2879,9 @@
     const targetScreen = SCREENS.includes(urlTab) ? urlTab : "schedule";
     renderSkeletons();
     showScreen(state.group && targetScreen !== "picker" ? targetScreen : state.group ? "schedule" : "picker");
-    const dataLoading = loadData();
+    const dataLoading = loadData({ fromBoot: true });
     markReady();
-    dataLoading.then(async () => {
-      var _a2, _b, _c;
-      if (!state.group && restoring && state.data) {
-        const restored = await restoring;
-        if (restored && restored.group) {
-          state.group = restored.group;
-          if (restored.lang && !state.lang) state.lang = restored.lang;
-        }
-      }
-      if (!state.data) {
-        showScreen("gate");
-        renderGate(state.error || "data_unavailable");
-        return;
-      }
-      if (state.group) {
-        const valid = findGroup(state.data, state.group);
-        state.group = valid;
-        if (valid) {
-          persistSettings();
-          if (pendingSync) syncSettingsToBot();
-        }
-        if (valid && state.lang && !languagesOf(state.data, valid).some((o) => o.code === state.lang)) {
-          state.lang = null;
-        }
-      }
-      if (!state.group) {
-        state.picker.faculty = ((_c = (_b = (_a2 = state.data) == null ? void 0 : _a2.faculties) == null ? void 0 : _b[0]) == null ? void 0 : _c.code) || null;
-        state.picker.group = null;
-        state.picker.lang = null;
-        renderPicker();
-        showScreen("picker");
-        return;
-      }
-      renderAll();
-      if (targetScreen === "picker") {
-        openPickerScreen();
-        return;
-      }
-      if (targetScreen === "feedback") renderFeedback();
-      showScreen(targetScreen);
-    }).catch(fatal);
+    dataLoading.then(() => finalizeLoadedData({ targetScreen, restoring, pendingSync })).catch(fatal);
   }
   function openPickerScreen() {
     var _a2, _b, _c, _d;
@@ -2696,30 +2896,47 @@
       expired: [
         "Сессия запуска устарела",
         "Параметры входа больше недействительны.",
-        "Обновите страницу или откройте приложение повторно."
+        "Обновите страницу или откройте приложение повторно.",
+        "search"
       ],
       bot_token_missing: [
         "Сервис временно не настроен",
         "На сервере приложения не завершена настройка интеграции.",
-        "Сообщите администратору сервиса."
+        "Сообщите администратору сервиса.",
+        "signal"
       ],
       bad_signature: [
         "Не удалось проверить подпись",
         "Параметры запуска не совпали с настройками сервера.",
-        "Попробуйте обновить страницу или открыть веб-версию без параметров."
+        "Попробуйте обновить страницу или открыть веб-версию без параметров.",
+        "signal"
       ],
       data_unavailable: [
         "Не удалось загрузить расписание",
         "Проверьте подключение к интернету. Если интернет работает, а расписание не открывается, временно отключите личный DNS или VPN.",
-        "Если ошибка повторится, нажмите «Обновить»."
+        "Нажмите кнопку ниже — мы сразу попробуем загрузить расписание снова.",
+        "signal"
       ]
     };
-    const [title, message, hint] = messages[reason] || messages.data_unavailable;
+    const [title, message, hint, formKind] = messages[reason] || messages.data_unavailable;
+    const formSlot = el("gateForm");
+    if (formSlot) formSlot.innerHTML = spatialForm(formKind || "signal");
     el("gateTitle").textContent = title;
     el("gateMessage").textContent = message;
-    el("gateHint").textContent = reason === "data_unavailable" && lastDataError ? "".concat(hint, " (код: ").concat(String(lastDataError).slice(0, 80), ")") : hint;
+    el("gateHint").textContent = hint;
+    const codeBox = el("gateCode");
+    if (codeBox) {
+      const rawCode = reason === "data_unavailable" && lastDataError ? String(lastDataError).slice(0, 80) : "";
+      codeBox.hidden = !rawCode;
+      codeBox.textContent = rawCode ? "Код: ".concat(rawCode) : "";
+    }
     const retry = el("gateRetry");
-    if (retry) retry.hidden = ["bot_token_missing", "bad_signature"].includes(reason);
+    if (retry) {
+      retry.hidden = ["bot_token_missing", "bad_signature"].includes(reason);
+      retry.disabled = false;
+      const label = retry.querySelector("span");
+      if (label) label.textContent = reason === "data_unavailable" ? "Попробовать снова" : "Обновить";
+    }
     if (dom.tabbar) dom.tabbar.hidden = true;
   }
   boot();

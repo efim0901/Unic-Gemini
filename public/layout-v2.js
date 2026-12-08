@@ -15,6 +15,58 @@ export function normalizeDesign(value) {
   return DESIGNS.includes(value) ? value : DEFAULT_DESIGN;
 }
 
+const SPATIAL_FORM_KINDS = ['signal', 'search', 'chill', 'exams', 'calls'];
+
+function formRig(kind) {
+  if (kind === 'signal') {
+    return `<span class="sf-rig sf-rig-signal" aria-hidden="true">
+        <span class="sf-core-glass sf-core-ring"></span>
+        <img class="sf-model sf-model-back" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <img class="sf-model sf-model-main" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </span>`;
+  }
+  if (kind === 'search') {
+    return `<span class="sf-rig sf-rig-search" aria-hidden="true">
+        <span class="sf-core-glass sf-core-orb"></span>
+        <img class="sf-model sf-model-main" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <img class="sf-model sf-model-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <span class="sf-orb-satellite"></span>
+      </span>`;
+  }
+  if (kind === 'chill') {
+    return `<span class="sf-rig sf-rig-chill" aria-hidden="true">
+        <span class="sf-core-glass sf-core-flow"></span>
+        <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <img class="sf-model sf-model-main" src="/assets/3d/flow.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </span>`;
+  }
+  if (kind === 'exams') {
+    return `<span class="sf-rig sf-rig-exams" aria-hidden="true">
+        <span class="sf-core-glass sf-core-crystal"></span>
+        <img class="sf-model sf-model-main" src="/assets/3d/crystal.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </span>`;
+  }
+  return `<span class="sf-rig sf-rig-calls" aria-hidden="true">
+      <span class="sf-core-glass sf-core-orb"></span>
+      <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      <img class="sf-model sf-model-main" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+    </span>`;
+}
+
+/** Пространственная 3D-форма для пустых состояний и экранов ошибок. */
+export function spatialForm(kind = 'signal', { compact = false } = {}) {
+  const safeKind = SPATIAL_FORM_KINDS.includes(kind) ? kind : 'signal';
+  return `<div class="sf-wrap${compact ? ' is-compact' : ''}">
+      <button class="sf-stage-btn" type="button" data-spatial-form data-form-kind="${safeKind}" aria-label="Анимированная 3D-форма">
+        <span class="sf-ambient" aria-hidden="true"></span>
+        <span class="sf-orbit sf-orbit-back" aria-hidden="true"><i class="sf-orbit-ring"></i></span>
+        ${formRig(safeKind)}
+        <span class="sf-orbit sf-orbit-front" aria-hidden="true"><i class="sf-orbit-ring"></i><i class="sf-orbit-node"></i></span>
+        <span class="sf-wave" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>`;
+}
+
 /** Перерыв между парами: короткий, большой (обеденный) или «окно» вместо пропущенной пары. */
 export function gapKind(minutes) {
   if (minutes >= 60) return 'window';
@@ -470,6 +522,9 @@ export function weekStrips(days, { minutes = 0, title = '', sub = '' } = {}) {
 
 /** Звонки лентой: пары с академическими часами, перемены и перерывы; текущий отрезок подсвечен. */
 export function callsRail(calls, segments, now) {
+  if (!calls || !calls.length) {
+    return `<div class="empty">${spatialForm('calls')}<div class="empty-title">Звонки пока недоступны</div><div class="empty-sub">Расписание звонков появится, когда данные обновятся.</div></div>`;
+  }
   const running = now.current;
   const rows = [];
   calls.forEach((call, index) => {
@@ -556,7 +611,9 @@ export function searchKey(value) {
 export function groupPicker(groups, { selected = null, query = '' } = {}) {
   const q = searchKey(query);
   const list = q ? groups.filter((group) => searchKey(group).includes(q)) : groups.slice();
-  if (!list.length) return `<p class="g2-empty">Группа «${escapeHtml(query.trim())}» не найдена. Проверьте букву и номер, например «П-11».</p>`;
+  if (!list.length) {
+    return `<div class="g2-empty">${spatialForm('search', { compact: true })}<div class="g2-empty-title">Группа не найдена</div><div class="g2-empty-sub">По запросу «${escapeHtml(query.trim())}» ничего не нашлось. Проверьте букву и номер, например «П-11».</div><button class="g2-empty-reset" type="button" data-clear-group-search>Сбросить поиск</button></div>`;
+  }
   const byCourse = new Map();
   for (const group of list) {
     const course = courseOf(group);
@@ -589,7 +646,9 @@ export function teacherDays(days, { today = '', minutes = 0, status = null } = {
     ? `<div class="d2-summary tv2-summary"><span class="d2-chip${status.kind === 'now' ? ' is-live' : status.kind === 'next' ? ' is-soon' : ''}">${status.kind === 'now' ? '<i></i>' : ''}${escapeHtml(status.text)}</span></div>`
     : '';
   const filled = days.filter((day) => day.items.length);
-  if (!filled.length) return `${chip}<p class="g2-empty">В ближайшие 7 дней пар в расписании не найдено.</p>`;
+  if (!filled.length) {
+    return `${chip}<div class="g2-empty">${spatialForm('chill', { compact: true })}<div class="g2-empty-title">Свободная неделя</div><div class="g2-empty-sub">В ближайшие 7 дней пар в расписании не найдено.</div></div>`;
+  }
   const cards = filled.map((day, index) => {
     const isToday = day.iso === today;
     const lastEnd = day.items.reduce((acc, item) => (item.end && item.end > acc ? item.end : acc), '');

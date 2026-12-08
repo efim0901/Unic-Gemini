@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarMarks, courseOf, examsList, groupPicker, searchKey, teacherDays, untilLabel } from '../public/layout-v2.js';
+import { calendarMarks, courseOf, examsList, groupPicker, searchKey, spatialForm, teacherDays, untilLabel } from '../public/layout-v2.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -17,7 +17,23 @@ test('поиск группы прощает латиницу, дефис и р�
   assert.equal(searchKey('p-11'), searchKey('Р-11'));
   const html = groupPicker(['Р-11', 'Р-21', 'Т-11'], { query: 'p1' });
   assert.deepEqual([...html.matchAll(/data-group="([^"]+)"/g)].map((m) => m[1]), ['Р-11']);
-  assert.match(groupPicker(['Р-11'], { query: 'zz' }), /g2-empty/);
+  const emptyHtml = groupPicker(['Р-11'], { query: 'zz' });
+  assert.match(emptyHtml, /g2-empty/);
+  assert.match(emptyHtml, /data-spatial-form/);
+  assert.match(emptyHtml, /data-form-kind="search"/);
+  assert.match(emptyHtml, /data-clear-group-search/);
+});
+
+test('3D-формы поддерживают все состояния, орбиту и не используют мультяшные маскоты', () => {
+  for (const kind of ['signal', 'search', 'chill', 'exams', 'calls']) {
+    const html = spatialForm(kind);
+    assert.match(html, new RegExp(`data-form-kind="${kind}"`));
+    assert.match(html, /sf-orbit-front/);
+    assert.match(html, /sf-rig/);
+    assert.match(html, /sf-wave/);
+    assert.doesNotMatch(html, /tg-s-eyes|tg-sticker/);
+  }
+  assert.match(spatialForm('unknown', { compact: true }), /is-compact[\s\S]*data-form-kind="signal"/);
 });
 
 test('календарь: не больше 4 отметок пар и отдельная точка зачёта', () => {
@@ -64,7 +80,9 @@ test('преподаватель: дни карточками, идущая па
   assert.match(html, /tv2-item is-done/);
   assert.match(html, /tv2-item is-now/);
   assert.match(html, /d2-chip is-live/);
-  assert.match(teacherDays([], {}), /g2-empty/);
+  const emptyTeacher = teacherDays([], {});
+  assert.match(emptyTeacher, /g2-empty/);
+  assert.match(emptyTeacher, /data-form-kind="chill"/);
 });
 
 test('новые экраны подключены только в новом оформлении', () => {

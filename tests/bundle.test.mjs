@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 // Тот же список, что BUNDLE_SOURCES в tools/build-client.mjs: менять в обоих местах вместе.
-const BUNDLE_SOURCES = ['public/app.js', 'public/core.js'];
+const BUNDLE_SOURCES = ['public/app.js', 'public/core.js', 'public/layout-v2.js'];
 
 test('app.bundle.js собран из актуальных исходников (запустите npm run build:client)', async () => {
   const parts = [];

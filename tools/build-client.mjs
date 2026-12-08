@@ -16,7 +16,7 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 
 export const TARGET = 'chrome58';
 /** Все исходники, которые попадают в бандл: изменение любого требует пересборки. */
-export const BUNDLE_SOURCES = ['public/app.js', 'public/core.js'];
+export const BUNDLE_SOURCES = ['public/app.js', 'public/core.js', 'public/layout-v2.js'];
 export async function sourceHash() {
   const parts = [];
   for (const path of BUNDLE_SOURCES) parts.push(await read(path));

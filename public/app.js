@@ -38,7 +38,7 @@ import {
   typeTone,
   upcomingPair,
 } from './core.js';
-import { DESIGN_KEY, calendarMarks, callsRail, dayRail, daySpotlight, examsList, groupPicker, normalizeDesign, pairsWord, teacherDays, weekStrips } from './layout-v2.js';
+import { DESIGN_KEY, calendarMarks, callsRail, dayRail, daySpotlight, examsList, groupPicker, normalizeDesign, pairsWord, spatialForm, teacherDays, weekStrips } from './layout-v2.js';
 
 const DATA_URL = '/data/schedule.json';
 const APP_VERSION = '0.6.4';
@@ -406,16 +406,78 @@ function fatal(error) {
   console.error('Сбой запуска', error);
   const code = String((error && error.message) || error).slice(0, 120);
   try {
+    lastDataError = code;
     showScreen('gate');
     renderGate('data_unavailable');
-    el('gateHint').textContent += ` (код: ${code})`;
     markReady();
   } catch (inner) {
     if (window.__bteuFail) window.__bteuFail('Не удалось запустить приложение', 'Закройте мини-приложение и откройте его заново.', code);
   }
 }
 
-async function loadData() {
+function showDataWarning(message, { retry = false } = {}) {
+  const box = el('dataWarning');
+  if (!box) return;
+  box.innerHTML = `<span class="data-warning-dot" aria-hidden="true"></span><span class="data-warning-text">${escapeHtml(message)}</span>${retry ? '<button class="data-warning-btn" type="button" data-retry-online>Обновить</button>' : ''}<button class="data-warning-close" type="button" data-dismiss-warning aria-label="Скрыть предупреждение"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>`;
+  box.hidden = false;
+}
+
+function hideDataWarning() {
+  const box = el('dataWarning');
+  if (!box) return;
+  box.hidden = true;
+  box.innerHTML = '';
+}
+
+async function finalizeLoadedData({ targetScreen = null, restoring = null, pendingSync = false } = {}) {
+  if (!state.group && restoring && state.data) {
+    const restored = await restoring;
+    if (restored && restored.group) {
+      state.group = restored.group;
+      if (restored.lang && !state.lang) state.lang = restored.lang;
+    }
+  }
+  if (!state.data) {
+    showScreen('gate');
+    renderGate(state.error || 'data_unavailable');
+    return;
+  }
+  if (state.group) {
+    const valid = findGroup(state.data, state.group);
+    state.group = valid;
+    if (valid) {
+      persistSettings();
+      if (pendingSync) syncSettingsToBot();
+    }
+    // выбранный язык должен существовать у группы
+    if (valid && state.lang && !languagesOf(state.data, valid).some((o) => o.code === state.lang)) {
+      state.lang = null;
+    }
+  }
+  if (!state.group) {
+    state.picker.faculty = state.data?.faculties?.[0]?.code || null;
+    state.picker.group = null;
+    state.picker.lang = null;
+    renderPicker();
+    showScreen('picker');
+    return;
+  }
+  renderAll();
+  if (targetScreen) {
+    if (targetScreen === 'picker') {
+      openPickerScreen();
+      return;
+    }
+    if (targetScreen === 'feedback') renderFeedback();
+    showScreen(targetScreen);
+    return;
+  }
+  if (state.screen === 'gate') {
+    showScreen(state.previousScreen && state.previousScreen !== 'gate' ? state.previousScreen : 'schedule');
+  }
+}
+
+async function loadData({ fromBoot = false } = {}) {
   state.data = null; state.error = null; renderSkeletons();
   const requestOptions = initData ? { headers: { [INIT_DATA_HEADER]: initData } } : {};
   for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt += 1) {
@@ -427,7 +489,9 @@ async function loadData() {
       }
       const data = result.data;
       if (!result.ok || !data || !data.groups || !data.faculties) throw new Error('HTTP ' + result.status + (result.diag || ''));
-      state.data = data; state.error = null; renderAll(); return;
+      state.data = data; state.error = null; hideDataWarning();
+      if (!fromBoot) await finalizeLoadedData();
+      return;
     } catch (error) {
       lastDataError = error && error.message ? error.message : 'network';
       console.warn('Не удалось загрузить расписание (попытка ' + attempt + ' из ' + FETCH_ATTEMPTS + ')', error);
@@ -529,6 +593,9 @@ function showScreen(name) {
     }
   }
 
+  const fullScreen = name === 'picker' || name === 'gate' || name === 'feedback';
+  if (dom.tabbar) dom.tabbar.hidden = fullScreen;
+
   const items = dom.tabbar?.querySelectorAll('.tabbar-item') || [];
   items.forEach((item, index) => {
     const active = index === TAB_BY_SCREEN[name];
@@ -539,8 +606,6 @@ function showScreen(name) {
   moveGlider(TAB_BY_SCREEN[name]);
   if (name === 'schedule') moveViewThumb();
 
-  const fullScreen = name === 'picker' || name === 'gate' || name === 'feedback';
-  if (dom.tabbar) dom.tabbar.hidden = fullScreen;
   syncTelegramBackButton();
   window.scrollTo(0, 0);
 }
@@ -1078,12 +1143,12 @@ function renderSchedule({ quiet = false } = {}) {
   state.swapDir = null;
   if (state.error) {
     dom.liveCard.innerHTML = '';
-    dom.scheduleBody.innerHTML = emptyState('Нет данных', state.error, true);
+    dom.scheduleBody.innerHTML = emptyState('Нет связи с сервером', 'Не удалось загрузить расписание — проверьте сеть или отключите VPN.', true, 'signal');
     return;
   }
   if (!state.group) {
     dom.liveCard.innerHTML = '';
-    dom.scheduleBody.innerHTML = emptyState('Группа не выбрана', 'Выберите факультет и группу, чтобы увидеть пары.', true);
+    dom.scheduleBody.innerHTML = emptyState('Группа не выбрана', 'Выберите факультет и группу, чтобы увидеть пары на каждый день.', 'picker', 'search');
     return;
   }
 
@@ -1100,12 +1165,18 @@ function renderSchedule({ quiet = false } = {}) {
   else renderLiveCard();
 
   const info = dayData(state.date);
+  const todayIso = toISODate(minskNow());
   if (info.weekday === 7 && !info.exams.length && !info.lessons.length) {
-    dom.scheduleBody.innerHTML = emptyState('Воскресенье', 'Выходной день — занятий нет.');
+    dom.scheduleBody.innerHTML = emptyState(
+      'Воскресенье — выходной',
+      'Сегодня можно выспаться и набраться сил перед новой неделей.',
+      state.date !== todayIso ? 'today' : 'calendar',
+      'chill',
+    );
     return;
   }
   if (!info.group) {
-    dom.scheduleBody.innerHTML = emptyState('Группа не найдена', `В базе нет группы ${state.group}.`);
+    dom.scheduleBody.innerHTML = emptyState('Группа не найдена', `В обновлённой базе нет группы ${state.group} — выберите актуальную.`, 'picker', 'search');
     return;
   }
   state.dayTimelineSource = { lessons: info.lessons, iso: state.date };
@@ -1116,11 +1187,15 @@ function renderSchedule({ quiet = false } = {}) {
     const box = document.getElementById('dayTimeline');
     if (box) box.hidden = true;
     if (!items.length) {
-      dom.scheduleBody.innerHTML = emptyState('Свободный день', 'На эту дату пар нет.');
+      dom.scheduleBody.innerHTML = emptyState(
+        'Свободный день',
+        'На эту дату занятий не запланировано — хороший повод отдохнуть.',
+        state.date !== todayIso ? 'today' : 'calendar',
+        'chill',
+      );
       return;
     }
     const now = minskNow();
-    const todayIso = toISODate(now);
     const tomorrowIso = toISODate(addDays(fromISODate(todayIso), 1));
     const heading = state.date === todayIso
       ? 'Занятия на сегодня'
@@ -1137,7 +1212,12 @@ function renderSchedule({ quiet = false } = {}) {
   }
   renderDayTimeline(info.lessons, state.date);
   if (!items.length) {
-    dom.scheduleBody.innerHTML = emptyState('Свободный день', 'На эту дату пар нет.');
+    dom.scheduleBody.innerHTML = emptyState(
+      'Свободный день',
+      'На эту дату занятий не запланировано — хороший повод отдохнуть.',
+      state.date !== todayIso ? 'today' : 'calendar',
+      'chill',
+    );
     return;
   }
 
@@ -1251,7 +1331,7 @@ function renderExams() {
   const group = groupData(state.group);
   if (!group) {
     if (dom.examsSub) dom.examsSub.textContent = EXAMS_SUB_DEFAULT;
-    dom.examsBody.innerHTML = emptyState('Группа не выбрана', 'Выберите группу, чтобы посмотреть зачёты и защиты.');
+    dom.examsBody.innerHTML = emptyState('Группа не выбрана', 'Выберите свою группу, чтобы увидеть зачёты, консультации и защиты.', 'picker', 'search');
     return;
   }
 
@@ -1262,7 +1342,7 @@ function renderExams() {
     .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
   if (!items.length) {
     if (dom.examsSub) dom.examsSub.textContent = `Группа ${state.group} · предстоящих событий нет`;
-    dom.examsBody.innerHTML = emptyState('Предстоящих событий нет', 'Для выбранной группы пока нет будущих зачётов, защит или консультаций.', false, 'crystal');
+    dom.examsBody.innerHTML = emptyState('Пока всё спокойно', 'Предстоящих зачётов, защит и консультаций для этой группы нет.', 'schedule', 'exams');
     return;
   }
 
@@ -1301,17 +1381,31 @@ function renderCalls({ quiet = false } = {}) {
   if (isV2()) {
     if (timeline) {
       timeline.classList.toggle('is-quiet', quiet);
-      const status = now.beforeStart && segments.length
-        ? `До начала занятий ${formatMinutes(segments[0].from - now.minutes)}`
-        : timelineStatus(now) || 'Сейчас перерыв';
-      const live = running && running.kind !== 'gap';
-      timeline.innerHTML = `<div class="d2-summary"><span class="d2-chip${live ? ' is-live' : ''}">${live ? '<i></i>' : ''}${escapeHtml(status)}</span>${calls.length ? `<span class="d2-chip">${escapeHtml(calls[0].start)} — ${escapeHtml(calls[calls.length - 1].end)}</span>` : ''}</div>`;
+      if (!calls.length) {
+        timeline.innerHTML = '';
+      } else {
+        const status = now.beforeStart && segments.length
+          ? `До начала занятий ${formatMinutes(segments[0].from - now.minutes)}`
+          : timelineStatus(now) || 'Сейчас перерыв';
+        const live = running && running.kind !== 'gap';
+        timeline.innerHTML = `<div class="d2-summary"><span class="d2-chip${live ? ' is-live' : ''}">${live ? '<i></i>' : ''}${escapeHtml(status)}</span><span class="d2-chip">${escapeHtml(calls[0].start)} — ${escapeHtml(calls[calls.length - 1].end)}</span></div>`;
+      }
     }
     dom.callsBody.innerHTML = callsRail(calls, segments, now);
     return;
   }
 
+  if (!calls.length) {
+    if (timeline) {
+      timeline.hidden = true;
+      timeline.innerHTML = '';
+    }
+    dom.callsBody.innerHTML = emptyState('Звонки пока недоступны', 'Расписание звонков появится, когда данные обновятся.', false, 'calls');
+    return;
+  }
+
   if (timeline) {
+    timeline.hidden = false;
     timeline.classList.toggle('is-quiet', quiet);
     const bar = segments
       .map((seg) => {
@@ -1324,7 +1418,7 @@ function renderCalls({ quiet = false } = {}) {
       : timelineStatus(now) || 'Сейчас перерыв';
     timeline.innerHTML = `
       <div class="tl-bar">${bar}<span class="tl-cursor${now.progress > 0 && now.progress < 1 ? '' : ' is-hidden'}" style="left:${(now.progress * 100).toFixed(2)}%"></span></div>
-      <div class="tl-scale"><span>${calls.length ? escapeHtml(calls[0].start) : ''}</span><span>${calls.length ? escapeHtml(calls[calls.length - 1].end) : ''}</span></div>
+      <div class="tl-scale"><span>${escapeHtml(calls[0].start)}</span><span>${escapeHtml(calls[calls.length - 1].end)}</span></div>
       <p class="tl-status${running ? ' is-live' : ''}">${escapeHtml(status)}</p>`;
   }
 
@@ -1387,19 +1481,45 @@ function renderProfile() {
 }
 
 function emptyIllustration(kind) {
-  const src = kind === 'crystal' ? '/assets/3d/crystal.webp' : '/assets/3d/orbit.webp';
-  return `<div class="spatial-empty-art" aria-hidden="true">
-    <img class="spatial-empty-3d" src="${src}" alt="" decoding="async" onerror="this.style.display='none'">
-  </div>`;
+  const map = {
+    signal: 'signal',
+    search: 'search',
+    chill: 'chill',
+    exams: 'exams',
+    calls: 'calls',
+    crystal: 'exams',
+    flow: 'chill',
+  };
+  return spatialForm(map[kind] || 'chill');
 }
 
-function emptyState(title, sub, retry = false, kind = 'flow') {
+function emptyActionMarkup(action) {
+  if (!action) return '';
+  if (action === true || action === 'retry') {
+    return '<button class="button button-primary empty-cta" id="retryButton" type="button"><span>Попробовать снова</span></button>';
+  }
+  if (action === 'picker') {
+    return '<button class="button button-primary empty-cta" type="button" data-open-picker><span>Выбрать группу</span></button>';
+  }
+  if (action === 'today') {
+    return '<div class="empty-actions"><button class="button button-primary empty-cta" type="button" data-quick-jump-today><span>К сегодняшнему дню</span></button><button class="button empty-cta-ghost" type="button" data-calendar-open><span>Календарь</span></button></div>';
+  }
+  if (action === 'calendar') {
+    return '<button class="button empty-cta-ghost" type="button" data-calendar-open><span>Открыть календарь</span></button>';
+  }
+  if (action === 'schedule') {
+    return '<button class="button empty-cta-ghost" type="button" data-open-schedule><span>К расписанию</span></button>';
+  }
+  return '';
+}
+
+function emptyState(title, sub, action = false, kind = 'chill') {
   return `
     <div class="empty">
       ${emptyIllustration(kind)}
       <div class="empty-title">${escapeHtml(title)}</div>
       <div class="empty-sub">${escapeHtml(sub)}</div>
-      ${retry ? '<button class="button button-primary" style="margin-top:14px;max-width:220px" id="retryButton" type="button"><span>Повторить</span></button>' : ''}
+      ${emptyActionMarkup(action)}
     </div>`;
 }
 
@@ -1651,7 +1771,7 @@ function openTeacher(key, label) {
     ? filled
         .map((day) => `<section class="teacher-day"><h3><b>${escapeHtml(relativeDayLabel(day.iso, now))}</b> · ${escapeHtml(ruDate(day.iso))} · ${escapeHtml(DAY_SHORT[isoWeekday(fromISODate(day.iso))] || '')}</h3><ul>${day.items.map(teacherItemLine).join('')}</ul></section>`)
         .join('')
-    : '<p class="teacher-empty">В ближайшие 7 дней пар в расписании не найдено.</p>';
+    : `<div class="teacher-empty">${spatialForm('chill', { compact: true })}<div class="g2-empty-title">Свободная неделя</div><div class="g2-empty-sub">В ближайшие 7 дней пар в расписании не найдено.</div></div>`;
   dom.teacherTitle.textContent = label;
   if (isV2()) {
     const v2days = days.map((day) => ({
@@ -1698,13 +1818,37 @@ function formatCalendarDate(iso) {
   var dayMonth = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
   return dayMonth + ' · ' + (DAY_NAMES[isoWeekday(date)] || '');
 }
+function formatCalendarSummary(iso) {
+  var parts = [];
+  if (state.data) {
+    var weekType = resolveWeekType(iso, state.data.weekCalendar, state.data.meta && state.data.meta.semesterStart);
+    if (weekType) parts.push(weekType);
+  }
+  if (state.data && state.group) {
+    var info = dayData(iso);
+    var lessonsCount = info.lessons ? info.lessons.length : 0;
+    var examsCount = info.exams ? info.exams.length : 0;
+    if (lessonsCount) parts.push(pairsWord(lessonsCount));
+    if (examsCount) parts.push(examsCount === 1 ? 'зачёт' : 'зачёты (' + examsCount + ')');
+    if (!lessonsCount && !examsCount) parts.push('свободный день');
+  }
+  return parts.join(' · ') || 'Выберите день для просмотра';
+}
 function renderDatePicker() {
   if (!datePickerMonth || !datePickerDraft) return;
   var year = datePickerMonth.getFullYear();
   var monthIndex = datePickerMonth.getMonth();
-  var monthLabel = datePickerMonth.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  var monthLabel = datePickerMonth.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }).replace(/\s*г\.?$/i, '');
   dom.datePickerMonth.textContent = monthLabel.charAt(0).toLocaleUpperCase('ru-RU') + monthLabel.slice(1);
   dom.datePickerSelected.textContent = formatCalendarDate(datePickerDraft);
+  var dayNumNode = el('datePickerDayNum');
+  if (dayNumNode && isValidISODate(datePickerDraft)) {
+    dayNumNode.textContent = String(fromISODate(datePickerDraft).getDate()).padStart(2, '0');
+  }
+  var summaryNode = el('datePickerSummary');
+  if (summaryNode && isValidISODate(datePickerDraft)) {
+    summaryNode.textContent = formatCalendarSummary(datePickerDraft);
+  }
   var today = toISODate(minskNow());
   var marks = isV2() && state.group && state.data;
   var firstDay = new Date(year, monthIndex, 1);
@@ -1746,6 +1890,7 @@ function openDatePicker() {
   datePickerDraft = state.date;
   var selected = fromISODate(state.date);
   datePickerMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
+  if (dom.datePickerGrid) delete dom.datePickerGrid.dataset.monthDir;
   renderDatePicker();
   showOverlay(dom.datePickerBackdrop);
   document.body.classList.add('calendar-open');
@@ -1762,6 +1907,8 @@ function closeDatePicker() {
 }
 function moveDatePickerMonth(offset) {
   datePickerMonth = new Date(datePickerMonth.getFullYear(), datePickerMonth.getMonth() + offset, 1);
+  if (dom.datePickerGrid) dom.datePickerGrid.dataset.monthDir = offset >= 0 ? 'next' : 'prev';
+  haptic();
   renderDatePicker();
 }
 function chooseDatePickerDay(iso) {
@@ -1770,6 +1917,8 @@ function chooseDatePickerDay(iso) {
   var selected = fromISODate(iso);
   if (selected.getMonth() !== datePickerMonth.getMonth() || selected.getFullYear() !== datePickerMonth.getFullYear()) {
     datePickerMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
+  } else if (dom.datePickerGrid) {
+    delete dom.datePickerGrid.dataset.monthDir;
   }
   haptic();
   renderDatePicker();
@@ -1856,6 +2005,14 @@ function bindEvents() {
   });
 
   dom.groupGrid.addEventListener('click', (event) => {
+    if (event.target.closest('[data-clear-group-search]')) {
+      haptic();
+      state.picker.query = '';
+      if (dom.groupSearch) dom.groupSearch.value = '';
+      renderGroupGrid();
+      dom.groupSearch?.focus();
+      return;
+    }
     const chip = event.target.closest('[data-group]');
     if (!chip) return;
     state.picker.group = chip.dataset.group;
@@ -1914,8 +2071,15 @@ function bindEvents() {
     openPickerScreen();
   });
 
-  window.addEventListener('online', () => { loadData(); });
+  window.addEventListener('online', () => {
+    hideDataWarning();
+    if (!state.data || state.error) loadData();
+  });
   window.addEventListener('offline', () => {
+    if (state.data) {
+      showDataWarning('Нет подключения к сети — показываем уже открытое расписание.');
+      return;
+    }
     state.data = null; state.error = 'data_unavailable';
     showScreen('gate'); renderGate(state.error);
   });
@@ -1958,10 +2122,7 @@ function bindEvents() {
   });
 
   dom.quickRow.addEventListener('click', (event) => {
-    if (event.target.closest('[data-calendar-open]')) {
-      openDatePicker();
-      return;
-    }
+    if (event.target.closest('[data-calendar-open]')) return;
     const chip = event.target.closest('[data-quick]');
     if (!chip) return;
     const base = minskNow();
@@ -1987,6 +2148,12 @@ function bindEvents() {
     const jumpSlot = event.target.closest('[data-jump-slot]');
     if (jumpSlot && !event.target.closest('button.teacher-link')) {
       const slotIndex = jumpSlot.dataset.jumpSlot;
+      if (jumpSlot.classList.contains('v21-step')) {
+        jumpSlot.classList.remove('is-just-picked');
+        void jumpSlot.offsetWidth;
+        jumpSlot.classList.add('is-just-picked');
+        setTimeout(() => jumpSlot.classList.remove('is-just-picked'), 480);
+      }
       const target = dom.scheduleBody.querySelector(`#v21DayRailWrap [data-slot-index="${slotIndex}"]`);
       if (target) {
         haptic();
@@ -2059,8 +2226,60 @@ function bindEvents() {
   });
 
   document.addEventListener('click', (event) => {
-    if (event.target.closest('#gateRetry')) {
-      location.reload();
+    const formBtn = event.target.closest('[data-spatial-form]');
+    if (formBtn) {
+      haptic('light');
+      formBtn.classList.remove('is-spun');
+      void formBtn.offsetWidth;
+      formBtn.classList.add('is-spun');
+      window.clearTimeout(Number(formBtn.dataset.spinTimer || 0));
+      const timer = window.setTimeout(() => formBtn.classList.remove('is-spun'), 820);
+      formBtn.dataset.spinTimer = String(timer);
+      return;
+    }
+    if (event.target.closest('[data-open-picker]')) {
+      haptic();
+      openPickerScreen();
+      return;
+    }
+    if (event.target.closest('[data-quick-jump-today]')) {
+      haptic();
+      setScheduleDate(toISODate(minskNow()));
+      state.followToday = true;
+      renderAll();
+      return;
+    }
+    if (event.target.closest('[data-calendar-open]')) {
+      haptic();
+      openDatePicker();
+      return;
+    }
+    if (event.target.closest('[data-open-schedule]')) {
+      haptic();
+      showScreen('schedule');
+      return;
+    }
+    if (event.target.closest('[data-dismiss-warning]')) {
+      haptic();
+      hideDataWarning();
+      return;
+    }
+    if (event.target.closest('[data-retry-online]')) {
+      haptic();
+      loadData();
+      return;
+    }
+    const gateRetry = event.target.closest('#gateRetry');
+    if (gateRetry) {
+      haptic();
+      if (state.error === 'data_unavailable') {
+        gateRetry.disabled = true;
+        const label = gateRetry.querySelector('span');
+        if (label) label.textContent = 'Проверяем…';
+        loadData();
+      } else {
+        location.reload();
+      }
       return;
     }
     if (event.target.closest('#retryButton')) {
@@ -2258,49 +2477,11 @@ function startApp() {
 
   // Telegram закрывает свою заставку сразу после появления интерфейса.
   // Сеть и получение расписания работают уже в фоне и не блокируют открытие Mini App.
-  const dataLoading = loadData();
+  const dataLoading = loadData({ fromBoot: true });
   markReady();
-  dataLoading.then(async () => {
-    if (!state.group && restoring && state.data) {
-      const restored = await restoring;
-      if (restored && restored.group) {
-        state.group = restored.group;
-        if (restored.lang && !state.lang) state.lang = restored.lang;
-      }
-    }
-    if (!state.data) {
-      showScreen('gate');
-      renderGate(state.error || 'data_unavailable');
-      return;
-    }
-    if (state.group) {
-      const valid = findGroup(state.data, state.group);
-      state.group = valid;
-      if (valid) {
-        persistSettings();
-        if (pendingSync) syncSettingsToBot();
-      }
-      // выбранный язык должен существовать у группы
-      if (valid && state.lang && !languagesOf(state.data, valid).some((o) => o.code === state.lang)) {
-        state.lang = null;
-      }
-    }
-    if (!state.group) {
-      state.picker.faculty = state.data?.faculties?.[0]?.code || null;
-      state.picker.group = null;
-      state.picker.lang = null;
-      renderPicker();
-      showScreen('picker');
-      return;
-    }
-    renderAll();
-    if (targetScreen === 'picker') {
-      openPickerScreen();
-      return;
-    }
-    if (targetScreen === 'feedback') renderFeedback();
-    showScreen(targetScreen);
-  }).catch(fatal);
+  dataLoading
+    .then(() => finalizeLoadedData({ targetScreen, restoring, pendingSync }))
+    .catch(fatal);
 }
 
 /** Открывает экран выбора группы с предзаполненным текущим выбором. */
@@ -2321,31 +2502,46 @@ function renderGate(reason = 'data_unavailable') {
       'Сессия запуска устарела',
       'Параметры входа больше недействительны.',
       'Обновите страницу или откройте приложение повторно.',
+      'search',
     ],
     bot_token_missing: [
       'Сервис временно не настроен',
       'На сервере приложения не завершена настройка интеграции.',
       'Сообщите администратору сервиса.',
+      'signal',
     ],
     bad_signature: [
       'Не удалось проверить подпись',
       'Параметры запуска не совпали с настройками сервера.',
       'Попробуйте обновить страницу или открыть веб-версию без параметров.',
+      'signal',
     ],
     data_unavailable: [
       'Не удалось загрузить расписание',
       'Проверьте подключение к интернету. Если интернет работает, а расписание не открывается, временно отключите личный DNS или VPN.',
-      'Если ошибка повторится, нажмите «Обновить».',
+      'Нажмите кнопку ниже — мы сразу попробуем загрузить расписание снова.',
+      'signal',
     ],
   };
-  const [title, message, hint] = messages[reason] || messages.data_unavailable;
+  const [title, message, hint, formKind] = messages[reason] || messages.data_unavailable;
+  const formSlot = el('gateForm');
+  if (formSlot) formSlot.innerHTML = spatialForm(formKind || 'signal');
   el('gateTitle').textContent = title;
   el('gateMessage').textContent = message;
-  el('gateHint').textContent = reason === 'data_unavailable' && lastDataError
-    ? `${hint} (код: ${String(lastDataError).slice(0, 80)})`
-    : hint;
+  el('gateHint').textContent = hint;
+  const codeBox = el('gateCode');
+  if (codeBox) {
+    const rawCode = reason === 'data_unavailable' && lastDataError ? String(lastDataError).slice(0, 80) : '';
+    codeBox.hidden = !rawCode;
+    codeBox.textContent = rawCode ? `Код: ${rawCode}` : '';
+  }
   const retry = el('gateRetry');
-  if (retry) retry.hidden = ['bot_token_missing', 'bad_signature'].includes(reason);
+  if (retry) {
+    retry.hidden = ['bot_token_missing', 'bad_signature'].includes(reason);
+    retry.disabled = false;
+    const label = retry.querySelector('span');
+    if (label) label.textContent = reason === 'data_unavailable' ? 'Попробовать снова' : 'Обновить';
+  }
   if (dom.tabbar) dom.tabbar.hidden = true;
 }
 
