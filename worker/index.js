@@ -11,6 +11,7 @@
  *   POST /api/feedback           - жалоба или предложение из Telegram Mini App
  *   GET  /api/native/schedule    - публичная синхронизация нативного Android-приложения
  *   POST /api/native/feedback    - обратная связь из Android-приложения (лимит по хешу IP)
+ *   POST /api/web/feedback       - обратная связь из обычного браузера (без Telegram)
  *   GET  /admin/feedback?secret= - список обращений для автора проекта
  *   POST /telegram/webhook       - апдейты Telegram
  *   GET  /telegram/setup?secret= - регистрация вебхука (одноразово)
@@ -293,6 +294,44 @@ async function apiNativeFeedback(request, env) {
   return json({ ok: true, left: result.left });
 }
 
+/** Обратная связь из обычного браузера: работает без Telegram и работает локально без WEBHOOK_SECRET. */
+async function apiWebFeedback(request, env) {
+  if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 12_000) return json({ error: 'too_large' }, 413);
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: 'bad_request' }, 400);
+  }
+
+  const text = String(body?.text || '').trim();
+  if (text.length < 5) return json({ error: 'too_short', min: 5 }, 400);
+  if (text.length > 2000) return json({ error: 'too_long', max: 2000 }, 400);
+  const contact = body?.contact == null ? null : String(body.contact).trim();
+  if (contact && contact.length > 120) return json({ error: 'contact_too_long', max: 120 }, 400);
+
+  const clientIp =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'web-browser';
+
+  const result = await submitFeedback(env, {
+    userId: `web:${clientIp}`,
+    text,
+    contact: contact || null,
+    group: typeof body?.group === 'string' ? body.group.slice(0, 12) : null,
+    lang: typeof body?.lang === 'string' ? body.lang.slice(0, 24) : null,
+    topic: FEEDBACK_TOPIC_CODES.has(body?.topic) ? body.topic : null,
+    source: 'web-app',
+    now: minskNow(),
+  });
+  if (!result.ok) return json(result, 429);
+  return json({ ok: true, left: result.left });
+}
+
 /** Список обращений - только по секрету, для автора проекта. */
 async function adminFeedback(env, url) {
   if (!env.WEBHOOK_SECRET) return json({ error: 'webhook_secret_missing' }, 500);
@@ -425,6 +464,7 @@ export default {
       if (path === '/api/schedule') return await apiSchedule(request, env, url);
       if (path === '/api/native/schedule') return await apiNativeSchedule(request, env);
       if (path === '/api/native/feedback') return await apiNativeFeedback(request, env);
+      if (path === '/api/web/feedback') return await apiWebFeedback(request, env);
 
       if (path === '/api/me/settings') {
         if (request.method === 'GET') return await apiGetMySettings(request, env);

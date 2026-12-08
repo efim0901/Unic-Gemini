@@ -352,7 +352,7 @@ test('тема обращения сохраняется, неизвестная
   assert.equal(JSON.parse(written.filter(([key]) => key.startsWith('feedback:')).at(-1)[1]).topic, null);
 });
 
-test('обращения без подписи Telegram не принимаются', async () => {
+test('обращения без подписи Telegram не принимаются на /api/feedback, но работают через /api/web/feedback без секрета', async () => {
   const response = await worker.fetch(
     new Request('https://bot.example/api/feedback', {
       method: 'POST',
@@ -362,6 +362,31 @@ test('обращения без подписи Telegram не принимают�
     makeEnv(),
   );
   assert.equal(response.status, 401);
+
+  const written = [];
+  const webEnv = makeEnv({
+    WEBHOOK_SECRET: '',
+    TELEGRAM_BOT_TOKEN: '',
+    BOT_KV: {
+      async get() { return null; },
+      async put(key, value) { written.push([key, value]); },
+      async list() { return { keys: [] }; },
+    },
+  });
+  const webRes = await worker.fetch(
+    new Request('https://bot.example/api/web/feedback', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Обращение из браузера без Telegram', topic: 'idea', group: 'Р-11' }),
+    }),
+    webEnv,
+  );
+  assert.equal(webRes.status, 200);
+  const webBody = await webRes.json();
+  assert.equal(webBody.ok, true);
+  const stored = written.find(([key]) => key.startsWith('feedback:'));
+  assert.ok(stored, 'обращение из браузера сохранено');
+  assert.equal(JSON.parse(stored[1]).source, 'web-app');
 });
 
 test('лимит обращений в сутки соблюдается', async () => {

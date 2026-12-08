@@ -67,6 +67,7 @@ setInterval(() => {
 }, 30000);
 const GROUP_KEY = 'bteu.group';
 const LANG_KEY = 'bteu.lang';
+const VIEW_KEY = 'bteu.view';
 const PENDING_KEY = 'bteu.sync';
 
 // localStorage в WebView бывает недоступен или очищается: ни одна операция не должна падать
@@ -186,6 +187,7 @@ const state = {
   swapDir: null,
   view: 'day',
   screen: null,
+  previousScreen: 'schedule',
   picker: { faculty: null, group: null, lang: null, query: '' },
   error: null,
   sending: false,
@@ -490,8 +492,14 @@ function syncTelegramBackButton() {
  */
 function showScreen(name) {
   const previous = state.screen;
+  if (previous && previous !== name && previous !== 'picker' && previous !== 'feedback' && previous !== 'gate') {
+    state.previousScreen = previous;
+  }
   state.screen = name;
   if (staleScreens.has(name)) renderLazyScreen(name);
+
+  const pickerBack = el('pickerBack');
+  if (pickerBack) pickerBack.hidden = !state.group;
 
   const fromIndex = TAB_SCREENS.indexOf(previous);
   const toIndex = TAB_SCREENS.indexOf(name);
@@ -533,7 +541,7 @@ function showScreen(name) {
   if (name === 'schedule') moveViewThumb();
 
   const fullScreen = name === 'picker' || name === 'gate' || name === 'feedback';
-  if (dom.tabbar) dom.tabbar.hidden = fullScreen && !state.group;
+  if (dom.tabbar) dom.tabbar.hidden = fullScreen;
   syncTelegramBackButton();
   window.scrollTo(0, 0);
 }
@@ -728,9 +736,19 @@ function renderSkeletons() {
     .join('');
 }
 
+function syncPickerStage() {
+  const pickerContainer = el('pickerContainer');
+  if (!pickerContainer) return;
+  pickerContainer.classList.toggle('has-faculty', Boolean(state.picker.faculty));
+  pickerContainer.classList.toggle('is-searching', Boolean((state.picker.query || '').trim()));
+}
+
 function renderPicker() {
   const data = state.data;
   if (!data) return;
+
+  const pickerBack = el('pickerBack');
+  if (pickerBack) pickerBack.hidden = !state.group;
 
   dom.pickerSemester.textContent = data.meta?.semester || 'Расписание';
   dom.facultyGrid.innerHTML = data.faculties
@@ -751,6 +769,7 @@ function renderPicker() {
 function renderGroupGrid() {
   const data = state.data;
   const faculty = data?.faculties.find((item) => item.code === state.picker.faculty);
+  syncPickerStage();
 
   if (!faculty) {
     dom.groupGrid.innerHTML = '<p class="grid-empty">Сначала выберите факультет</p>';
@@ -851,6 +870,8 @@ function renderHeader() {
   dom.dateSub.innerHTML = `${escapeHtml(DAY_NAMES[info.weekday] || '')}${weekBit}${langBit}`;
   dom.dateNav.hidden = state.view !== 'day';
   dom.quickRow.hidden = state.view !== 'day';
+  const weekHeroStage = el('weekHeroStage');
+  if (weekHeroStage) weekHeroStage.hidden = !(state.view === 'week' && isV2() && state.group && !state.error);
 
   const todayDate = minskNow();
   const today = toISODate(todayDate);
@@ -1171,6 +1192,10 @@ function renderWeekV2() {
   const sessionGroup = Boolean(info.group && info.group.form === 'заочная');
   const weekType = sessionGroup ? '' : resolveWeekType(toISODate(monday), state.data.weekCalendar, state.data.meta?.semesterStart);
   const sub = [weekType ? `Неделя ${weekType}` : '', total ? pairsWord(total) : 'пар нет'].filter(Boolean).join(' · ');
+  const weekHeroTitle = el('weekHeroTitle');
+  const weekHeroSub = el('weekHeroSub');
+  if (weekHeroTitle) weekHeroTitle.textContent = weekType ? `Неделя ${weekType}` : 'Учебная неделя';
+  if (weekHeroSub) weekHeroSub.textContent = `${total ? pairsWord(total) : 'Занятий нет'} · шкала времени по дням`;
   dom.scheduleBody.innerHTML = weekStrips(days, { minutes: now.getHours() * 60 + now.getMinutes(), title, sub });
 }
 
@@ -1240,7 +1265,7 @@ function renderExams() {
     .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
   if (!items.length) {
     if (dom.examsSub) dom.examsSub.textContent = `Группа ${state.group} · предстоящих событий нет`;
-    dom.examsBody.innerHTML = emptyState('Предстоящих событий нет', 'Для выбранной группы пока нет будущих зачётов, защит или консультаций.');
+    dom.examsBody.innerHTML = emptyState('Предстоящих событий нет', 'Для выбранной группы пока нет будущих зачётов, защит или консультаций.', false, 'crystal');
     return;
   }
 
@@ -1354,16 +1379,27 @@ function renderProfile() {
   const updated = meta?.updated_at
     ? new Date(meta.updated_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
     : '—';
-  dom.footerNote.innerHTML = `Источник: bteu.by · база сформирована ${escapeHtml(updated)}<br>${escapeHtml(
-    `${meta?.total_groups ?? 0} групп · ${meta?.total_lessons ?? 0} пар · Unic ${APP_VERSION}`,
-  )}`;
+  dom.footerNote.innerHTML = `
+    <span class="unic-footer-brand">
+      <img class="unic-ribbon-3d unic-footer-ribbon" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      <span>UNIC · цифровой сервис расписания БТЭУ ПК</span>
+    </span>
+    <span class="unic-footer-meta">Источник: bteu.by · база от ${escapeHtml(updated)} · ${escapeHtml(`${meta?.total_groups ?? 0} групп · v${APP_VERSION}`)}</span>`;
 
   refreshHomeScreenStatus();
 }
 
-function emptyState(title, sub, retry = false) {
+function emptyIllustration(kind) {
+  const src = kind === 'crystal' ? '/assets/3d/crystal.webp' : '/assets/3d/orbit.webp';
+  return `<div class="spatial-empty-art" aria-hidden="true">
+    <img class="spatial-empty-3d" src="${src}" alt="" decoding="async" onerror="this.style.display='none'">
+  </div>`;
+}
+
+function emptyState(title, sub, retry = false, kind = 'flow') {
   return `
     <div class="empty">
+      ${emptyIllustration(kind)}
       <div class="empty-title">${escapeHtml(title)}</div>
       <div class="empty-sub">${escapeHtml(sub)}</div>
       ${retry ? '<button class="button button-primary" style="margin-top:14px;max-width:220px" id="retryButton" type="button"><span>Повторить</span></button>' : ''}
@@ -1433,7 +1469,7 @@ async function sendFeedback() {
   dom.feedbackSend.querySelector('span').textContent = 'Отправляем…';
 
   try {
-    const endpoint = initData ? '/api/feedback' : '/api/native/feedback';
+    const endpoint = initData ? '/api/feedback' : '/api/web/feedback';
     const headers = initData
       ? { 'content-type': 'application/json', [INIT_DATA_HEADER]: initData }
       : { 'content-type': 'application/json' };
@@ -1454,7 +1490,7 @@ async function sendFeedback() {
       dom.feedbackText.value = '';
       dom.feedbackContact.value = '';
       setFeedbackStatus(
-        'Спасибо! Обращение отправлено автору проекта.' +
+        'Спасибо! Обращение отправлено.' +
           (typeof result.left === 'number' && result.left <= 2 ? ` Осталось на сегодня: ${result.left}.` : ''),
         'ok',
       );
@@ -1480,11 +1516,38 @@ async function sendFeedback() {
 }
 
 // ЯРЛЫК НА ГЛАВНОМ ЭКРАНЕ
-/**
- * Telegram умеет добавлять ярлык мини-приложения на домашний экран телефона
- * (Bot API 8.0+). Если клиент старый - показываем инструкцию шторкой.
- */
-function handleAddToHomeScreen() {
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+});
+
+function renderShortcutSteps() {
+  const steps = el('sheetSteps');
+  if (!steps) return;
+  if (initData) {
+    steps.innerHTML = [
+      '<li>Нажмите <b>⋮</b> (Android) или <b>⋯</b> (iOS) в правом верхнем углу мини-приложения.</li>',
+      '<li>Выберите пункт <b>«Добавить на главный экран»</b>.</li>',
+      '<li>Ярлык появится рядом с другими приложениями — расписание будет открываться одним нажатием.</li>',
+    ].join('');
+    return;
+  }
+  const isApple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent || '');
+  steps.innerHTML = isApple
+    ? [
+        '<li>Нажмите кнопку <b>Поделиться</b> в панели браузера Safari.</li>',
+        '<li>Выберите пункт <b>«На экран «Домой»»</b> или <b>«Добавить в Dock»</b>.</li>',
+        '<li>Расписание будет открываться как отдельное приложение одним нажатием.</li>',
+      ].join('')
+    : [
+        '<li>Нажмите меню браузера <b>⋮</b> в правом верхнем углу экрана.</li>',
+        '<li>Выберите <b>«Добавить на главный экран»</b> или <b>«Установить приложение»</b>.</li>',
+        '<li>Ярлык сохранит выбранную группу и откроет расписание одним нажатием.</li>',
+      ].join('');
+}
+
+async function handleAddToHomeScreen() {
   const canAdd =
     typeof tg?.addToHomeScreen === 'function' &&
     (typeof tg.isVersionAtLeast !== 'function' || tg.isVersionAtLeast('8.0'));
@@ -1496,11 +1559,26 @@ function handleAddToHomeScreen() {
       /* клиент отказал - покажем инструкцию */
     }
   }
+  if (deferredInstallPrompt) {
+    try {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      return;
+    } catch {
+      /* браузер не показал системный диалог */
+    }
+  }
+  renderShortcutSteps();
   openSheet();
 }
 
 /** Подсказка в профиле: если ярлык уже стоит, честно пишем об этом. */
 function refreshHomeScreenStatus() {
+  if (!initData) {
+    dom.homeScreenSub.textContent = 'Как добавить ярлык в браузере';
+    return;
+  }
   if (typeof tg?.checkHomeScreenStatus !== 'function' || !tgSupports('8.0')) return;
   try {
     tg.checkHomeScreenStatus((status) => {
@@ -1814,6 +1892,16 @@ function bindEvents() {
     if (state.picker.group) selectGroup(state.picker.group, state.picker.lang);
   });
 
+  el('pickerBack')?.addEventListener('click', () => {
+    haptic();
+    showScreen(state.previousScreen && state.previousScreen !== 'picker' ? state.previousScreen : 'schedule');
+  });
+
+  el('feedbackBack')?.addEventListener('click', () => {
+    haptic();
+    showScreen(state.previousScreen && state.previousScreen !== 'feedback' ? state.previousScreen : 'profile');
+  });
+
   const openPicker = () => openPickerScreen();
   dom.groupPill.addEventListener('click', openPicker);
   el('rowGroup').addEventListener('click', openPicker);
@@ -1859,6 +1947,7 @@ function bindEvents() {
   el('rowCalls').addEventListener('click', () => showScreen('calls'));
   el('rowWeek').addEventListener('click', () => {
     state.view = 'week';
+    store.set(VIEW_KEY, state.view);
     showScreen('schedule');
     renderAll();
   });
@@ -1867,6 +1956,7 @@ function bindEvents() {
     const item = event.target.closest('[data-view]');
     if (!item) return;
     state.view = item.dataset.view;
+    store.set(VIEW_KEY, state.view);
     renderAll();
   });
 
@@ -2156,7 +2246,9 @@ function startApp() {
   const requestedDate = params.get('date');
   state.date = isValidISODate(requestedDate) ? requestedDate : today;
   state.followToday = state.date === today;
+  const savedView = store.get(VIEW_KEY);
   if (urlView === 'week' || urlView === 'day') state.view = urlView;
+  else if (savedView === 'week' || savedView === 'day') state.view = savedView;
   const SCREENS = ['schedule', 'calls', 'exams', 'profile', 'picker', 'feedback'];
   const targetScreen = SCREENS.includes(urlTab) ? urlTab : 'schedule';
 
@@ -2222,32 +2314,27 @@ function openPickerScreen() {
   showScreen('picker');
 }
 
-function renderGate(reason = 'missing_init_data') {
+function renderGate(reason = 'data_unavailable') {
   const messages = {
-    missing_init_data: [
-      'Откройте мини-приложение из Telegram',
-      'Telegram не передал данные запуска, необходимые для проверки доступа.',
-      'Вернитесь в чат с ботом и откройте приложение кнопкой меню слева от поля ввода или кнопкой «📱 Открыть в приложении» под сообщением бота. Обычная ссылка в браузере не передаёт подпись Telegram.',
-    ],
     expired: [
-      'Данные запуска устарели',
-      'Telegram передал устаревшую подпись мини-приложения.',
-      'Полностью закройте мини-приложение и откройте его заново из чата с ботом (кнопка меню слева от поля ввода).',
+      'Сессия запуска устарела',
+      'Параметры входа больше недействительны.',
+      'Обновите страницу или откройте приложение повторно.',
     ],
     bot_token_missing: [
-      'Не настроен доступ к боту',
-      'На сервере приложения не задан токен Telegram-бота.',
-      'Сообщите автору проекта: нужно настроить TELEGRAM_BOT_TOKEN в Cloudflare Worker.',
+      'Сервис временно не настроен',
+      'На сервере приложения не завершена настройка интеграции.',
+      'Сообщите администратору сервиса.',
     ],
     bad_signature: [
-      'Не удалось проверить запуск',
-      'Подпись Telegram не совпала с настройками сервера.',
-      'Автору проекта нужно проверить, что Worker использует токен именно этого бота.',
+      'Не удалось проверить подпись',
+      'Параметры запуска не совпали с настройками сервера.',
+      'Попробуйте обновить страницу или открыть веб-версию без параметров.',
     ],
     data_unavailable: [
       'Не удалось загрузить расписание',
-      'Проверьте подключение к интернету. Если интернет есть, а расписание не открывается, мешают личный DNS (AdGuard, Intra, NextDNS) или VPN: отключите их и попробуйте снова.',
-      'Если ошибка повторится, откройте приложение заново из чата с ботом.',
+      'Проверьте подключение к интернету. Если интернет работает, а расписание не открывается, временно отключите личный DNS или VPN.',
+      'Если ошибка повторится, нажмите «Обновить».',
     ],
   };
   const [title, message, hint] = messages[reason] || messages.data_unavailable;
@@ -2257,7 +2344,7 @@ function renderGate(reason = 'missing_init_data') {
     ? `${hint} (код: ${String(lastDataError).slice(0, 80)})`
     : hint;
   const retry = el('gateRetry');
-  if (retry) retry.hidden = ['missing_init_data', 'bot_token_missing', 'bad_signature'].includes(reason);
+  if (retry) retry.hidden = ['bot_token_missing', 'bad_signature'].includes(reason);
   if (dom.tabbar) dom.tabbar.hidden = true;
 }
 

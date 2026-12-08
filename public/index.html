@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#070A14">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Расписание занятий БТЭУ ПК: пары, звонки, группы ФЭУ и ФКИФ.">
+<meta name="description" content="Расписание занятий БТЭУ ПК: пары, звонки, группы ФЭУ и ФКИФ с поддержкой недель над и под чертой.">
+<meta property="og:title" content="Расписание БТЭУ ПК">
+<meta property="og:description" content="Расписание занятий БТЭУ ПК: пары, звонки, группы ФЭУ и ФКИФ с поддержкой недель над и под чертой.">
 <title>Расписание БТЭУ ПК</title>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <script>
@@ -24,7 +26,7 @@
 <link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-04-5">
-<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-1">
+<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-3">
 <script src="/theme-system-v1.js?v=2026-12-04-4"></script>
 <style>
 /* стартовая заставка и экран сбоя: не зависят от style.css и работают в старых WebView (без gap/inset/var) */
@@ -82,24 +84,26 @@
     <div class="cosmic-orb cosmic-orb-1"></div>
     <div class="cosmic-orb cosmic-orb-2"></div>
     <div class="cosmic-orb cosmic-orb-3"></div>
+    <div class="spatial-plane spatial-plane-a"></div>
+    <div class="spatial-plane spatial-plane-b"></div>
     <img class="cosmic-fg" src="/assets/hero-sphere.webp" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">
   </div>
   <div class="data-warning" id="dataWarning" role="status" aria-live="polite" hidden></div>
 
-  <!-- ============ ОТКРЫТО ВНЕ TELEGRAM ============ -->
+  <!-- ============ ЭКРАН ОШИБКИ / ЗАГРУЗКИ ============ -->
   <section class="screen" id="screen-gate" hidden>
     <div class="gate">
-      <span class="gate-icon"><svg class="icon"><use href="#i-alert"/></svg></span>
-      <h1 class="gate-title" id="gateTitle">Откройте через Telegram</h1>
+      <div class="spatial-empty-art" aria-hidden="true">
+        <img class="spatial-empty-3d" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
+      <h1 class="gate-title" id="gateTitle">Не удалось загрузить расписание</h1>
       <p class="gate-text" id="gateMessage">
-        Расписание доступно только в мини-приложении Telegram.
-        Эта страница открыта в обычном браузере, поэтому данные не загружены.
+        Проверьте подключение к интернету и попробуйте обновить страницу.
       </p>
       <p class="gate-text" id="gateHint">
-        Вернитесь в чат с ботом и откройте приложение кнопкой меню
-        слева от поля ввода — там всё заработает.
+        Если используется VPN или личный DNS, попробуйте временно отключить их.
       </p>
-      <button class="button button-primary" id="gateRetry" type="button" style="margin-top:6px;max-width:240px" hidden><span>Обновить</span></button>
+      <button class="button button-primary" id="gateRetry" type="button" style="margin-top:6px;max-width:240px"><span>Обновить</span></button>
     </div>
   </section>
 
@@ -118,34 +122,56 @@
       <button class="holiday-toggle" type="button" data-holiday-toggle aria-expanded="true" aria-label="Свернуть поздравление">
         <svg class="icon icon-sm"><use href="#i-chevron-down"/></svg>
       </button>
-      <div class="holiday-ornament" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M20 7 4 17M9 4l3 3 3-3M9 20l3-3 3 3"/></svg></div>
+      <div class="holiday-ornament" aria-hidden="true"><img class="icon holiday-crystal-3d" src="/assets/3d/winter-crystal.webp" alt="" decoding="async"></div>
       <div class="holiday-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
-    <div class="picker">
-      <span class="pill pill-gold" id="pickerSemester">1 семестр 2026/2027</span>
-      <h1 class="picker-title">Расписание БТЭУ&nbsp;ПК</h1>
-      <p class="picker-sub">Выберите факультет и группу</p>
+    <div class="picker" id="pickerContainer">
+      <div class="picker-top-nav">
+        <div class="unic-brand-pill" aria-label="UNIC">
+          <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+          <span class="unic-brand-word">UNIC</span>
+        </div>
+        <button class="icon-button picker-back-btn" id="pickerBack" type="button" aria-label="Вернуться к расписанию" hidden>
+          <svg class="icon"><use href="#i-chevron-left"/></svg>
+        </button>
+      </div>
+
+      <div class="picker-hero-stage" id="pickerCampusStage">
+        <div class="picker-campus-art" aria-hidden="true">
+          <img class="picker-campus-3d" src="/assets/3d/campus.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        </div>
+        <div class="picker-hero-copy">
+          <span class="pill pill-gold" id="pickerSemester">1 семестр 2026/2027</span>
+          <h1 class="picker-title">Расписание БТЭУ&nbsp;ПК</h1>
+          <p class="picker-sub">Цифровое пространство учебного кампуса</p>
+        </div>
+      </div>
+
       <p class="dns-warning" hidden>⚠️ Если расписание не загружается, отключите «Частный DNS» (AdGuard, Intra, NextDNS) или VPN.</p>
 
-      <div class="panel">
-        <div class="panel-label">Факультет</div>
-        <div class="faculty-grid" id="facultyGrid"></div>
+      <div class="picker-grid">
+        <div class="panel picker-panel-faculty">
+          <div class="panel-label">Факультет</div>
+          <div class="faculty-grid" id="facultyGrid"></div>
+        </div>
 
-        <div class="panel-label panel-label-gap">Группа</div>
-        <label class="g2-search" hidden>
-          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="groupSearch" type="search" placeholder="Найти группу, например П-11" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Поиск группы">
-        </label>
-        <div class="chip-grid" id="groupGrid"></div>
-        <p class="panel-hint" id="groupHint">Сначала выберите факультет</p>
+        <div class="panel picker-panel-groups">
+          <div class="panel-label">Группа</div>
+          <label class="g2-search" hidden>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="groupSearch" type="search" placeholder="Найти группу, например П-11" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Поиск группы">
+          </label>
+          <div class="chip-grid" id="groupGrid"></div>
+          <p class="panel-hint" id="groupHint">Сначала выберите факультет</p>
 
-        <div id="langBlock" hidden>
-          <div class="panel-label panel-label-gap">Язык</div>
-          <div class="chip-grid" id="langGrid"></div>
-          <p class="panel-hint">
-            У группы есть отдельные занятия языкового потока. Выберите свой —
-            остальные языки в расписании показываться не будут.
-          </p>
+          <div id="langBlock" hidden>
+            <div class="panel-label panel-label-gap">Язык</div>
+            <div class="chip-grid" id="langGrid"></div>
+            <p class="panel-hint">
+              У группы есть отдельные занятия языкового потока. Выберите свой —
+              остальные языки в расписании показываться не будут.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -172,15 +198,20 @@
       <button class="holiday-toggle" type="button" data-holiday-toggle aria-expanded="true" aria-label="Свернуть поздравление">
         <svg class="icon icon-sm"><use href="#i-chevron-down"/></svg>
       </button>
-      <div class="holiday-ornament" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M20 7 4 17M9 4l3 3 3-3M9 20l3-3 3 3"/></svg></div>
+      <div class="holiday-ornament" aria-hidden="true"><img class="icon holiday-crystal-3d" src="/assets/3d/winter-crystal.webp" alt="" decoding="async"></div>
       <div class="holiday-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <header class="topbar">
-      <button class="group-pill" id="groupPill" type="button">
-        <svg class="icon icon-sm"><use href="#i-grad"/></svg>
-        <span id="groupPillText">Группа</span>
-        <svg class="icon icon-sm chevron"><use href="#i-chevron-down"/></svg>
-      </button>
+      <div class="topbar-left">
+        <span class="unic-topbar-mark" aria-hidden="true" title="UNIC">
+          <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        </span>
+        <button class="group-pill" id="groupPill" type="button">
+          <svg class="icon icon-sm"><use href="#i-grad"/></svg>
+          <span id="groupPillText">Группа</span>
+          <svg class="icon icon-sm chevron"><use href="#i-chevron-down"/></svg>
+        </button>
+      </div>
       <div class="segmented" id="viewSwitch" role="tablist">
         <span class="segmented-thumb" id="viewSwitchThumb" aria-hidden="true"></span>
         <button class="segmented-item is-active" data-view="day" type="button" role="tab" aria-selected="true">День</button>
@@ -219,6 +250,17 @@
       </button>
     </div>
 
+    <div class="screen-hero-stage week-hero-stage" id="weekHeroStage" hidden>
+      <div class="screen-hero-copy">
+        <span class="pill pill-blue week-hero-kicker">НЕДЕЛЯ НА ШКАЛЕ</span>
+        <div class="screen-title week-hero-title" id="weekHeroTitle">Учебная неделя</div>
+        <p class="screen-sub" id="weekHeroSub">Все пары и окна на одной временной оси</p>
+      </div>
+      <div class="screen-hero-art week-hero-art" aria-hidden="true">
+        <img class="screen-hero-3d" src="/assets/3d/flow.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
+    </div>
+
     <div id="liveCard"></div>
     <div class="tl tl-day" id="dayTimeline" hidden></div>
     <div id="scheduleBody" class="stack"></div>
@@ -226,9 +268,15 @@
 
   <!-- ============ ЗВОНКИ ============ -->
   <section class="screen" id="screen-calls" hidden>
-    <div class="screen-head">
-      <h1 class="screen-title">Расписание звонков</h1>
-      <p class="screen-sub">Пары и перерывы БТЭУ&nbsp;ПК</p>
+    <div class="screen-hero-stage calls-hero-stage">
+      <div class="screen-head">
+        <span class="pill pill-blue hero-kicker">ТАЙМЛАЙН ДНЯ</span>
+        <h1 class="screen-title">Расписание звонков</h1>
+        <p class="screen-sub">Пары и перерывы БТЭУ&nbsp;ПК</p>
+      </div>
+      <div class="screen-hero-art calls-hero-art" aria-hidden="true">
+        <img class="screen-hero-3d" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
     </div>
     <div class="tl" id="callsTimeline"></div>
     <div class="stack" id="callsBody"></div>
@@ -236,18 +284,32 @@
 
   <!-- ============ ЗАЧЁТЫ ============ -->
   <section class="screen" id="screen-exams" hidden>
-    <div class="screen-head">
-      <h1 class="screen-title">Зачёты и защиты</h1>
-      <p class="screen-sub" id="examsSub">Предстоящие события выбранной группы</p>
+    <div class="screen-hero-stage exams-hero-stage">
+      <div class="screen-head exams-head">
+        <div class="exams-head-copy">
+          <span class="pill pill-gold hero-kicker">СЕССИЯ И КОНТРОЛЬ</span>
+          <h1 class="screen-title">Зачёты и защиты</h1>
+          <p class="screen-sub" id="examsSub">Предстоящие события выбранной группы</p>
+        </div>
+      </div>
+      <div class="screen-hero-art exams-hero-art" aria-hidden="true">
+        <img class="screen-hero-3d" src="/assets/3d/crystal.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
     </div>
     <div id="examsBody" class="stack"></div>
   </section>
 
   <!-- ============ ПРОФИЛЬ ============ -->
   <section class="screen" id="screen-profile" hidden>
-    <div class="screen-head">
-      <h1 class="screen-title">Профиль</h1>
-      <p class="screen-sub">Группа, звонки и полезные ссылки</p>
+    <div class="screen-hero-stage profile-hero-stage">
+      <div class="screen-head">
+        <span class="pill pill-blue hero-kicker">СИСТЕМА UNIC</span>
+        <h1 class="screen-title">Настройки</h1>
+        <p class="screen-sub">Группа, оформление и полезные ссылки</p>
+      </div>
+      <div class="screen-hero-art profile-hero-art" aria-hidden="true">
+        <img class="screen-hero-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
     </div>
     <p class="dns-warning" hidden>⚠️ Если расписание не загружается, отключите «Частный DNS» (AdGuard, Intra, NextDNS) или VPN.</p>
     <h2 class="section-title profile-settings-title"><svg class="icon icon-sm"><use href="#i-user"/></svg>Настройки</h2>
@@ -411,48 +473,57 @@
 
   <!-- ============ ОБРАТНАЯ СВЯЗЬ ============ -->
   <section class="screen" id="screen-feedback" hidden>
-    <div class="fb-head">
-      <span class="row-icon tone-blue fb-head-icon"><svg class="icon"><use href="#i-mail"/></svg></span>
-      <div class="fb-head-text">
-        <h1 class="screen-title">Обратная связь</h1>
-        <p class="screen-sub">Расскажите, что можно улучшить</p>
+    <div class="screen-hero-stage feedback-hero-stage">
+      <div class="fb-head">
+        <button class="icon-button fb-back-btn" id="feedbackBack" type="button" aria-label="Назад">
+          <svg class="icon"><use href="#i-chevron-left"/></svg>
+        </button>
+        <div class="fb-head-text">
+          <h1 class="screen-title">Обратная связь</h1>
+          <p class="screen-sub">Расскажите, что можно улучшить</p>
+        </div>
+      </div>
+      <div class="screen-hero-art feedback-hero-art" aria-hidden="true">
+        <img class="screen-hero-3d" src="/assets/3d/flow.webp" alt="" decoding="async" onerror="this.style.display='none'">
       </div>
     </div>
 
-    <div class="panel-label">Тема обращения</div>
-    <div class="topic-grid" id="topicGrid"></div>
+    <div class="fb-card-shell">
+      <div class="panel-label">Тема обращения</div>
+      <div class="topic-grid" id="topicGrid"></div>
 
-    <div class="fb-label-row">
-      <span class="panel-label">Сообщение</span>
-      <span class="fb-counter" id="feedbackCounter">0/2000</span>
-    </div>
-    <textarea id="feedbackText" class="textarea" rows="6" maxlength="2000"
-      placeholder="Опишите вопрос или проблему"></textarea>
+      <div class="fb-label-row">
+        <span class="panel-label">Сообщение</span>
+        <span class="fb-counter" id="feedbackCounter">0/2000</span>
+      </div>
+      <textarea id="feedbackText" class="textarea" rows="6" maxlength="2000"
+        placeholder="Опишите вопрос или проблему"></textarea>
 
-    <div class="switch-row">
-      <span class="row-text">
-        <span class="row-title">Хочу получить ответ</span>
-        <span class="row-sub">Автор проекта сможет связаться с вами</span>
-      </span>
-      <button class="switch" id="feedbackReplySwitch" type="button" role="switch"
-        aria-checked="false" aria-label="Хочу получить ответ">
-        <span class="switch-knob"></span>
+      <div class="switch-row">
+        <span class="row-text">
+          <span class="row-title">Хочу получить ответ</span>
+          <span class="row-sub">Автор проекта сможет связаться с вами</span>
+        </span>
+        <button class="switch" id="feedbackReplySwitch" type="button" role="switch"
+          aria-checked="false" aria-label="Хочу получить ответ">
+          <span class="switch-knob"></span>
+        </button>
+      </div>
+
+      <div id="feedbackContactWrap" hidden>
+        <input id="feedbackContact" class="input" type="text" maxlength="120"
+          placeholder="@username или почта">
+        <p class="panel-hint">
+          Без контакта обращение полностью анонимное: личные данные не передаются.
+        </p>
+      </div>
+
+      <button class="button button-primary" id="feedbackSend" type="button" disabled>
+        <svg class="icon"><use href="#i-send"/></svg>
+        <span>Отправить</span>
       </button>
+      <p class="footer-note fb-status" id="feedbackStatus"></p>
     </div>
-
-    <div id="feedbackContactWrap" hidden>
-      <input id="feedbackContact" class="input" type="text" maxlength="120"
-        placeholder="@username или почта">
-      <p class="panel-hint">
-        Без контакта обращение полностью анонимное: ваше имя и профиль Telegram не передаются.
-      </p>
-    </div>
-
-    <button class="button button-primary" id="feedbackSend" type="button" disabled>
-      <svg class="icon"><use href="#i-send"/></svg>
-      <span>Отправить</span>
-    </button>
-    <p class="footer-note fb-status" id="feedbackStatus"></p>
     <div class="tabbar-spacer"></div>
   </section>
 
@@ -484,7 +555,9 @@
 <div class="calendar-backdrop" id="datePickerBackdrop" hidden>
   <section class="calendar-sheet" role="dialog" aria-modal="true" aria-labelledby="datePickerTitle">
     <div class="calendar-heading">
-      <span class="row-icon tone-blue calendar-heading-icon"><svg class="icon"><use href="#i-calendar"/></svg></span>
+      <span class="calendar-3d-badge" aria-hidden="true">
+        <img src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </span>
       <div class="calendar-heading-copy">
         <span class="calendar-eyebrow">РАСПИСАНИЕ UNIC</span>
         <h2 class="calendar-title" id="datePickerTitle">Выбор даты</h2>
@@ -520,11 +593,13 @@
     <button class="sheet-close" id="sheetClose" type="button" aria-label="Закрыть">
       <svg class="icon icon-sm"><use href="#i-close"/></svg>
     </button>
-    <span class="row-icon tone-blue sheet-icon"><svg class="icon"><use href="#i-plus-square"/></svg></span>
+    <span class="sheet-3d-badge" aria-hidden="true">
+      <img src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+    </span>
     <h2 class="sheet-title" id="sheetTitle">Ярлык на главном экране</h2>
-    <ol class="sheet-steps">
-      <li>Нажмите <b>⋮</b> (Android) или <b>⋯</b> (iOS) в правом верхнем углу мини-приложения.</li>
-      <li>Выберите пункт <b>«Добавить на главный экран»</b>.</li>
+    <ol class="sheet-steps" id="sheetSteps">
+      <li>Нажмите кнопку меню браузера или <b>Поделиться</b>.</li>
+      <li>Выберите пункт <b>«Добавить на главный экран»</b> или <b>«Установить приложение»</b>.</li>
       <li>Ярлык появится рядом с другими приложениями — расписание будет открываться одним нажатием.</li>
     </ol>
     <button class="button button-primary" id="sheetOk" type="button"><span>Понятно</span></button>
@@ -537,7 +612,9 @@
     <button class="sheet-close" id="teacherClose" type="button" aria-label="Закрыть">
       <svg class="icon icon-sm"><use href="#i-close"/></svg>
     </button>
-    <span class="row-icon tone-blue sheet-icon"><svg class="icon"><use href="#i-teacher"/></svg></span>
+    <span class="sheet-3d-badge" aria-hidden="true">
+      <img src="/assets/3d/crystal.webp" alt="" decoding="async" onerror="this.style.display='none'">
+    </span>
     <h2 class="sheet-title" id="teacherTitle"></h2>
     <div class="teacher-body" id="teacherBody"></div>
   </div>
@@ -549,7 +626,7 @@
    2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
    3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
 (function () {
-  var BUNDLE = '/app.bundle.js?v=11bd276e';
+  var BUNDLE = '/app.bundle.js?v=8b9eed63';
   var byId = function (id) { return document.getElementById(id); };
   var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
 
@@ -598,6 +675,19 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
     else startApp();
   }
+  var hasTgContext = false;
+  try {
+    hasTgContext = Boolean(
+      (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) ||
+      /tgWebAppData=/.test(location.hash || '') ||
+      /tgWebAppData=/.test(location.search || '') ||
+      (sessionStorage.getItem('__telegram__initParams') || '').indexOf('tgWebAppData') !== -1
+    );
+  } catch (e) {}
+  if (!hasTgContext) {
+    afterSdk();
+    return;
+  }
   var sdkDone = false;
   function sdkNext() { if (sdkDone) return; sdkDone = true; afterSdk(); }
   var sdk = document.createElement('script');
@@ -605,7 +695,7 @@
   sdk.onload = sdkNext;
   sdk.onerror = sdkNext;
   document.head.appendChild(sdk);
-  setTimeout(sdkNext, 4000);
+  setTimeout(sdkNext, 1500);
 })();
 </script>
 <script src="/newyear-v7.js?v=2026-12-01-2"></script>
