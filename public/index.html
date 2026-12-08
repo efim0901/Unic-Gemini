@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-04-5">
+<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-1">
 <script src="/theme-system-v1.js?v=2026-12-04-4"></script>
 <style>
 /* стартовая заставка и экран сбоя: не зависят от style.css и работают в старых WebView (без gap/inset/var) */
@@ -77,6 +78,12 @@
 </svg>
 
 <div class="app" id="app">
+  <div class="cosmic-ambient" aria-hidden="true">
+    <div class="cosmic-orb cosmic-orb-1"></div>
+    <div class="cosmic-orb cosmic-orb-2"></div>
+    <div class="cosmic-orb cosmic-orb-3"></div>
+    <img class="cosmic-fg" src="/assets/hero-sphere.webp" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">
+  </div>
   <div class="data-warning" id="dataWarning" role="status" aria-live="polite" hidden></div>
 
   <!-- ============ ОТКРЫТО ВНЕ TELEGRAM ============ -->
@@ -182,24 +189,33 @@
     </header>
 
     <div class="datebar" id="dateNav">
-      <button class="icon-button" id="prevDay" type="button" aria-label="Предыдущий день">
-        <svg class="icon"><use href="#i-chevron-left"/></svg>
-      </button>
-      <button class="date-title" id="dateTitle" type="button">
+      <div class="hero-stage hero-stage-back" aria-hidden="true">
+        <img class="hero-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <img class="hero-sphere" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
+      <button class="date-title" id="dateTitle" type="button" aria-label="Выбрать дату в календаре">
+        <span class="hero-day-num" id="heroDayNum">—</span>
+        <span class="hero-month" id="heroMonth"></span>
         <span class="date-main" id="dateMain">—</span>
         <span class="date-sub" id="dateSub">—</span>
       </button>
-      <button class="icon-button" id="nextDay" type="button" aria-label="Следующий день">
-        <svg class="icon"><use href="#i-chevron-right"/></svg>
-      </button>
+      <div class="hero-stage hero-stage-front" aria-hidden="true">
+        <img class="hero-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
     </div>
 
     <div class="quick-row" id="quickRow">
+      <button class="icon-button quick-nav-arrow" id="prevDay" type="button" aria-label="Предыдущий день">
+        <svg class="icon"><use href="#i-chevron-left"/></svg>
+      </button>
       <button class="quick-chip" data-quick="today" type="button">Сегодня</button>
       <button class="quick-chip" data-quick="tomorrow" type="button">Завтра</button>
       <button class="quick-chip quick-chip-date" data-calendar-open type="button" aria-label="Открыть календарь">
         <svg class="icon icon-sm"><use href="#i-calendar"/></svg>
         <span>Дата</span>
+      </button>
+      <button class="icon-button quick-nav-arrow" id="nextDay" type="button" aria-label="Следующий день">
+        <svg class="icon"><use href="#i-chevron-right"/></svg>
       </button>
     </div>
 

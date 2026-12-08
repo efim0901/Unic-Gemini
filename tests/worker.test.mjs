@@ -118,13 +118,12 @@ test('GET /api/groups отдаёт два факультета со списко
   assert.ok(body.faculties.find((f) => f.code === 'FEU').groups.includes('П-31'));
 });
 
-// Доступ только из Telegram
-test('/data/schedule.json без подписи Telegram не отдаётся', async () => {
+// Открытый доступ к расписанию
+test('/data/schedule.json отдаётся без подписи Telegram и не кэшируется публично', async () => {
   const response = await get('/data/schedule.json');
-  assert.equal(response.status, 401);
-  const body = await response.json();
-  assert.equal(body.error, 'telegram_only');
-  assert.equal(body.reason, 'missing_init_data');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /private/);
+  assert.equal((await response.json()).meta.total_groups, 76);
 });
 
 test('/data/schedule.json отдаётся с валидной подписью и не кэшируется публично', async () => {
@@ -134,9 +133,9 @@ test('/data/schedule.json отдаётся с валидной подписью 
   assert.equal((await response.json()).meta.total_groups, 76);
 });
 
-test('подделанная подпись не пускает к данным', async () => {
+test('подделанная подпись не пускает к личным настройкам', async () => {
   const response = await worker.fetch(
-    new Request('https://bot.example/data/schedule.json', {
+    new Request('https://bot.example/api/me/settings', {
       headers: { 'x-telegram-init-data': 'auth_date=1&user=%7B%22id%22%3A1%7D&hash=deadbeef' },
     }),
     makeEnv(),
@@ -145,9 +144,9 @@ test('подделанная подпись не пускает к данным'
   assert.equal((await response.json()).reason, 'bad_signature');
 });
 
-test('/api/schedule тоже требует Telegram', async () => {
-  const closed = await get('/api/schedule?group=Р-11');
-  assert.equal(closed.status, 401);
+test('/api/schedule работает без подписи Telegram', async () => {
+  const openNoTg = await get('/api/schedule?group=р-11&date=2026-10-08');
+  assert.equal(openNoTg.status, 200);
 
   const open = await asTelegram('/api/schedule?group=р-11&date=2026-10-08');
   assert.equal(open.status, 200);

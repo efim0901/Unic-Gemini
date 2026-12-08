@@ -165,8 +165,10 @@
     if(meta) meta.setAttribute('content',c.background);
     if(scheme) scheme.setAttribute('content',mode);
     try {
-      if(tg&&typeof tg.setHeaderColor==='function') tg.setHeaderColor(c.background);
-      if(tg&&typeof tg.setBackgroundColor==='function') tg.setBackgroundColor(c.background);
+      if(tg&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('6.1'))){
+        if(typeof tg.setHeaderColor==='function') tg.setHeaderColor(c.background);
+        if(typeof tg.setBackgroundColor==='function') tg.setBackgroundColor(c.background);
+      }
     } catch(error) {}
   }
   function statusText() {
@@ -227,7 +229,7 @@
   // Пользовательские переключатели тем удалены; оставляем только стандартную палитру.
   apply();
   function syncAfterBoot(remaining){
-    if(root.__bteuBoot){root.setTimeout(function(){bindTelegramThemeEvent();apply();},100);return;}
+    if(root.__bteuBoot){root.setTimeout(apply,100);return;}
     if(remaining>0) root.setTimeout(function(){syncAfterBoot(remaining-1);},150);
   }
   if(root.setTimeout) syncAfterBoot(40);

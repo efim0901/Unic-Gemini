@@ -17,8 +17,8 @@ test('Unic 0.6.4 не содержит функцию офлайн-распис�
   assert.ok(html.includes('bteu.data.v2'));
 });
 
-test('расписание требует авторизацию Telegram и сетевую загрузку', () => {
-  assert.ok(app.includes('if (!initData)'));
+test('расписание загружается по сети и работает без обязательной авторизации Telegram', () => {
+  assert.ok(!app.includes("renderGate('missing_init_data')"));
   assert.ok(app.includes('fetchJson(DATA_URL'));
   assert.ok(!app.includes('state.data = cached'));
 });

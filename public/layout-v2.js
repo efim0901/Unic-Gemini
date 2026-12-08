@@ -186,6 +186,78 @@ export function pairsWord(count) {
   return `${count} пар`;
 }
 
+function spotlightKicker(item, slotIndex, state, isToday) {
+  if (isToday && state === 'now') {
+    return item.pair ? `Сейчас идёт · ${item.pair}-я пара` : 'Сейчас идёт';
+  }
+  if (item.exam) return item.type || 'Сессия';
+  if (isToday && slotIndex > 0) {
+    return item.pair ? `Следующая · ${item.pair}-я пара` : 'Следующая пара';
+  }
+  if (item.pair === 1) return 'Первая пара';
+  return item.pair ? `${item.pair}-я пара` : (item.type || 'Занятие');
+}
+
+function spotlightEntry(item, { isNow, minutes, notes }) {
+  const details = [item.type, item.room ? `ауд. ${item.room}` : '', item.subgroup]
+    .filter(Boolean)
+    .map((part) => escapeHtml(part))
+    .join(' · ');
+  const teacher = item.teacher ? `<div class="v21-spot-teacher teacher-names">${teacherLinks(item.teacher)}</div>` : '';
+  return `<div class="v21-spot-entry">
+      <div class="v21-spot-sub">${escapeHtml(item.subject || 'Пара')}</div>
+      ${details ? `<div class="v21-spot-meta">${details}</div>` : ''}
+      ${teacher}
+      ${notes ? `<span class="note-chip">${escapeHtml(notes)}</span>` : ''}
+      ${isNow && item.end ? pairProgress(item, minutes) : ''}
+    </div>`;
+}
+
+/** Главная карточка выбранной/текущей пары + кнопка раскрытия полной ленты дня в стиле v2.1. */
+export function daySpotlight(items, { isToday = false, minutes = 0, notesOf = () => '', heading = 'Занятия на сегодня', expanded = false } = {}) {
+  const slots = groupSlots(items);
+  if (!slots.length) return '';
+  const states = slots.map((slot) => slotState(slot, isToday, minutes));
+  let spotIndex = 0;
+  if (isToday) {
+    const nowIdx = states.indexOf('now');
+    const nextIdx = states.indexOf('');
+    if (nowIdx >= 0) spotIndex = nowIdx;
+    else if (nextIdx >= 0) spotIndex = nextIdx;
+  }
+  const slot = slots[spotIndex];
+  const st = states[spotIndex];
+  const isNow = isToday && st === 'now';
+  const firstItem = slot.items[0];
+  const kicker = spotlightKicker(firstItem, spotIndex, st, isToday);
+  const timeText = slot.end ? `${slot.start}–${slot.end}` : slot.start;
+  const entries = slot.items.map((item) => spotlightEntry(item, { isNow, minutes, notes: notesOf(item) })).join('');
+  const restCount = Math.max(0, slots.length - 1);
+  const restLabel = restCount > 0 ? 'Остальные занятия' : 'Шкала дня и детали';
+  const restHint = expanded ? 'Скрыть список' : 'Посмотреть расписание';
+  const rail = dayRail(items, { isToday, minutes, notesOf });
+
+  return `<div class="v21-day-grid">
+      <div class="v21-day-main">
+        <h2 class="v21-sec-title">${escapeHtml(heading)}</h2>
+        <article class="v21-spot${isNow ? ' is-now' : ''}">
+          <div class="v21-spot-kicker">${isNow ? '<i class="v21-live-dot" aria-hidden="true"></i>' : ''}${escapeHtml(kicker)}</div>
+          <div class="v21-spot-time">${escapeHtml(timeText)}</div>
+          ${entries}
+        </article>
+        <button class="v21-rest" type="button" data-toggle-day-rail aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="v21DayRailWrap">
+          <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+          <span class="v21-rest-title">${escapeHtml(restLabel)}</span>
+          <span class="v21-rest-sub">${escapeHtml(restHint)}</span>
+          <svg class="icon v21-rest-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </button>
+      </div>
+      <div class="v21-rail-wrap${expanded ? ' is-open' : ''}" id="v21DayRailWrap">
+        ${rail}
+      </div>
+    </div>`;
+}
+
 /** Строка «Далее» в перерыве: сколько ждать и куда идти. */
 function nextHint(slot, left, title, total = 0) {
   const item = slot.items[0];

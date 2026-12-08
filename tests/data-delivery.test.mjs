@@ -82,9 +82,10 @@ test('кэш на клиенте разрешён (private, с возрасто�
   assert.match(res.headers.get('cache-control'), /max-age=300/);
 });
 
-test('без подписи данных по-прежнему нет', async () => {
+test('без подписи данные также доступны', async () => {
   const res = await worker.fetch(new Request('https://bot.example/data/schedule.json'), env);
-  assert.equal(res.status, 401);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).meta.total_groups, 76);
 });
 
 test('статика: текст сжимается gzip, если клиент принимает', async () => {

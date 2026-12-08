@@ -38,7 +38,7 @@ import {
   typeTone,
   upcomingPair,
 } from './core.js';
-import { DESIGN_KEY, calendarMarks, callsRail, dayRail, examsList, groupPicker, normalizeDesign, pairsWord, teacherDays, weekStrips } from './layout-v2.js';
+import { DESIGN_KEY, calendarMarks, callsRail, dayRail, daySpotlight, examsList, groupPicker, normalizeDesign, pairsWord, teacherDays, weekStrips } from './layout-v2.js';
 
 const DATA_URL = '/data/schedule.json';
 const APP_VERSION = '0.6.4';
@@ -192,6 +192,7 @@ const state = {
   feedbackTopic: 'schedule',
   wantReply: false,
   dayTimelineSource: null,
+  dayExpanded: false,
   design: 'v2',
 };
 
@@ -292,7 +293,12 @@ const FAQ = [
 
 // ИНИЦИАЛИЗАЦИЯ
 /** Лёгкая тактильная отдача в Telegram; молча пропускается в старых клиентах. */
+function tgSupports(version) {
+  return Boolean(tg) && (typeof tg.isVersionAtLeast !== 'function' || tg.isVersionAtLeast(version));
+}
+
 function haptic(style = 'light') {
+  if (!tgSupports('6.1')) return;
   try {
     tg?.HapticFeedback?.impactOccurred?.(style);
   } catch {
@@ -301,6 +307,7 @@ function haptic(style = 'light') {
 }
 
 function hapticResult(type = 'success') {
+  if (!tgSupports('6.1')) return;
   try {
     tg?.HapticFeedback?.notificationOccurred?.(type);
   } catch {
@@ -313,27 +320,31 @@ function initTelegram() {
   try {
     tg.ready();
     tg.expand();
-    tg.setHeaderColor?.('#070A14');
-    tg.setBackgroundColor?.('#070A14');
-    tg.disableVerticalSwipes?.();
-    tg.BackButton?.onClick(() => {
-      if (isOverlayOpen(dom.datePickerBackdrop)) {
-        closeDatePicker();
-        return;
-      }
-      if (isOverlayOpen(dom.teacherBackdrop)) {
-        closeTeacher();
-        return;
-      }
-      if (isOverlayOpen(dom.sheetBackdrop)) {
-        closeSheet();
-        return;
-      }
-      if ((state.screen === 'picker' || state.screen === 'feedback') && state.group) {
-        showScreen('schedule');
-      }
-    });
-    syncTelegramBackButton();
+    if (tgSupports('6.1')) {
+      tg.setHeaderColor?.('#070A14');
+      tg.setBackgroundColor?.('#070A14');
+      tg.BackButton?.onClick(() => {
+        if (isOverlayOpen(dom.datePickerBackdrop)) {
+          closeDatePicker();
+          return;
+        }
+        if (isOverlayOpen(dom.teacherBackdrop)) {
+          closeTeacher();
+          return;
+        }
+        if (isOverlayOpen(dom.sheetBackdrop)) {
+          closeSheet();
+          return;
+        }
+        if ((state.screen === 'picker' || state.screen === 'feedback') && state.group) {
+          showScreen('schedule');
+        }
+      });
+      syncTelegramBackButton();
+    }
+    if (tgSupports('7.7')) {
+      tg.disableVerticalSwipes?.();
+    }
   } catch (error) {
     console.warn('Telegram WebApp недоступен', error);
   }
@@ -404,14 +415,11 @@ function fatal(error) {
 }
 
 async function loadData() {
-  if (!initData) {
-    state.data = null; state.error = 'missing_init_data';
-    showScreen('gate'); renderGate(state.error); markReady(); return;
-  }
   state.data = null; state.error = null; renderSkeletons();
+  const requestOptions = initData ? { headers: { [INIT_DATA_HEADER]: initData } } : {};
   for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt += 1) {
     try {
-      const result = await fetchJson(DATA_URL, { headers: { [INIT_DATA_HEADER]: initData } });
+      const result = await fetchJson(DATA_URL, requestOptions);
       if (result.status === 401) {
         state.error = (result.data && result.data.reason) || 'unauthorized';
         showScreen('gate'); renderGate(state.error); markReady(); return;
@@ -467,7 +475,7 @@ function hideOverlay(node) {
 }
 
 function syncTelegramBackButton() {
-  if (!tg?.BackButton) return;
+  if (!tg?.BackButton || !tgSupports('6.1')) return;
   const overlayOpen = (dom.datePickerBackdrop && isOverlayOpen(dom.datePickerBackdrop))
     || (dom.teacherBackdrop && isOverlayOpen(dom.teacherBackdrop))
     || (dom.sheetBackdrop && isOverlayOpen(dom.sheetBackdrop));
@@ -806,8 +814,10 @@ function courseLabel(group) {
 
 function renderHeader() {
   const name = state.group;
-  dom.groupPillText.textContent = name || 'Выбрать группу';
   const faculty = name ? facultyOf(state.data, name) : null;
+  dom.groupPillText.textContent = name
+    ? (isV2() && faculty && faculty.short ? `${faculty.short} / ${name}` : name)
+    : 'Выбрать группу';
   const language = langLabel(state.lang);
   dom.profileGroupSub.textContent = name
     ? `${name} · ${faculty?.short || ''} · ${courseLabel(name)}`
@@ -819,7 +829,15 @@ function renderHeader() {
       : 'у группы нет отдельных потоков';
 
   const date = fromISODate(state.date);
-  dom.dateMain.textContent = `${date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}`;
+  const dayMonthLabel = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  dom.dateMain.textContent = dayMonthLabel;
+  const heroDayNum = el('heroDayNum');
+  const heroMonth = el('heroMonth');
+  if (heroDayNum) heroDayNum.textContent = String(date.getDate()).padStart(2, '0');
+  if (heroMonth) {
+    const monthPart = dayMonthLabel.replace(/^\d+\s*/, '');
+    heroMonth.textContent = monthPart ? monthPart.charAt(0).toLocaleUpperCase('ru-RU') + monthPart.slice(1) : '';
+  }
   const info = dayData(state.date);
   // заочникам недели не нужны: у сессии своя дата на каждое занятие
   const sessionGroup = Boolean(info.group && info.group.form === 'заочная');
@@ -1025,7 +1043,10 @@ function renderDayTimeline(lessons, iso, { quiet = false } = {}) {
 
 /** Запоминает направление смены даты: карточки дня въезжают с той стороны, куда «листаем» время. */
 function setScheduleDate(iso) {
-  if (iso !== state.date) state.swapDir = iso > state.date ? 'next' : 'prev';
+  if (iso !== state.date) {
+    state.swapDir = iso > state.date ? 'next' : 'prev';
+    state.dayExpanded = false;
+  }
   state.date = iso;
 }
 
@@ -1080,10 +1101,19 @@ function renderSchedule({ quiet = false } = {}) {
       return;
     }
     const now = minskNow();
-    dom.scheduleBody.innerHTML = dayRail(items, {
-      isToday: state.date === toISODate(now),
+    const todayIso = toISODate(now);
+    const tomorrowIso = toISODate(addDays(fromISODate(todayIso), 1));
+    const heading = state.date === todayIso
+      ? 'Занятия на сегодня'
+      : state.date === tomorrowIso
+        ? 'Занятия на завтра'
+        : `Занятия на ${monthDay(fromISODate(state.date))}`;
+    dom.scheduleBody.innerHTML = daySpotlight(items, {
+      isToday: state.date === todayIso,
       minutes: now.getHours() * 60 + now.getMinutes(),
       notesOf: (lesson) => lessonNotes(lesson, lesson.exam ? 0 : variantCount(info.raw, lesson.pair)),
+      heading,
+      expanded: state.dayExpanded,
     });
     return;
   }
@@ -1403,9 +1433,13 @@ async function sendFeedback() {
   dom.feedbackSend.querySelector('span').textContent = 'Отправляем…';
 
   try {
-    const response = await fetch('/api/feedback', {
+    const endpoint = initData ? '/api/feedback' : '/api/native/feedback';
+    const headers = initData
+      ? { 'content-type': 'application/json', [INIT_DATA_HEADER]: initData }
+      : { 'content-type': 'application/json' };
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', [INIT_DATA_HEADER]: initData },
+      headers,
       body: JSON.stringify({
         text,
         topic: state.feedbackTopic,
@@ -1467,7 +1501,7 @@ function handleAddToHomeScreen() {
 
 /** Подсказка в профиле: если ярлык уже стоит, честно пишем об этом. */
 function refreshHomeScreenStatus() {
-  if (typeof tg?.checkHomeScreenStatus !== 'function') return;
+  if (typeof tg?.checkHomeScreenStatus !== 'function' || !tgSupports('8.0')) return;
   try {
     tg.checkHomeScreenStatus((status) => {
       if (status === 'added') dom.homeScreenSub.textContent = 'Ярлык уже добавлен ✓';
@@ -1795,7 +1829,7 @@ function bindEvents() {
     openPickerScreen();
   });
 
-  window.addEventListener('online', () => { if (initData) loadData(); });
+  window.addEventListener('online', () => { loadData(); });
   window.addEventListener('offline', () => {
     state.data = null; state.error = 'data_unavailable';
     showScreen('gate'); renderGate(state.error);
@@ -1863,6 +1897,17 @@ function bindEvents() {
 
   // Новая неделя: листание недель стрелками, переход в день по нажатию на карточку
   dom.scheduleBody.addEventListener('click', (event) => {
+    const toggleRail = event.target.closest('[data-toggle-day-rail]');
+    if (toggleRail) {
+      haptic();
+      state.dayExpanded = !state.dayExpanded;
+      const wrap = el('v21DayRailWrap');
+      if (wrap) wrap.classList.toggle('is-open', state.dayExpanded);
+      toggleRail.setAttribute('aria-expanded', String(state.dayExpanded));
+      const sub = toggleRail.querySelector('.v21-rest-sub');
+      if (sub) sub.textContent = state.dayExpanded ? 'Скрыть список' : 'Посмотреть расписание';
+      return;
+    }
     const shift = event.target.closest('[data-week-shift]');
     if (shift) {
       haptic();
@@ -2094,13 +2139,6 @@ function startApp() {
   cleanupLegacyOfflineArtifacts();
   applyDesign(store.get(DESIGN_KEY));
   bindEvents();
-  // Расписание доступно только при действительной сессии Telegram.
-  if (!initData) {
-    showScreen('gate');
-    renderGate('missing_init_data');
-    markReady();
-    return;
-  }
 
   // Диплинк из бота: /?group=Р-11&lang=de&tab=calls&view=week
   const params = new URLSearchParams(location.search);

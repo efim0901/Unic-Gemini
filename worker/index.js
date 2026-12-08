@@ -115,10 +115,6 @@ async function apiGroups(request, env) {
 }
 
 async function apiSchedule(request, env, url) {
-  // расписание - только для тех, кто открыл приложение из Telegram
-  const auth = await telegramAuth(request, env);
-  if (!auth.ok) return json({ error: 'telegram_only', reason: auth.reason }, 401);
-
   const { data, error } = await withData(request, env);
   if (error) return error;
 
@@ -393,18 +389,6 @@ function acceptsGzip(request) {
 }
 
 async function protectedAsset(request, env) {
-  const auth = await telegramAuth(request, env);
-  if (!auth.ok) {
-    return json(
-      {
-        error: 'telegram_only',
-        reason: auth.reason,
-        hint: 'Расписание доступно только из мини-приложения, открытого через Telegram.',
-      },
-      401,
-    );
-  }
-
   // запрос к ассетам без заголовков клиента: получаем несжатое тело, сжимаем сами
   const asset = await env.ASSETS.fetch(new Request(request.url, { method: 'GET' }));
   const headers = new Headers({
