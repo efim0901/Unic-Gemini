@@ -9,6 +9,7 @@
 <meta property="og:title" content="Расписание БТЭУ ПК">
 <meta property="og:description" content="Расписание занятий БТЭУ ПК: пары, звонки, группы ФЭУ и ФКИФ с поддержкой недель над и под чертой.">
 <title>Расписание БТЭУ ПК</title>
+<!-- UNIC_RELEASE_0_7_0_PRIVATE_OVERRIDES -->
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <script>
 (function () {
@@ -44,6 +45,7 @@
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-08-5">
 <link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-9">
+<link rel="stylesheet" href="/overrides.css?v=0.7.0-2">
 <script src="/theme-system-v1.js?v=2026-12-08-4"></script>
 <style>
 /* стартовая заставка и экран сбоя: не зависят от style.css и работают в старых WebView (без gap/inset/var) */
@@ -331,7 +333,7 @@
       <div class="screen-head exams-head">
         <div class="exams-head-copy">
           <span class="pill pill-gold hero-kicker">СЕССИЯ И КОНТРОЛЬ</span>
-          <h1 class="screen-title">Зачёты и защиты</h1>
+          <h1 class="screen-title">Сессия</h1>
           <p class="screen-sub" id="examsSub">Предстоящие события выбранной группы</p>
         </div>
       </div>
@@ -339,7 +341,12 @@
         <img class="screen-hero-3d" src="/assets/3d/crystal.webp" alt="" decoding="async" onerror="this.style.display='none'">
       </div>
     </div>
-    <div id="examsBody" class="stack"></div>
+    <div class="segmented session-filter" id="sessionFilters" role="group" aria-label="Категории сессии">
+  <button class="segmented-item is-active" type="button" data-session-filter="all" aria-pressed="true">Все</button>
+  <button class="segmented-item" type="button" data-session-filter="credits" aria-pressed="false">Зачёты</button>
+  <button class="segmented-item" type="button" data-session-filter="exams" aria-pressed="false">Экзамены</button>
+</div>
+<div id="examsBody" class="stack"></div>
   </section>
 
   <!-- ============ ПРОФИЛЬ ============ -->
@@ -371,6 +378,14 @@
         <span class="row-text">
           <span class="row-title">Мой язык</span>
           <span class="row-sub" id="profileLangSub">не выбран</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
+      </button>
+      <button class="row" id="rowOverrides" type="button">
+        <span class="row-icon tone-blue"><svg class="icon"><use href="#i-edit"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Мои правки расписания</span>
+          <span class="row-sub" id="profileOvSub">пока нет изменений</span>
         </span>
         <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
       </button>
@@ -636,28 +651,54 @@
   </section>
 
   <!-- ============ НИЖНЯЯ НАВИГАЦИЯ ============ -->
-  <nav class="tabbar" id="tabbar" aria-label="Основная навигация">
-    <span class="tabbar-glider" id="tabbarGlider" aria-hidden="true"></span>
-    <button class="tabbar-item is-active" data-target="schedule" type="button" aria-current="page" aria-controls="screen-schedule">
-      <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
-      <span class="tabbar-label">Расписание</span>
-    </button>
-    <button class="tabbar-item" data-target="calls" type="button" aria-controls="screen-calls">
-      <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
-      <span class="tabbar-label">Звонки</span>
-    </button>
-    <button class="tabbar-item" data-target="exams" type="button" aria-controls="screen-exams" aria-label="Зачёты и защиты">
-      <svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg>
-      <span class="tabbar-label">Зачёты</span>
-    </button>
-    <button class="tabbar-item" data-target="profile" type="button" aria-controls="screen-profile">
-      <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
-      <span class="tabbar-label">Профиль</span>
-    </button>
-  </nav>
+<nav class="tabbar" id="tabbar" aria-label="Основная навигация">
+  <span class="tabbar-glider" id="tabbarGlider" aria-hidden="true"></span>
+  <button class="tabbar-item is-active" data-target="schedule" type="button" aria-current="page" aria-controls="screen-schedule"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span class="tabbar-label">Расписание</span></button>
+  <button class="tabbar-item" data-target="exams" type="button" aria-controls="screen-exams"><svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg><span class="tabbar-label">Сессия</span></button>
+  <button class="tabbar-item" data-target="profile" type="button" aria-controls="screen-profile"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tabbar-label">Настройки</span></button>
+</nav>
 
 </div>
 
+
+
+<!-- Личные правки: сохраняются отдельно для Telegram-пользователя -->
+<div class="sheet-backdrop ov-backdrop" id="ovBackdrop" hidden>
+  <section class="sheet ov-sheet" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <button class="sheet-close" id="ovClose" type="button" aria-label="Закрыть"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
+    <div class="ov-sheet-kicker"><span class="pill pill-blue">ЛИЧНОЕ РАСПИСАНИЕ</span></div>
+    <h2 class="sheet-title" id="ovTitle">Изменить пару</h2>
+    <p class="ov-hint" id="ovHint">Эти изменения видны только вам.</p>
+    <div class="ov-form">
+      <label class="ov-field"><span>Предмет</span><input class="input" id="ovSubject" type="text" maxlength="120" autocomplete="off"></label>
+      <div class="ov-row2">
+        <label class="ov-field"><span>Начало</span><input class="input" id="ovStart" type="time"></label>
+        <label class="ov-field"><span>Конец</span><input class="input" id="ovEnd" type="time"></label>
+      </div>
+      <div class="ov-row2">
+        <label class="ov-field"><span>Тип занятия</span><select class="input" id="ovType"></select></label>
+        <label class="ov-field"><span>Аудитория</span><input class="input" id="ovRoom" type="text" maxlength="40" autocomplete="off"></label>
+      </div>
+      <label class="ov-field"><span>Преподаватель</span><input class="input" id="ovTeacher" type="text" maxlength="160" autocomplete="off"></label>
+      <fieldset class="ov-scope" id="ovScope"></fieldset>
+      <p class="ov-error" id="ovError" role="alert" hidden></p>
+      <div class="ov-actions">
+        <button class="button button-primary" id="ovSave" type="button"><span>Сохранить</span></button>
+        <button class="button ov-secondary-action" id="ovHide" type="button"><span>Убрать пару</span></button>
+        <button class="button ov-reset-action" id="ovReset" type="button" hidden><span>Вернуть исходное</span></button>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="sheet-backdrop ov-backdrop" id="ovListBackdrop" hidden>
+  <section class="sheet ov-sheet ov-list-sheet" role="dialog" aria-modal="true" aria-labelledby="ovListTitle">
+    <button class="sheet-close" id="ovListClose" type="button" aria-label="Закрыть"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
+    <div class="ov-sheet-kicker"><span class="pill pill-blue">ВАШИ ИЗМЕНЕНИЯ</span></div>
+    <h2 class="sheet-title" id="ovListTitle">Мои правки расписания</h2>
+    <p class="ov-hint">Правки синхронизируются между вашими устройствами и не меняют расписание других студентов.</p>
+    <div id="ovListBody"></div>
+  </section>
+</div>
 
 <!-- ============ КАСТОМНЫЙ КАЛЕНДАРЬ ============ -->
 <div class="calendar-backdrop" id="datePickerBackdrop" hidden>
@@ -740,7 +781,7 @@
    2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
    3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
 (function () {
-  var BUNDLE = '/app.bundle.js?v=a7113671';
+  var BUNDLE = '/app.bundle.js?v=79757b15';
   var byId = function (id) { return document.getElementById(id); };
   var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
 
@@ -813,6 +854,7 @@
 })();
 </script>
 <script src="/newyear-v7.js?v=2026-12-01-2"></script>
+<script src="/unic-3d.bundle.js?v=00000000" defer></script>
 <!-- Unic 0.6.1 offline shell asset marker -->
 </body>
 </html>

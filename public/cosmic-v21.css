@@ -3724,3 +3724,94 @@ html[data-design="v2"] .empty {
     transition: none !important;
   }
 }
+
+.session-filter{width:max-content;max-width:100%;margin:0 0 16px;position:relative;z-index:2}.session-filter .segmented-item{min-width:76px}
+
+/* ── Real-Time 3D Canvas Layering & Progressive Fallback ── */
+html[data-design="classic"] .unic-3d-canvas {
+  display: none !important;
+}
+
+.unic-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.is-3d-live {
+  position: relative;
+}
+
+.is-3d-live > .unic-3d-canvas,
+.is-3d-live .sf-rig > .unic-3d-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+
+.is-3d-live > img,
+.is-3d-live .sf-rig > .sf-model,
+.is-3d-live .sf-rig > .sf-core-glass,
+.hero-stage-front.is-3d-hidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.28s ease;
+}
+
+html[data-design="v2"] .hero-stage-back.is-3d-live {
+  z-index: 6;
+  animation: none;
+}
+
+html[data-design="v2"] .screen-hero-art.is-3d-live,
+html[data-design="v2"] .picker-campus-art.is-3d-live,
+html[data-design="v2"] .cal-hero-stage.is-3d-live {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+html[data-design="v2"] .screen-hero-art.is-3d-live:active,
+html[data-design="v2"] .picker-campus-art.is-3d-live:active {
+  cursor: grabbing;
+}
+
+/* ── 3-Tier Liquid Glass Hierarchy (Blur Only on Floating Chrome & Hero Planes) ── */
+html[data-design="v2"] .tabbar,
+html[data-design="v2"] .date-title,
+html[data-design="v2"] .screen-hero-stage,
+html[data-design="v2"] .picker-hero-stage,
+html[data-design="v2"] .gate,
+html[data-design="v2"] .v21-spot.is-now,
+html[data-design="v2"] .live-card {
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+html[data-design="v2"] .tabbar {
+  box-shadow:
+    inset 0 1px 0 rgba(var(--theme-text-rgb, 241, 245, 255), 0.34),
+    inset 0 -1px 0 rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.16),
+    0 20px 44px -18px rgba(0, 5, 22, 0.92) !important;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .tabbar {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(var(--theme-accent-rgb, 41, 98, 201), 0.12),
+    0 20px 44px -18px rgba(var(--theme-deep-rgb, 20, 48, 110), 0.24) !important;
+}
+
+/* Dense scrolled list rows skip expensive per-row blur while keeping crisp satin glass highlights */
+html[data-design="v2"] .d2-slot:not(.is-now),
+html[data-design="v2"] .w2-day:not(.is-today):not(.is-empty),
+html[data-design="v2"] .x2-item:not(.is-next),
+html[data-design="v2"] .lesson:not(.is-now),
+html[data-design="v2"] .call:not(.is-now) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
