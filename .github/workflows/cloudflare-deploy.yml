@@ -118,8 +118,10 @@ jobs:
           grep -Fq 'winter-edition-v8.css?v=2026-12-01-3' /tmp/unic-index.html
           grep -Fq 'design-v2.css?v=2026-12-01-3' /tmp/unic-index.html
           grep -Fq 'data-design-mode="classic"' /tmp/unic-index.html
-          grep -Fq 'theme-system-v1.css?v=2026-12-04-5' /tmp/unic-index.html
-          grep -Fq 'theme-system-v1.js?v=2026-12-04-4' /tmp/unic-index.html
+          grep -Fq 'id="rowOverrides"' /tmp/unic-index.html
+          grep -Fq 'id="ovBackdrop"' /tmp/unic-index.html
+          grep -Fq 'theme-system-v1.css?v=2026-12-08-5' /tmp/unic-index.html
+          grep -Fq 'theme-system-v1.js?v=2026-12-08-4' /tmp/unic-index.html
           grep -Fq 'data-holiday-mode="normal"' /tmp/unic-index.html
           grep -Fq 'data-holiday-mode="auto"' /tmp/unic-index.html
           grep -Fq 'id="holidayThemeStatus"' /tmp/unic-index.html
@@ -128,14 +130,20 @@ jobs:
           grep -Fq "self.registration.unregister()" /tmp/unic-offline-worker.js
           ! grep -Fq "addEventListener('fetch'" /tmp/unic-offline-worker.js
           curl --fail --silent --show-error "$base_url/style.css?v=unic-0.6.4-1" -o /tmp/unic-style.css
-          curl --fail --silent --show-error "$base_url/theme-system-v1.css?v=2026-12-04-5" -o /tmp/unic-theme.css
+          curl --fail --silent --show-error "$base_url/theme-system-v1.css?v=2026-12-08-5" -o /tmp/unic-theme.css
           grep -Fq "url('/bg.webp')" /tmp/unic-theme.css
           grep -Fq 'data-theme-ready="true"' /tmp/unic-theme.css
-          curl --fail --silent --show-error "$base_url/theme-system-v1.js?v=2026-12-04-4" -o /tmp/unic-theme.js
-          bundle_path="$(grep -o '/app.bundle.js?v=[a-z0-9]*' /tmp/unic-index.html | head -1)"
+          curl --fail --silent --show-error "$base_url/theme-system-v1.js?v=2026-12-08-4" -o /tmp/unic-theme.js
+          bundle_path="$(grep -o '/app.bundle-[a-z0-9]*.js?v=[a-z0-9]*' /tmp/unic-index.html | head -1)"
           test -n "$bundle_path"
           curl --fail --silent --show-error "$base_url$bundle_path" -o /tmp/unic-bundle.js
           grep -Fq 't2-track' /tmp/unic-bundle.js
+          grep -Fq 'data-ov-edit' /tmp/unic-bundle.js
+          grep -Fq 'bteu.overrides.v1:' /tmp/unic-bundle.js
+          grep -Fq 'consultationTargetCategory' /tmp/unic-bundle.js
+          grep -Fq 'filterSessionEvents' /tmp/unic-bundle.js
+          curl --fail --silent --show-error "$base_url/overrides.css?v=0.7.0-2" -o /tmp/unic-overrides.css
+          grep -Fq '.ov-edit' /tmp/unic-overrides.css
           curl --fail --silent --show-error "$base_url/design-v2.css?v=2026-12-01-3" -o /tmp/unic-design.css
           grep -Fq 'w2-day' /tmp/unic-design.css
           curl --fail --silent --show-error "$base_url/winter-edition-v8.css?v=2026-12-01-3" -o /tmp/unic-winter.css

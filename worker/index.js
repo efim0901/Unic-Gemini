@@ -5,7 +5,7 @@
  *   GET  /data/schedule.json     - данные расписания
  *   GET  /api/health             - состояние базы и хранилища (storage: kv или memory)
  *   GET  /api/groups             - факультеты и группы (без расписания)
- *   GET  /api/schedule?group=&date=   - только с подписью Telegram
+ *   GET  /api/schedule?group=&date=   - расписание группы на день
  *   GET  /api/me/settings        - сохранённые группа и язык пользователя
  *   POST /api/me/settings        - мини-приложение сообщает группу и язык
  *   POST /api/feedback           - жалоба или предложение из Telegram Mini App
@@ -16,15 +16,16 @@
  *   POST /telegram/webhook       - апдейты Telegram
  *   GET  /telegram/setup?secret= - регистрация вебхука (одноразово)
  *
- * Расписание отдаётся только внутрь Telegram: /data/* и /api/schedule требуют
- * заголовок X-Telegram-Init-Data с валидной подписью Mini App.
+ * Личные данные (/api/me/* и /api/feedback) подтверждаются подписью Telegram initData,
+ * а расписание и веб-форма открываются в любом браузере.
  *
  * Секреты задаются через `wrangler secret put`, в репозитории их нет.
  */
 
 import { currentPair, facultyOf, findGroup, scheduleFor, toISODate } from '../public/core.js';
+import { MAX_BODY_BYTES, sanitizeOverrides } from '../public/overrides.js';
 import { FEEDBACK_TOPICS, handleUpdate, registerWebhook, submitFeedback } from './bot.js';
-import { getSettings, listFeedback, saveGroup, saveLang } from './store.js';
+import { getOverrides, getSettings, listFeedback, saveGroup, saveLang, saveOverrides } from './store.js';
 import { verifyInitData } from './telegram-auth.js';
 
 /** Темы обращений, которые принимает API, - те же, что рисует мини-приложение. */
@@ -215,6 +216,39 @@ async function apiSetMySettings(request, env) {
   await saveGroup(env, auth.user.id, group);
   await saveLang(env, auth.user.id, lang);
   return json({ ok: true, group, lang });
+}
+
+
+/** Личные правки расписания: подпись Telegram определяет единственного владельца данных. */
+async function apiGetOverrides(request, env) {
+  const auth = await telegramAuth(request, env);
+  if (!auth.ok) return json({ error: 'unauthorized', reason: auth.reason }, 401);
+  const stored = sanitizeOverrides(await getOverrides(env, auth.user.id));
+  return json({ overrides: stored });
+}
+
+async function apiPutOverrides(request, env) {
+  const auth = await telegramAuth(request, env);
+  if (!auth.ok) return json({ error: 'unauthorized', reason: auth.reason }, 401);
+
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (declaredLength > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413);
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413);
+
+  let body;
+  try { body = JSON.parse(text); }
+  catch { return json({ error: 'bad_request' }, 400); }
+
+  const incoming = sanitizeOverrides(body?.overrides);
+  const now = Date.now();
+  if (!incoming.updatedAt || incoming.updatedAt > now + 86_400_000) incoming.updatedAt = now;
+
+  const stored = sanitizeOverrides(await getOverrides(env, auth.user.id));
+  if (stored.updatedAt > incoming.updatedAt) return json({ error: 'stale', overrides: stored }, 409);
+
+  await saveOverrides(env, auth.user.id, incoming);
+  return json({ ok: true, overrides: incoming });
 }
 
 // Обратная связь
@@ -470,6 +504,12 @@ export default {
         if (request.method === 'GET') return await apiGetMySettings(request, env);
         if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
         return await apiSetMySettings(request, env);
+      }
+
+      if (path === '/api/me/overrides') {
+        if (request.method === 'GET') return await apiGetOverrides(request, env);
+        if (request.method !== 'PUT') return json({ error: 'method_not_allowed' }, 405);
+        return await apiPutOverrides(request, env);
       }
 
       if (path === '/api/feedback') {

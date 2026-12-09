@@ -220,6 +220,70 @@ export function examLessons(group, iso) {
     }));
 }
 
+/**
+ * Возвращает события выбранной категории.
+ * Консультация относится к ближайшему следующему зачёту/экзамену в пределах 3 календарных дней.
+ * Благодаря этому консультации показываются вместе с тем событием, к которому они относятся,
+ * а не теряются из-за собственного типа «Консультация».
+ */
+function sessionEventCategory(item) {
+  const type = String(item?.type || 'Зачёт').toLocaleLowerCase('ru');
+  if (type.includes('экзамен')) return 'exams';
+  if (type.includes('зачёт') || type.includes('зачет') || type.includes('защит')) return 'credits';
+  return null;
+}
+
+/** Сопоставляет фамилию/ФИО преподавателя без точек и пунктуации. */
+function sessionTeacherKey(value) {
+  return String(value || '')
+    .toLocaleLowerCase('ru')
+    .replace(/[^a-zа-яё0-9]/gi, '');
+}
+
+/**
+ * Определяет, к какому событию относится консультация.
+ * Сначала ищем ближайший будущий зачёт/экзамен того же преподавателя (до 14 дней).
+ * Если преподаватель в консультации не указан, используем ближайшее событие в пределах 3 дней.
+ * Это важно для Р-11: консультация Демидовой 05.12 относится к диф. зачёту 16.12
+ * по социальной психологии; простое сравнение только по датам её теряло.
+ */
+function consultationTargetCategory(item, sorted) {
+  const currentMoment = `${item.date} ${item.start || '00:00'}`;
+  const futureAssessments = sorted.filter((candidate) => {
+    if (!sessionEventCategory(candidate)) return false;
+    return `${candidate.date} ${candidate.start || '00:00'}` > currentMoment;
+  });
+
+  const teacherKey = sessionTeacherKey(item.teacher);
+  if (teacherKey) {
+    const sameTeacher = futureAssessments.find((candidate) => (
+      sessionTeacherKey(candidate.teacher) === teacherKey
+      && daysBetween(item.date, candidate.date) <= 14
+    ));
+    if (sameTeacher) return sessionEventCategory(sameTeacher);
+  }
+
+  const nearest = futureAssessments[0];
+  if (nearest && daysBetween(item.date, nearest.date) <= 3) {
+    return sessionEventCategory(nearest);
+  }
+  return null;
+}
+
+export function filterSessionEvents(items, filter = 'all') {
+  const sorted = [...(items || [])].sort((a, b) =>
+    `${a.date} ${a.start || ''}`.localeCompare(`${b.date} ${b.start || ''}`),
+  );
+  if (filter !== 'credits' && filter !== 'exams') return sorted;
+
+  return sorted.filter((item) => {
+    const category = sessionEventCategory(item);
+    if (category) return category === filter;
+    if (String(item?.type || '').toLocaleLowerCase('ru') !== 'консультация') return false;
+    return consultationTargetCategory(item, sorted) === filter;
+  });
+}
+
 /** Расписание группы на конкретную дату. */
 export function scheduleFor(data, groupName, iso, lang = null) {
   const group = data?.groups?.[groupName];
@@ -320,7 +384,7 @@ export function allGroups(data) {
   return (data?.faculties || []).flatMap((faculty) => faculty.groups);
 }
 
-const EXAM_TYPES = ['Зачёт', 'Диф. зачёт', 'Защита курсовой', 'Консультация'];
+const EXAM_TYPES = ['Экзамен', 'Зачёт', 'Диф. зачёт', 'Защита курсовой', 'Консультация'];
 
 export function typeTone(type) {
   if (EXAM_TYPES.includes(type)) return 'exam';

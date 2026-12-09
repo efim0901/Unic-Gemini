@@ -5,12 +5,12 @@ import { readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
-test('расписание не сохраняется локально и доступно только с подписью Telegram', async () => {
+test('расписание не сохраняется локально и открывается без обязательной подписи Telegram', async () => {
   const app = await read('public/app.js');
   assert.ok(!app.includes('OFFLINE_READY_KEY'));
   assert.ok(!app.includes('prepareOfflineSchedule'));
   assert.ok(!app.includes('readCache(') && !app.includes('writeCache('));
-  assert.ok(app.includes('if (!initData)'));
+  assert.ok(!app.includes("state.error = 'missing_init_data'"));
   assert.ok(app.includes("state.data = null; state.error = 'data_unavailable'"));
 });
 

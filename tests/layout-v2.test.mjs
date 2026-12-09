@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import { callsRail, dayRail, daySpotlight, examsList, gapKind, gapLabel, groupSlots, normalizeDesign, weekStrips } from '../public/layout-v2.js';
+import { callsRail, dayRail, daySpotlight, examsList, gapKind, gapLabel, groupSlots, normalizeDesign, untilLabel, weekStrips } from '../public/layout-v2.js';
 import { dayTimeline, timelineNow } from '../public/core.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -146,6 +146,22 @@ test('звонки лентой: текущий час подсвечен, пе�
   assert.ok(showScreen.indexOf('dom.tabbar.hidden = fullScreen;') < showScreen.indexOf('moveGlider('));
   assert.match(app, /showDataWarning\(/);
   assert.match(app, /finalizeLoadedData\(/);
+});
+
+test('сессия сохраняет месяцы декабрь и январь, а прошедшую консультацию помечает', () => {
+  const html = examsList([
+    { date: '2026-12-05', start: '14:40', subject: 'Консультация перед диф.зачётом', type: 'Консультация' },
+    { date: '2026-12-16', start: '14:40', subject: 'Социальная психология', type: 'Диф. зачёт' },
+    { date: '2027-01-11', start: '14:40', subject: 'Консультация перед экзаменом', type: 'Консультация' },
+    { date: '2027-01-12', start: '09:00', subject: 'Товароведение', type: 'Экзамен' },
+  ], { today: '2026-12-09' });
+  assert.match(html, /Декабрь 2026/);
+  assert.match(html, /Январь 2027/);
+  assert.match(html, /Консультация перед диф\.зачётом/);
+  assert.match(html, /Прошло/);
+  assert.equal((html.match(/is-next/g) || []).length, 1);
+  assert.equal(untilLabel('2026-12-05', '2026-12-09'), 'Прошло');
+  assert.equal(untilLabel('2026-12-16', '2026-12-09'), 'Через 7 дней');
 });
 
 test('повторная дата зачёта показывается у каждого события одного дня', () => {

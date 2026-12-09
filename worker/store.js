@@ -82,6 +82,21 @@ export async function saveLang(env, userId, lang) {
   else await kvPut(env, LANG_KEY(userId), '');
 }
 
+// Личные правки: в KV сохраняется псевдоним пользователя, а не Telegram ID.
+const OVERRIDES_KEY = (key) => `ovr:v1:${key}`;
+
+export async function getOverrides(env, userId) {
+  const key = await userKey(userId, env.TELEGRAM_BOT_TOKEN);
+  const raw = await kvGet(env, OVERRIDES_KEY(key));
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+export async function saveOverrides(env, userId, value) {
+  const key = await userKey(userId, env.TELEGRAM_BOT_TOKEN);
+  await kvPut(env, OVERRIDES_KEY(key), JSON.stringify(value));
+}
+
 const STATE_KEY = (userId) => `state:${userId}`;
 
 /** Короткоживущее состояние диалога (например, «ждём текст обращения»). */

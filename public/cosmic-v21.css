@@ -429,10 +429,10 @@ html[data-design="v2"][data-effective-appearance="light"] .pill-gold {
 
 html[data-design="v2"] .screen-hero-art {
   position: absolute;
-  right: -14px;
+  right: 2px;
   top: 50%;
-  width: 148px;
-  height: 148px;
+  width: 136px;
+  height: 136px;
   transform: translateY(-50%);
   pointer-events: none;
   z-index: 7;
@@ -448,15 +448,15 @@ html[data-design="v2"] .screen-hero-3d {
 }
 
 html[data-design="v2"] .exams-hero-art {
-  width: 142px;
-  height: 142px;
-  right: -12px;
+  width: 134px;
+  height: 134px;
+  right: 4px;
 }
 
 html[data-design="v2"] .profile-hero-art {
-  width: 138px;
-  height: 138px;
-  right: -10px;
+  width: 132px;
+  height: 132px;
+  right: 4px;
 }
 
 html[data-design="v2"] .feedback-hero-stage {
@@ -817,7 +817,7 @@ html[data-design="v2"] .segmented-thumb {
 html[data-design="v2"] .datebar {
   position: relative;
   display: block;
-  height: 236px;
+  height: 214px;
   margin: 4px 0 14px;
   padding: 0;
   border: 0 !important;
@@ -830,10 +830,10 @@ html[data-design="v2"] .datebar {
 html[data-design="v2"] .hero-stage {
   display: block;
   position: absolute;
-  width: 190px;
-  height: 190px;
-  right: -40px;
-  top: 4px;
+  width: 168px;
+  height: 168px;
+  right: 4px;
+  top: 18px;
   pointer-events: none;
   animation: spatialOrbFloat 6s ease-in-out infinite;
 }
@@ -882,11 +882,11 @@ html[data-design="v2"] .date-title {
   position: absolute;
   left: 0;
   right: 0;
-  top: 102px;
+  top: 84px;
   z-index: 5;
   width: 100%;
-  min-height: 132px;
-  padding: 18px 158px 18px 24px;
+  min-height: 128px;
+  padding: 18px 168px 18px 24px;
   border-radius: 30px;
   align-items: flex-start;
   justify-content: center;
@@ -1383,17 +1383,17 @@ html[data-design="v2"] .picker-hero-stage {
   flex-direction: column;
   justify-content: center;
   min-height: 164px;
-  padding: 22px 168px 22px 22px;
+  padding: 22px 176px 22px 22px;
   margin-bottom: 18px;
   border-radius: 28px;
 }
 
 html[data-design="v2"] .picker-campus-art {
   position: absolute;
-  right: -14px;
-  bottom: -14px;
-  width: 192px;
-  height: 158px;
+  right: 2px;
+  bottom: -2px;
+  width: 172px;
+  height: 164px;
   pointer-events: none;
   z-index: 7;
   transition: opacity 0.35s ease, transform 0.45s ease;
@@ -2186,10 +2186,10 @@ html[data-design="v2"][data-effective-appearance="light"] .cal-sheet-handle {
 
 html[data-design="v2"] .cal-hero-stage {
   position: absolute;
-  top: -28px;
-  right: -24px;
-  width: 176px;
-  height: 176px;
+  top: -14px;
+  right: -6px;
+  width: 148px;
+  height: 148px;
   pointer-events: none;
   z-index: 0;
   opacity: 0.46;
@@ -2669,17 +2669,18 @@ html[data-design="v2"] .teacher-day h3 b {
 /* ── Narrow Mobile Tuning (320px–400px) ── */
 @media (max-width: 400px) {
   html[data-design="v2"] .datebar {
-    height: 222px;
+    height: 204px;
   }
   html[data-design="v2"] .hero-stage {
-    width: 168px;
-    height: 168px;
-    right: -38px;
+    width: 148px;
+    height: 148px;
+    right: 0;
+    top: 22px;
   }
   html[data-design="v2"] .date-title {
-    top: 96px;
-    padding: 14px 132px 16px 20px;
-    min-height: 124px;
+    top: 80px;
+    padding: 14px 146px 16px 20px;
+    min-height: 122px;
   }
   html[data-design="v2"] .hero-day-num {
     font-size: 44px;
@@ -2697,18 +2698,18 @@ html[data-design="v2"] .teacher-day h3 b {
   html[data-design="v2"] .screen-hero-art,
   html[data-design="v2"] .exams-hero-art,
   html[data-design="v2"] .profile-hero-art {
-    width: 124px;
-    height: 124px;
-    right: -12px;
+    width: 118px;
+    height: 118px;
+    right: 0;
   }
   html[data-design="v2"] .picker-hero-stage {
-    padding: 20px 138px 20px 18px;
+    padding: 20px 144px 20px 18px;
   }
   html[data-design="v2"] .picker-campus-art {
-    width: 158px;
-    height: 130px;
-    right: -14px;
-    bottom: -12px;
+    width: 144px;
+    height: 138px;
+    right: 0;
+    bottom: 0;
   }
   html[data-design="v2"] .v21-spot {
     padding: 15px 16px 16px;
@@ -2737,15 +2738,18 @@ html[data-design="v2"] .teacher-day h3 b {
     padding-right: 32px;
   }
   html[data-design="v2"] .hero-stage {
-    right: 28px;
+    width: 182px;
+    height: 182px;
+    right: 24px;
+    top: 14px;
   }
   html[data-design="v2"] .date-title {
-    padding-right: 240px;
+    padding-right: 228px;
     padding-left: 30px;
   }
   html[data-design="v2"] .screen-hero-stage {
     min-height: 152px;
-    padding: 24px 212px 24px 30px;
+    padding: 24px 204px 24px 30px;
   }
   html[data-design="v2"] .screen-hero-stage .screen-title {
     font-size: 29px;
@@ -2753,9 +2757,9 @@ html[data-design="v2"] .teacher-day h3 b {
   html[data-design="v2"] .screen-hero-art,
   html[data-design="v2"] .exams-hero-art,
   html[data-design="v2"] .profile-hero-art {
-    right: 18px;
-    width: 172px;
-    height: 172px;
+    right: 14px;
+    width: 162px;
+    height: 162px;
   }
   html[data-design="v2"] .v21-day-grid {
     display: grid;
@@ -2782,13 +2786,13 @@ html[data-design="v2"] .teacher-day h3 b {
   }
   html[data-design="v2"] .picker-hero-stage {
     min-height: 172px;
-    padding: 26px 260px 26px 30px;
+    padding: 26px 236px 26px 30px;
   }
   html[data-design="v2"] .picker-campus-art {
-    width: 236px;
-    height: 190px;
-    right: 18px;
-    bottom: -14px;
+    width: 204px;
+    height: 188px;
+    right: 16px;
+    bottom: -4px;
   }
   html[data-design="v2"] .w2-days {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3743,6 +3747,24 @@ html[data-design="classic"] .unic-3d-canvas {
   position: relative;
 }
 
+html[data-design="v2"] .unic-brand-3d-slot {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+
+html[data-design="v2"] .unic-footer-3d-slot {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
 .is-3d-live > .unic-3d-canvas,
 .is-3d-live .sf-rig > .unic-3d-canvas {
   position: absolute;
@@ -3756,6 +3778,7 @@ html[data-design="classic"] .unic-3d-canvas {
 .is-3d-live > img,
 .is-3d-live .sf-rig > .sf-model,
 .is-3d-live .sf-rig > .sf-core-glass,
+.sf-stage-btn.is-3d-live .sf-orbit,
 .hero-stage-front.is-3d-hidden {
   opacity: 0 !important;
   pointer-events: none !important;
@@ -3765,6 +3788,20 @@ html[data-design="classic"] .unic-3d-canvas {
 html[data-design="v2"] .hero-stage-back.is-3d-live {
   z-index: 6;
   animation: none;
+}
+
+html[data-design="v2"] .picker-campus-art.is-3d-live,
+html[data-design="v2"] .screen-hero-art.is-3d-live {
+  animation: none;
+}
+
+html[data-design="v2"] .cal-hero-stage.is-3d-live {
+  filter: none !important;
+  opacity: 0.84;
+}
+
+html[data-design="v2"][data-effective-appearance="light"] .cal-hero-stage.is-3d-live {
+  opacity: 0.72;
 }
 
 html[data-design="v2"] .screen-hero-art.is-3d-live,

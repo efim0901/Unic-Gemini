@@ -1,6 +1,6 @@
 {
   "name": "unic",
-  "version": "0.6.5",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Telegram-бот и мини-приложение с расписанием БТЭУ ПК (Cloudflare Worker)",

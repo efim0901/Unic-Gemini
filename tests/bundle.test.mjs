@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 // Тот же список, что BUNDLE_SOURCES в tools/build-client.mjs: менять в обоих местах вместе.
-const BUNDLE_SOURCES = ['public/app.js', 'public/core.js', 'public/layout-v2.js'];
+const BUNDLE_SOURCES = ['public/app.js', 'public/core.js', 'public/layout-v2.js', 'public/overrides.js', 'public/overrides-ui.js'];
 
 test('app.bundle.js собран из актуальных исходников (запустите npm run build:client)', async () => {
   const parts = [];
@@ -16,6 +16,7 @@ test('app.bundle.js собран из актуальных исходников 
   const hash = createHash('sha256').update(parts.join('\n').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
   const bundle = await read('public/app.bundle.js');
   assert.match(bundle.split('\n', 1)[0], new RegExp(`build-src-hash: ${hash}`), 'бандл устарел относительно исходников');
+  assert.match(bundle, /consultationTargetCategory/, 'бандл должен содержать актуальную связь консультаций с событиями сессии');
 });
 
 test('в бандле нет синтаксиса новее ES2017 (его не разбирают Android WebView старше Chrome 80)', async () => {
@@ -28,7 +29,9 @@ test('в бандле нет синтаксиса новее ES2017 (его не
 
 test('index.html грузит бандл классическим скриптом с версией, а не модулем', async () => {
   const html = await read('public/index.html');
-  assert.match(html, /\/app\.bundle\.js\?v=[0-9a-f]{8}/);
+  const bundleMatch = /\/(app\.bundle-[0-9a-f]{8}\.js)\?v=([0-9a-f]{8})/.exec(html);
+  assert.ok(bundleMatch, 'index.html должен загружать уникальный versioned bundle');
+  assert.equal(bundleMatch[2], bundleMatch[1].slice('app.bundle-'.length, -'.js'.length));
   assert.ok(!/type="module"/.test(html));
   assert.ok(html.includes('id="boot"') && html.includes('__bteuFail'), 'нет стартовой заставки и сторожка');
 });

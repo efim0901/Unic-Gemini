@@ -10,6 +10,12 @@ SOURCES = ROOT / "tools" / "sources"
 
 
 class CurriculumPlanParserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Исходные учебные книги не входят в публичный архив и хранятся отдельно.
+        if not SOURCES.exists() or not list(SOURCES.glob("raspisanie-po-vyp.uch.plana*.xlsx")):
+            raise unittest.SkipTest("нет локальных исходных книг tools/sources")
+
     def test_all_uploaded_workbooks_parse(self):
         files = sorted(SOURCES.glob("raspisanie-po-vyp.uch.plana*.xlsx"))
         self.assertEqual(len(files), 9)

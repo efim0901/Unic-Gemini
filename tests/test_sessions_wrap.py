@@ -19,6 +19,12 @@ def sessions_of(filename):
 
 
 class SessionWrapTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Таблицы заочников не входят в публичный архив.
+        if not SOURCES.exists() or not list(SOURCES.glob("*z-s-*.xlsx")):
+            raise unittest.SkipTest("нет локальных таблиц сессии tools/sources")
+
     def test_uppercase_continuation_joins_the_pair(self):
         group = sessions_of("ks-11z-s-11.11.26-po-27.11.26-1.xlsx")["Кс-11з"]
         lesson = next(x for x in group if x["date"] == "2026-11-23" and x["start"] == "20:15")

@@ -17,7 +17,7 @@ test('шкала шрифтов: не мельче 11px и не больше 11 
 
 test('таббар подписан, у «Зачётов» своя иконка', () => {
   const nav = html.slice(html.indexOf('<nav class="tabbar"'), html.indexOf('</nav>'));
-  for (const label of ['Расписание', 'Звонки', 'Зачёты', 'Профиль']) {
+  for (const label of ['Расписание', 'Сессия', 'Настройки']) {
     assert.match(nav, new RegExp(`<span class="tabbar-label">${label}</span>`));
   }
   assert.match(nav, /#i-exam/);
@@ -74,4 +74,30 @@ test('публичные команды темы поддерживают сме
   const theme = read('public/theme-system-v1.js');
   assert.ok(theme.includes('setAppearance: setAppearance') && theme.includes('setPalette: setPalette'));
   assert.ok(theme.includes("normalizePalette(value)"));
+});
+
+test('фильтры сессии переключаются и учитываются при повторной отрисовке', () => {
+  assert.match(read('public/index.html'), /data-session-filter="all"/);
+  assert.match(read('public/index.html'), /data-session-filter="credits"/);
+  assert.match(read('public/index.html'), /data-session-filter="exams"/);
+  assert.match(app, /sessionFilters\?\.addEventListener\('click'/);
+  assert.match(app, /state\.sessionFilter = nextFilter/);
+  assert.match(app, /state\.sessionFilter, toISODate\(minskNow\(\)\)/);
+  assert.match(app, /filterSessionEvents,/);
+  assert.match(app, /filterSessionEvents\(/);
+  const core = read('public/core.js');
+  assert.match(core, /type\.includes\('экзамен'\)/);
+  assert.match(core, /sessionTeacherKey/);
+  assert.match(core, /daysBetween\(item\.date, candidate\.date\) <= 14/);
+  assert.match(app, /filterSessionEvents\(group\.exams \|\| \[\], state\.sessionFilter\)/);
+  assert.doesNotMatch(app, /group\.exams \|\| \[\]\)\.filter\(\(item\) => item\.date >= today/);
+});
+
+
+test('личные правки доступны из настроек и имеют отдельные диалоговые окна', () => {
+  assert.match(html, /id="rowOverrides"/);
+  assert.match(html, /id="ovBackdrop"/);
+  assert.match(html, /id="ovListBackdrop"/);
+  assert.match(html, /overrides\.css\?v=/);
+  assert.match(read('public/layout-v2.js'), /data-ov-edit/);
 });

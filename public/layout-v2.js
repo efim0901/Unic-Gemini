@@ -115,11 +115,15 @@ function lessonBlock(item, { live, minutes, notes }) {
   const room = item.room ? `<span class="l2-room">${escapeHtml(item.room)}</span>` : '';
   const teacher = item.teacher ? `<span class="l2-teacher teacher-names">${teacherLinks(item.teacher)}</span>` : '';
   const extra = item.subgroup ? `<span class="l2-sub">${escapeHtml(item.subgroup)}</span>` : '';
-  return `<article class="l2-card${live ? ' is-now' : ''}" data-tone="${tone}">
+  const edit = item._ovKey && !item.exam ? `<button class="ov-edit" type="button" data-ov-edit="${escapeHtml(item._ovKey)}" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>` : '';
+  const ownNote = item.custom ? 'моя пара' : item.edited ? 'изменено вами' : '';
+  const noteText = [notes, ownNote].filter(Boolean).join(' · ');
+  return `<article class="l2-card${live ? ' is-now' : ''}${item.edited ? ' is-edited' : ''}" data-tone="${tone}">
+      ${edit}
       <div class="l2-kicker">${itemKicker(item)}</div>
       <h3 class="l2-subject">${escapeHtml(item.subject || 'Пара')}</h3>
       ${room || teacher || extra ? `<div class="l2-meta">${room}${teacher}${extra}</div>` : ''}
-      ${notes ? `<span class="note-chip">${escapeHtml(notes)}</span>` : ''}
+      ${noteText ? `<span class="note-chip">${escapeHtml(noteText)}</span>` : ''}
       ${live && item.end ? pairProgress(item, minutes) : ''}
     </article>`;
 }
@@ -259,6 +263,8 @@ function spotlightEntry(item, { isNow, minutes, notes, showProgress = true }) {
     .map((part) => escapeHtml(part))
     .join(' · ');
   const teacher = item.teacher ? `<div class="v21-spot-teacher teacher-names">${teacherLinks(item.teacher)}</div>` : '';
+  const edit = item._ovKey && !item.exam ? `<button class="ov-edit" type="button" data-ov-edit="${escapeHtml(item._ovKey)}" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>` : '';
+  const ownNote = item.custom ? 'моя пара' : item.edited ? 'изменено вами' : '';
   let bar = '';
   if (showProgress && isNow && item.start && item.end) {
     const from = minutesOf(item.start);
@@ -266,11 +272,12 @@ function spotlightEntry(item, { isNow, minutes, notes, showProgress = true }) {
     const fill = to > from ? Math.max(0, Math.min(1, (minutes - from) / (to - from))) : 0;
     bar = `<div class="v21-spot-bar" aria-hidden="true"><b style="width:${(fill * 100).toFixed(1)}%"></b></div>${pairProgress(item, minutes)}`;
   }
-  return `<div class="v21-spot-entry">
+  return `<div class="v21-spot-entry${item.edited ? ' is-edited' : ''}">
+      ${edit}
       <div class="v21-spot-sub">${escapeHtml(item.subject || 'Пара')}</div>
       ${details ? `<div class="v21-spot-meta">${details}</div>` : ''}
       ${teacher}
-      ${notes ? `<span class="note-chip">${escapeHtml(notes)}</span>` : ''}
+      ${[notes, ownNote].filter(Boolean).length ? `<span class="note-chip">${escapeHtml([notes, ownNote].filter(Boolean).join(' · '))}</span>` : ''}
       ${bar}
     </div>`;
 }
@@ -583,10 +590,11 @@ function plural(n, one, few, many) {
   return many;
 }
 
-/** «Сегодня», «Завтра», «Послезавтра», «Через 5 дней». */
+/** «Прошло», «Сегодня», «Завтра», «Послезавтра», «Через 5 дней». */
 export function untilLabel(iso, todayIso) {
   const diff = Math.round(isoParts(iso).day - isoParts(todayIso).day);
-  if (diff <= 0) return 'Сегодня';
+  if (diff < 0) return 'Прошло';
+  if (diff === 0) return 'Сегодня';
   if (diff === 1) return 'Завтра';
   if (diff === 2) return 'Послезавтра';
   return `Через ${diff} ${plural(diff, 'день', 'дня', 'дней')}`;
@@ -684,6 +692,7 @@ function examKind(item) {
  */
 export function examsList(items, { today = '' } = {}) {
   let month = '';
+  const nextIndex = today ? items.findIndex((item) => item.date >= today) : 0;
   let prevDate = '';
   let html = '';
   const counts = {};
@@ -708,7 +717,7 @@ export function examsList(items, { today = '' } = {}) {
       item.room ? `<span class="x2-at"><svg class="icon icon-sm"><use href="#i-pin"/></svg>${escapeHtml(item.room)}</span>` : '',
       item.teacher ? `<span class="x2-at x2-teacher"><svg class="icon icon-sm"><use href="#i-teacher"/></svg><span>${teacherLinks(item.teacher)}</span></span>` : '',
     ].join('');
-    html += `<li class="x2-item${index === 0 ? ' is-next' : ''}${same ? ' is-same-day' : ''}" data-kind="${examKind(item)}" style="--i:${Math.min(index, 8)}">
+    html += `<li class="x2-item${index === nextIndex ? ' is-next' : ''}${same ? ' is-same-day' : ''}" data-kind="${examKind(item)}" style="--i:${Math.min(index, 8)}">
         <span class="x2-date" aria-label="${p.d} ${MONTHS_GEN[p.m - 1]}"><b>${p.d}</b><span>${MONTHS_SHORT[p.m - 1]}</span><em>${WEEKDAYS_SHORT[p.weekday]}</em></span>
         <span class="x2-body">
           <span class="x2-top"><span class="x2-type">${escapeHtml(item.type || 'Зачёт')}</span><span class="x2-until">${escapeHtml(untilLabel(item.date, today))}</span></span>

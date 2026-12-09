@@ -1,4 +1,4 @@
-/* build-src-hash: 063ddb2874f10c3f · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
+/* build-src-hash: fcd43549aecaf6f6 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
 /* Мелкие полифилы для старых Android WebView (Chrome < 73). Подмешиваются в public/app.bundle.js при сборке. */
 (function () {
   var A = Array.prototype;
@@ -208,19 +208,57 @@
       end: null
     }));
   }
+  function sessionEventCategory(item) {
+    const type = String((item == null ? void 0 : item.type) || "Зачёт").toLocaleLowerCase("ru");
+    if (type.includes("экзамен")) return "exams";
+    if (type.includes("зачёт") || type.includes("зачет") || type.includes("защит")) return "credits";
+    return null;
+  }
+  function sessionTeacherKey(value) {
+    return String(value || "").toLocaleLowerCase("ru").replace(/[^a-zа-яё0-9]/gi, "");
+  }
+  function consultationTargetCategory(item, sorted) {
+    const currentMoment = "".concat(item.date, " ").concat(item.start || "00:00");
+    const futureAssessments = sorted.filter((candidate) => {
+      if (!sessionEventCategory(candidate)) return false;
+      return "".concat(candidate.date, " ").concat(candidate.start || "00:00") > currentMoment;
+    });
+    const teacherKey2 = sessionTeacherKey(item.teacher);
+    if (teacherKey2) {
+      const sameTeacher = futureAssessments.find((candidate) => sessionTeacherKey(candidate.teacher) === teacherKey2 && daysBetween(item.date, candidate.date) <= 14);
+      if (sameTeacher) return sessionEventCategory(sameTeacher);
+    }
+    const nearest = futureAssessments[0];
+    if (nearest && daysBetween(item.date, nearest.date) <= 3) {
+      return sessionEventCategory(nearest);
+    }
+    return null;
+  }
+  function filterSessionEvents(items, filter = "all") {
+    const sorted = [...items || []].sort(
+      (a, b) => "".concat(a.date, " ").concat(a.start || "").localeCompare("".concat(b.date, " ").concat(b.start || ""))
+    );
+    if (filter !== "credits" && filter !== "exams") return sorted;
+    return sorted.filter((item) => {
+      const category = sessionEventCategory(item);
+      if (category) return category === filter;
+      if (String((item == null ? void 0 : item.type) || "").toLocaleLowerCase("ru") !== "консультация") return false;
+      return consultationTargetCategory(item, sorted) === filter;
+    });
+  }
   function minutesOf(hhmm) {
-    const [hours, minutes] = String(hhmm || "0:00").split(":").map(Number);
-    return (hours || 0) * 60 + (minutes || 0);
+    const [hours, minutes2] = String(hhmm || "0:00").split(":").map(Number);
+    return (hours || 0) * 60 + (minutes2 || 0);
   }
   function currentPair(calls, now = /* @__PURE__ */ new Date()) {
-    const minutes = now.getHours() * 60 + now.getMinutes();
+    const minutes2 = now.getHours() * 60 + now.getMinutes();
     return (calls || []).find(
-      (item) => minutes >= minutesOf(item.start) && minutes <= minutesOf(item.end)
+      (item) => minutes2 >= minutesOf(item.start) && minutes2 <= minutesOf(item.end)
     ) || null;
   }
   function upcomingPair(calls, now = /* @__PURE__ */ new Date()) {
-    const minutes = now.getHours() * 60 + now.getMinutes();
-    return (calls || []).find((item) => minutesOf(item.start) > minutes) || null;
+    const minutes2 = now.getHours() * 60 + now.getMinutes();
+    return (calls || []).find((item) => minutesOf(item.start) > minutes2) || null;
   }
   function minutesUntil(hhmm, now = /* @__PURE__ */ new Date()) {
     return minutesOf(hhmm) - (now.getHours() * 60 + now.getMinutes());
@@ -256,7 +294,7 @@
   function facultyOf(data, groupName) {
     return ((data == null ? void 0 : data.faculties) || []).find((faculty) => faculty.groups.includes(groupName)) || null;
   }
-  var EXAM_TYPES = ["Зачёт", "Диф. зачёт", "Защита курсовой", "Консультация"];
+  var EXAM_TYPES = ["Экзамен", "Зачёт", "Диф. зачёт", "Защита курсовой", "Консультация"];
   function typeTone(type) {
     if (EXAM_TYPES.includes(type)) return "exam";
     if (type === "Лекция") return "lecture";
@@ -328,23 +366,23 @@
     return segments;
   }
   function timelineNow(segments, now = /* @__PURE__ */ new Date()) {
-    const minutes = now.getHours() * 60 + now.getMinutes();
+    const minutes2 = now.getHours() * 60 + now.getMinutes();
     const first = segments[0] || null;
     const last = segments[segments.length - 1] || null;
-    const current = segments.find((s) => minutes >= s.from && minutes < s.to) || null;
-    const next = segments.find((s) => s.from > minutes) || null;
+    const current = segments.find((s) => minutes2 >= s.from && minutes2 < s.to) || null;
+    const next = segments.find((s) => s.from > minutes2) || null;
     let progress = 0;
     if (first && last && last.to > first.from) {
-      progress = Math.min(1, Math.max(0, (minutes - first.from) / (last.to - first.from)));
+      progress = Math.min(1, Math.max(0, (minutes2 - first.from) / (last.to - first.from)));
     }
     return {
-      minutes,
+      minutes: minutes2,
       current,
       next,
       progress,
-      beforeStart: Boolean(first) && minutes < first.from,
-      afterEnd: Boolean(last) && minutes >= last.to,
-      left: current ? current.to - minutes : 0
+      beforeStart: Boolean(first) && minutes2 < first.from,
+      afterEnd: Boolean(last) && minutes2 >= last.to,
+      left: current ? current.to - minutes2 : 0
     };
   }
   function timelineStatus(now) {
@@ -459,16 +497,16 @@
     const safeKind = SPATIAL_FORM_KINDS.includes(kind) ? kind : "signal";
     return '<div class="sf-wrap'.concat(compact ? " is-compact" : "", '">\n      <button class="sf-stage-btn" type="button" data-spatial-form data-form-kind="').concat(safeKind, '" aria-label="Анимированная 3D-форма">\n        <span class="sf-ambient" aria-hidden="true"></span>\n        <span class="sf-orbit sf-orbit-back" aria-hidden="true"><i class="sf-orbit-ring"></i></span>\n        ').concat(formRig(safeKind), '\n        <span class="sf-orbit sf-orbit-front" aria-hidden="true"><i class="sf-orbit-ring"></i><i class="sf-orbit-node"></i></span>\n        <span class="sf-wave" aria-hidden="true"><i></i><i></i></span>\n      </button>\n    </div>');
   }
-  function gapKind(minutes) {
-    if (minutes >= 60) return "window";
-    if (minutes >= 25) return "big";
+  function gapKind(minutes2) {
+    if (minutes2 >= 60) return "window";
+    if (minutes2 >= 25) return "big";
     return "short";
   }
-  function gapLabel(minutes) {
-    const kind = gapKind(minutes);
-    if (kind === "window") return "Окно ".concat(formatMinutes(minutes));
-    if (kind === "big") return "Большой перерыв ".concat(formatMinutes(minutes));
-    return "Перерыв ".concat(formatMinutes(minutes));
+  function gapLabel(minutes2) {
+    const kind = gapKind(minutes2);
+    if (kind === "window") return "Окно ".concat(formatMinutes(minutes2));
+    if (kind === "big") return "Большой перерыв ".concat(formatMinutes(minutes2));
+    return "Перерыв ".concat(formatMinutes(minutes2));
   }
   function teacherLinks(raw) {
     return teacherParts(raw).map((part) => part.key ? '<button class="teacher-link" type="button" data-teacher="'.concat(escapeHtml(part.key), '" data-label="').concat(escapeHtml(part.text), '">').concat(escapeHtml(part.text), "</button>") : escapeHtml(part.text)).join("");
@@ -478,33 +516,36 @@
     const type = item.type ? escapeHtml(item.type) : "Пара";
     return item.pair ? "".concat(type, '<span class="l2-pair">').concat(item.pair, "-я пара</span>") : type;
   }
-  function pairProgress(item, minutes) {
+  function pairProgress(item, minutes2) {
     const hours = pairHours({ start: item.start, end: item.end });
-    const current = hours.find((h) => minutes >= h.from && minutes < h.to);
+    const current = hours.find((h) => minutes2 >= h.from && minutes2 < h.to);
     let label;
     if (current) {
-      const left = formatMinutes(current.to - minutes);
+      const left = formatMinutes(current.to - minutes2);
       label = current.of === 2 ? "".concat(current.n, "-й час · ещё ").concat(left) : "Ещё ".concat(left);
     } else {
-      const next = hours.find((h) => h.from > minutes);
-      label = next ? "Перемена · ещё ".concat(formatMinutes(next.from - minutes)) : "Заканчивается";
+      const next = hours.find((h) => h.from > minutes2);
+      label = next ? "Перемена · ещё ".concat(formatMinutes(next.from - minutes2)) : "Заканчивается";
     }
     return '<div class="l2-progress-label"><span>'.concat(escapeHtml(label), "</span><span>до ").concat(escapeHtml(item.end), "</span></div>");
   }
-  function lessonBlock(item, { live, minutes, notes }) {
+  function lessonBlock(item, { live, minutes: minutes2, notes }) {
     const tone = item.exam ? "exam" : typeTone(item.type);
     const room = item.room ? '<span class="l2-room">'.concat(escapeHtml(item.room), "</span>") : "";
     const teacher = item.teacher ? '<span class="l2-teacher teacher-names">'.concat(teacherLinks(item.teacher), "</span>") : "";
     const extra = item.subgroup ? '<span class="l2-sub">'.concat(escapeHtml(item.subgroup), "</span>") : "";
-    return '<article class="l2-card'.concat(live ? " is-now" : "", '" data-tone="').concat(tone, '">\n      <div class="l2-kicker">').concat(itemKicker(item), '</div>\n      <h3 class="l2-subject">').concat(escapeHtml(item.subject || "Пара"), "</h3>\n      ").concat(room || teacher || extra ? '<div class="l2-meta">'.concat(room).concat(teacher).concat(extra, "</div>") : "", "\n      ").concat(notes ? '<span class="note-chip">'.concat(escapeHtml(notes), "</span>") : "", "\n      ").concat(live && item.end ? pairProgress(item, minutes) : "", "\n    </article>");
+    const edit = item._ovKey && !item.exam ? '<button class="ov-edit" type="button" data-ov-edit="'.concat(escapeHtml(item._ovKey), '" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>') : "";
+    const ownNote = item.custom ? "моя пара" : item.edited ? "изменено вами" : "";
+    const noteText = [notes, ownNote].filter(Boolean).join(" · ");
+    return '<article class="l2-card'.concat(live ? " is-now" : "").concat(item.edited ? " is-edited" : "", '" data-tone="').concat(tone, '">\n      ').concat(edit, '\n      <div class="l2-kicker">').concat(itemKicker(item), '</div>\n      <h3 class="l2-subject">').concat(escapeHtml(item.subject || "Пара"), "</h3>\n      ").concat(room || teacher || extra ? '<div class="l2-meta">'.concat(room).concat(teacher).concat(extra, "</div>") : "", "\n      ").concat(noteText ? '<span class="note-chip">'.concat(escapeHtml(noteText), "</span>") : "", "\n      ").concat(live && item.end ? pairProgress(item, minutes2) : "", "\n    </article>");
   }
-  function timeColumn(start, end, { state: state2 = "", minutes = 0 } = {}) {
+  function timeColumn(start, end, { state: state2 = "", minutes: minutes2 = 0 } = {}) {
     let track = "";
     if (start && end) {
       const hours = pairHours({ start, end });
       const parts = [];
       hours.forEach((h, k) => {
-        const fill = state2 === "done" ? 1 : state2 === "now" ? Math.max(0, Math.min(1, (minutes - h.from) / (h.to - h.from))) : 0;
+        const fill = state2 === "done" ? 1 : state2 === "now" ? Math.max(0, Math.min(1, (minutes2 - h.from) / (h.to - h.from))) : 0;
         parts.push('<i class="t2-hour" style="-webkit-box-flex:'.concat(h.to - h.from, ";flex:").concat(h.to - h.from, ' 1 0"><b style="height:').concat((fill * 100).toFixed(1), '%"></b></i>'));
         if (k === 0 && hours.length === 2) parts.push('<i class="t2-short" style="-webkit-box-flex:'.concat(SHORT_BREAK_MINUTES, ";flex:").concat(SHORT_BREAK_MINUTES, ' 1 0"></i>'));
       });
@@ -525,20 +566,20 @@
     });
     return slots;
   }
-  function slotState(slot, isToday, minutes) {
+  function slotState(slot, isToday, minutes2) {
     if (!isToday || slot.items.every((item) => item.exam)) return "";
     const from = minutesOf(slot.start);
     const to = slot.end ? minutesOf(slot.end) : from;
-    if (minutes >= to) return "done";
-    if (minutes >= from) return "now";
+    if (minutes2 >= to) return "done";
+    if (minutes2 >= from) return "now";
     return "";
   }
-  function dayRail(items, { isToday = false, minutes = 0, notesOf = () => "" } = {}) {
+  function dayRail(items, { isToday = false, minutes: minutes2 = 0, notesOf = () => "" } = {}) {
     const slots = groupSlots(items);
     const lessons = items.filter((item) => !item.exam);
     const first = slots[0];
     const lastEnd = slots.reduce((acc, slot) => slot.end && (!acc || minutesOf(slot.end) > minutesOf(acc)) ? slot.end : acc, "");
-    const states = slots.map((slot) => slotState(slot, isToday, minutes));
+    const states = slots.map((slot) => slotState(slot, isToday, minutes2));
     const chips = [];
     if (lessons.length) chips.push('<span class="d2-chip">'.concat(pairsWord(lessons.length), "</span>"));
     if (first && lastEnd) chips.push('<span class="d2-chip">'.concat(escapeHtml(first.start), " — ").concat(escapeHtml(lastEnd), "</span>"));
@@ -546,35 +587,35 @@
     if (isToday && nowIndex >= 0) {
       const pair = slots[nowIndex].items[0].pair;
       chips.push('<span class="d2-chip is-live"><i></i>'.concat(pair ? "Сейчас ".concat(pair, "-я пара") : "Идёт занятие", "</span>"));
-    } else if (isToday && first && minutes < minutesOf(first.start)) {
-      chips.push('<span class="d2-chip is-soon">Начало через '.concat(formatMinutes(minutesOf(first.start) - minutes), "</span>"));
-    } else if (isToday && lastEnd && minutes >= minutesOf(lastEnd)) {
+    } else if (isToday && first && minutes2 < minutesOf(first.start)) {
+      chips.push('<span class="d2-chip is-soon">Начало через '.concat(formatMinutes(minutesOf(first.start) - minutes2), "</span>"));
+    } else if (isToday && lastEnd && minutes2 >= minutesOf(lastEnd)) {
       chips.push('<span class="d2-chip is-done">Пары закончились</span>');
     }
     const rows = [];
-    if (isToday && first && minutes < minutesOf(first.start) && minutesOf(first.start) - minutes <= 180) {
-      rows.push(nextHint(first, minutesOf(first.start) - minutes, "До первой пары"));
+    if (isToday && first && minutes2 < minutesOf(first.start) && minutesOf(first.start) - minutes2 <= 180) {
+      rows.push(nextHint(first, minutesOf(first.start) - minutes2, "До первой пары"));
     }
     slots.forEach((slot, index) => {
       const st = states[index];
-      const cards = slot.items.map((item) => lessonBlock(item, { live: st === "now", minutes, notes: notesOf(item) })).join("");
-      rows.push('<li class="d2-slot'.concat(st ? " is-".concat(st) : "", '" data-slot-index="').concat(index, '" style="--i:').concat(Math.min(index, 6), '">\n        ').concat(timeColumn(slot.start, slot.end, { state: st, minutes }), '\n        <div class="d2-cards">').concat(cards, "</div>\n      </li>"));
+      const cards = slot.items.map((item) => lessonBlock(item, { live: st === "now", minutes: minutes2, notes: notesOf(item) })).join("");
+      rows.push('<li class="d2-slot'.concat(st ? " is-".concat(st) : "", '" data-slot-index="').concat(index, '" style="--i:').concat(Math.min(index, 6), '">\n        ').concat(timeColumn(slot.start, slot.end, { state: st, minutes: minutes2 }), '\n        <div class="d2-cards">').concat(cards, "</div>\n      </li>"));
       const next = slots[index + 1];
       if (next && slot.end) {
         const gap = minutesOf(next.start) - minutesOf(slot.end);
         if (gap > 0) {
-          const inGap = isToday && minutes >= minutesOf(slot.end) && minutes < minutesOf(next.start);
+          const inGap = isToday && minutes2 >= minutesOf(slot.end) && minutes2 < minutesOf(next.start);
           if (inGap) {
-            rows.push(nextHint(next, minutesOf(next.start) - minutes, gapLabel(gap), gap));
+            rows.push(nextHint(next, minutesOf(next.start) - minutes2, gapLabel(gap), gap));
           } else {
-            rows.push('<li class="d2-gap is-'.concat(gapKind(gap)).concat(isToday && minutes >= minutesOf(next.start) ? " is-done" : "", '" style="--i:').concat(Math.min(index, 6), '"><span>').concat(escapeHtml(gapLabel(gap)), "</span>").concat(gapKind(gap) === "short" ? "" : "<small>".concat(escapeHtml(slot.end), " — ").concat(escapeHtml(next.start), "</small>"), "</li>"));
+            rows.push('<li class="d2-gap is-'.concat(gapKind(gap)).concat(isToday && minutes2 >= minutesOf(next.start) ? " is-done" : "", '" style="--i:').concat(Math.min(index, 6), '"><span>').concat(escapeHtml(gapLabel(gap)), "</span>").concat(gapKind(gap) === "short" ? "" : "<small>".concat(escapeHtml(slot.end), " — ").concat(escapeHtml(next.start), "</small>"), "</li>"));
           }
         }
       }
     });
     let end = "";
     if (lastEnd) {
-      end = isToday && minutes >= minutesOf(lastEnd) ? "На сегодня всё · хорошего вечера" : "Свободны с ".concat(lastEnd);
+      end = isToday && minutes2 >= minutesOf(lastEnd) ? "На сегодня всё · хорошего вечера" : "Свободны с ".concat(lastEnd);
     }
     return '<div class="d2">\n      '.concat(chips.length ? '<div class="d2-summary">'.concat(chips.join(""), "</div>") : "", '\n      <ol class="d2-rail">').concat(rows.join(""), "</ol>\n      ").concat(end ? '<p class="d2-end">'.concat(escapeHtml(end), "</p>") : "", "\n    </div>");
   }
@@ -599,17 +640,19 @@
     if (item.pair === 1) return isToday ? "Первая пара сегодня" : "Первая пара";
     return item.pair ? "".concat(item.pair, "-я пара") : item.type || "Занятие";
   }
-  function spotlightEntry(item, { isNow, minutes, notes, showProgress = true }) {
+  function spotlightEntry(item, { isNow, minutes: minutes2, notes, showProgress = true }) {
     const details = [item.type, item.room ? "ауд. ".concat(item.room) : "", item.subgroup].filter(Boolean).map((part) => escapeHtml(part)).join(" · ");
     const teacher = item.teacher ? '<div class="v21-spot-teacher teacher-names">'.concat(teacherLinks(item.teacher), "</div>") : "";
+    const edit = item._ovKey && !item.exam ? '<button class="ov-edit" type="button" data-ov-edit="'.concat(escapeHtml(item._ovKey), '" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>') : "";
+    const ownNote = item.custom ? "моя пара" : item.edited ? "изменено вами" : "";
     let bar = "";
     if (showProgress && isNow && item.start && item.end) {
       const from = minutesOf(item.start);
       const to = minutesOf(item.end);
-      const fill = to > from ? Math.max(0, Math.min(1, (minutes - from) / (to - from))) : 0;
-      bar = '<div class="v21-spot-bar" aria-hidden="true"><b style="width:'.concat((fill * 100).toFixed(1), '%"></b></div>').concat(pairProgress(item, minutes));
+      const fill = to > from ? Math.max(0, Math.min(1, (minutes2 - from) / (to - from))) : 0;
+      bar = '<div class="v21-spot-bar" aria-hidden="true"><b style="width:'.concat((fill * 100).toFixed(1), '%"></b></div>').concat(pairProgress(item, minutes2));
     }
-    return '<div class="v21-spot-entry">\n      <div class="v21-spot-sub">'.concat(escapeHtml(item.subject || "Пара"), "</div>\n      ").concat(details ? '<div class="v21-spot-meta">'.concat(details, "</div>") : "", "\n      ").concat(teacher, "\n      ").concat(notes ? '<span class="note-chip">'.concat(escapeHtml(notes), "</span>") : "", "\n      ").concat(bar, "\n    </div>");
+    return '<div class="v21-spot-entry'.concat(item.edited ? " is-edited" : "", '">\n      ').concat(edit, '\n      <div class="v21-spot-sub">').concat(escapeHtml(item.subject || "Пара"), "</div>\n      ").concat(details ? '<div class="v21-spot-meta">'.concat(details, "</div>") : "", "\n      ").concat(teacher, "\n      ").concat([notes, ownNote].filter(Boolean).length ? '<span class="note-chip">'.concat(escapeHtml([notes, ownNote].filter(Boolean).join(" · ")), "</span>") : "", "\n      ").concat(bar, "\n    </div>");
   }
   function countWindows(slots) {
     let windows = 0;
@@ -638,10 +681,10 @@
     }).join("");
     return '<div class="v21-day-steps" role="group" aria-label="Переход к паре">'.concat(buttons, "</div>");
   }
-  function daySpotlight(items, { isToday = false, minutes = 0, notesOf = () => "", heading = "Занятия на сегодня" } = {}) {
+  function daySpotlight(items, { isToday = false, minutes: minutes2 = 0, notesOf = () => "", heading = "Занятия на сегодня" } = {}) {
     const slots = groupSlots(items);
     if (!slots.length) return "";
-    const states = slots.map((slot) => slotState(slot, isToday, minutes));
+    const states = slots.map((slot) => slotState(slot, isToday, minutes2));
     const lessons = items.filter((item) => !item.exam);
     const exams = items.filter((item) => item.exam);
     const firstSlot = slots[0];
@@ -656,15 +699,15 @@
     const nextIdx = isToday ? states.indexOf("") : 0;
     const hasDone = isToday && states.some((st) => st === "done");
     const allDone = isToday && nowIdx < 0 && nextIdx < 0 && hasDone;
-    const inGap = isToday && nowIdx < 0 && nextIdx > 0 && slots[nextIdx - 1].end && minutes >= minutesOf(slots[nextIdx - 1].end) && minutes < minutesOf(slots[nextIdx].start);
-    const beforeFirst = isToday && nowIdx < 0 && nextIdx === 0 && minutes < minutesOf(firstSlot.start);
+    const inGap = isToday && nowIdx < 0 && nextIdx > 0 && slots[nextIdx - 1].end && minutes2 >= minutesOf(slots[nextIdx - 1].end) && minutes2 < minutesOf(slots[nextIdx].start);
+    const beforeFirst = isToday && nowIdx < 0 && nextIdx === 0 && minutes2 < minutesOf(firstSlot.start);
     let spotCard = "";
     let activeStepIdx = nowIdx >= 0 ? nowIdx : nextIdx;
     if (isToday && nowIdx >= 0) {
       const slot = slots[nowIdx];
       const timeText = slot.end ? "".concat(slot.start, "–").concat(slot.end) : slot.start;
       const kicker = spotlightKicker(slot.items[0], nowIdx, "now", true);
-      const entries = slot.items.map((item) => spotlightEntry(item, { isNow: true, minutes, notes: notesOf(item), showProgress: true })).join("");
+      const entries = slot.items.map((item) => spotlightEntry(item, { isNow: true, minutes: minutes2, notes: notesOf(item), showProgress: true })).join("");
       const nextUp = nowIdx + 1 < slots.length ? slots[nowIdx + 1] : null;
       const nextHintLine = nextUp ? '<div class="v21-spot-meta v21-spot-next-inline">Далее в '.concat(escapeHtml(nextUp.start), ": ").concat(escapeHtml(nextUp.items[0].subject || "Пара")).concat(nextUp.items[0].room ? " · ауд. ".concat(escapeHtml(nextUp.items[0].room)) : "", "</div>") : "";
       spotCard = '<article class="v21-spot is-now" data-jump-slot="'.concat(nowIdx, '">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker"><i class="v21-live-dot" aria-hidden="true"></i>').concat(escapeHtml(kicker), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(timeText), "</div>\n        </div>\n        ").concat(entries, "\n        ").concat(nextHintLine, "\n      </article>");
@@ -672,16 +715,16 @@
       const prevSlot = slots[nextIdx - 1];
       const nextSlot = slots[nextIdx];
       const gapTotal = minutesOf(nextSlot.start) - minutesOf(prevSlot.end);
-      const gapLeft = minutesOf(nextSlot.start) - minutes;
+      const gapLeft = minutesOf(nextSlot.start) - minutes2;
       const fill = gapTotal > 0 ? Math.max(0, Math.min(1, 1 - gapLeft / gapTotal)) : 0;
       const nextTime = nextSlot.end ? "".concat(nextSlot.start, "–").concat(nextSlot.end) : nextSlot.start;
-      const entries = nextSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes, notes: notesOf(item), showProgress: false })).join("");
+      const entries = nextSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes: minutes2, notes: notesOf(item), showProgress: false })).join("");
       spotCard = '<article class="v21-spot is-break" data-jump-slot="'.concat(nextIdx, '">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">').concat(escapeHtml(gapLabel(gapTotal)), " · через ").concat(escapeHtml(formatMinutes(gapLeft)), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(nextTime), '</div>\n        </div>\n        <div class="v21-spot-bar is-accent" aria-hidden="true"><b style="width:').concat((fill * 100).toFixed(1), '%"></b></div>\n        <div class="v21-spot-next-label">Далее по расписанию</div>\n        ').concat(entries, "\n      </article>");
     } else if (beforeFirst) {
-      const wait = minutesOf(firstSlot.start) - minutes;
+      const wait = minutesOf(firstSlot.start) - minutes2;
       const timeText = firstSlot.end ? "".concat(firstSlot.start, "–").concat(firstSlot.end) : firstSlot.start;
       const kicker = spotlightKicker(firstSlot.items[0], 0, "", true, wait);
-      const entries = firstSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes, notes: notesOf(item), showProgress: false })).join("");
+      const entries = firstSlot.items.map((item) => spotlightEntry(item, { isNow: false, minutes: minutes2, notes: notesOf(item), showProgress: false })).join("");
       spotCard = '<article class="v21-spot is-soon'.concat(wait > 180 ? " is-desktop-only-spot" : "", '" data-jump-slot="0">\n        <div class="v21-spot-head">\n          <div class="v21-spot-kicker">').concat(escapeHtml(kicker), '</div>\n          <div class="v21-spot-time">').concat(escapeHtml(timeText), "</div>\n        </div>\n        ").concat(entries, "\n      </article>");
     } else if (allDone) {
       activeStepIdx = -1;
@@ -697,7 +740,7 @@
     const remaining = isToday ? states.filter((st) => st !== "done").length : slots.length;
     const railMeta = isToday ? remaining > 0 ? "осталось ".concat(remaining, " из ").concat(slots.length) : "день завершён" : "по порядку";
     const steps = dayStepsMap(slots, states, isToday, activeStepIdx);
-    const rail = dayRail(items, { isToday, minutes, notesOf });
+    const rail = dayRail(items, { isToday, minutes: minutes2, notesOf });
     return '<div class="v21-day-grid">\n      <div class="v21-day-main">\n        <div class="v21-day-head">\n          <h2 class="v21-sec-title">'.concat(escapeHtml(heading), "</h2>\n          ").concat(summaryText ? '<span class="v21-sec-meta">'.concat(escapeHtml(summaryText), "</span>") : "", "\n        </div>\n        ").concat(spotCard, "\n        ").concat(steps, '\n      </div>\n      <div class="v21-rail-wrap is-open" id="v21DayRailWrap">\n        <div class="v21-rail-head">\n          <span>Все занятия дня</span>\n          <span>').concat(escapeHtml(railMeta), "</span>\n        </div>\n        ").concat(rail, "\n      </div>\n    </div>");
   }
   function nextHint(slot, left, title, total = 0) {
@@ -709,7 +752,7 @@
   function examMark(item) {
     return item.type === "Консультация" || item.type === "Защита курсовой" ? "К" : "З";
   }
-  function weekStrips(days, { minutes = 0, title = "", sub = "" } = {}) {
+  function weekStrips(days, { minutes: minutes2 = 0, title = "", sub = "" } = {}) {
     const all = days.reduce((acc, day) => acc.concat(day.items.filter((item) => item.start)), []);
     let from = 9 * 60;
     let to = 18 * 60;
@@ -734,13 +777,13 @@
         const a = minutesOf(item.start);
         const b = item.end ? minutesOf(item.end) : a + 60;
         const tone = item.exam ? "exam" : typeTone(item.type);
-        return '<i class="w2-seg'.concat(day.isToday && b <= minutes ? " is-past" : "", '" data-tone="').concat(tone, '" style="left:').concat(pct(a), ";width:calc(").concat(pct(b), " - ").concat(pct(a), ')"></i>');
+        return '<i class="w2-seg'.concat(day.isToday && b <= minutes2 ? " is-past" : "", '" data-tone="').concat(tone, '" style="left:').concat(pct(a), ";width:calc(").concat(pct(b), " - ").concat(pct(a), ')"></i>');
       }).join("");
-      const nowLine = day.isToday && minutes > from && minutes < to ? '<span class="w2-now" style="left:'.concat(pct(minutes), '"></span>') : "";
+      const nowLine = day.isToday && minutes2 > from && minutes2 < to ? '<span class="w2-now" style="left:'.concat(pct(minutes2), '"></span>') : "";
       const rows = items.map((item) => {
         const tone = item.exam ? "exam" : typeTone(item.type);
-        const done = day.isToday && item.end && minutesOf(item.end) <= minutes;
-        const live = day.isToday && item.end && minutesOf(item.start) <= minutes && minutes < minutesOf(item.end);
+        const done = day.isToday && item.end && minutesOf(item.end) <= minutes2;
+        const live = day.isToday && item.end && minutesOf(item.start) <= minutes2 && minutes2 < minutesOf(item.end);
         const num = item.exam ? examMark(item) : item.pair || "·";
         return '<li class="w2-item'.concat(done ? " is-done" : "").concat(live ? " is-now" : "", '" data-tone="').concat(tone, '">\n          <span class="w2-num">').concat(escapeHtml(String(num)), '</span>\n          <span class="w2-time">').concat(escapeHtml(item.start || ""), '</span>\n          <span class="w2-subject">').concat(escapeHtml(item.subject || "Пара"), "</span>\n          ").concat(item.room ? '<span class="w2-room">'.concat(escapeHtml(item.room), "</span>") : "", "\n        </li>");
       }).join("");
@@ -799,7 +842,8 @@
   }
   function untilLabel(iso, todayIso) {
     const diff = Math.round(isoParts(iso).day - isoParts(todayIso).day);
-    if (diff <= 0) return "Сегодня";
+    if (diff < 0) return "Прошло";
+    if (diff === 0) return "Сегодня";
     if (diff === 1) return "Завтра";
     if (diff === 2) return "Послезавтра";
     return "Через ".concat(diff, " ").concat(plural(diff, "день", "дня", "дней"));
@@ -838,7 +882,7 @@
     if (exams) html += '<i class="is-exam"></i>';
     return '<span class="cal2-marks" aria-hidden="true">'.concat(html, "</span>");
   }
-  function teacherDays(days, { today = "", minutes = 0, status = null } = {}) {
+  function teacherDays(days, { today = "", minutes: minutes2 = 0, status = null } = {}) {
     const chip = status ? '<div class="d2-summary tv2-summary"><span class="d2-chip'.concat(status.kind === "now" ? " is-live" : status.kind === "next" ? " is-soon" : "", '">').concat(status.kind === "now" ? "<i></i>" : "").concat(escapeHtml(status.text), "</span></div>") : "";
     const filled = days.filter((day) => day.items.length);
     if (!filled.length) {
@@ -848,8 +892,8 @@
       const isToday = day.iso === today;
       const lastEnd = day.items.reduce((acc, item) => item.end && item.end > acc ? item.end : acc, "");
       const rows = day.items.map((item) => {
-        const done = isToday && item.end && minutesOf(item.end) <= minutes;
-        const live = isToday && item.end && minutesOf(item.start) <= minutes && minutes < minutesOf(item.end);
+        const done = isToday && item.end && minutesOf(item.end) <= minutes2;
+        const live = isToday && item.end && minutesOf(item.start) <= minutes2 && minutes2 < minutesOf(item.end);
         return '<li class="tv2-item'.concat(done ? " is-done" : "").concat(live ? " is-now" : "", '" data-tone="').concat(typeTone(item.type), '">\n          <span class="tv2-time"><b>').concat(escapeHtml(item.start || ""), "</b>").concat(item.end ? "<span>".concat(escapeHtml(item.end), "</span>") : "", '</span>\n          <span class="tv2-main"><b>').concat(escapeHtml(item.subject || "Пара"), "</b>").concat(item.meta ? "<span>".concat(escapeHtml(item.meta), "</span>") : "", "</span>\n          ").concat(item.room ? '<span class="w2-room">'.concat(escapeHtml(item.room), "</span>") : "", "\n        </li>");
       }).join("");
       return '<li class="w2-day tv2-day'.concat(isToday ? " is-today" : "", '" style="--i:').concat(Math.min(index, 6), '">\n        <div class="w2-head-row">\n          <span class="w2-name"><b>').concat(escapeHtml(day.label), "</b><span>").concat(escapeHtml(day.date), '</span></span>\n          <span class="w2-meta">').concat(pairsWord(day.items.length)).concat(lastEnd ? " · ".concat(escapeHtml(day.items[0].start), "–").concat(escapeHtml(lastEnd)) : "", '</span>\n        </div>\n        <ol class="tv2-list">').concat(rows, "</ol>\n      </li>");
@@ -863,6 +907,7 @@
   }
   function examsList(items, { today = "" } = {}) {
     let month = "";
+    const nextIndex = today ? items.findIndex((item) => item.date >= today) : 0;
     let prevDate = "";
     let html = "";
     const counts = {};
@@ -887,15 +932,543 @@
         item.room ? '<span class="x2-at"><svg class="icon icon-sm"><use href="#i-pin"/></svg>'.concat(escapeHtml(item.room), "</span>") : "",
         item.teacher ? '<span class="x2-at x2-teacher"><svg class="icon icon-sm"><use href="#i-teacher"/></svg><span>'.concat(teacherLinks(item.teacher), "</span></span>") : ""
       ].join("");
-      html += '<li class="x2-item'.concat(index === 0 ? " is-next" : "").concat(same ? " is-same-day" : "", '" data-kind="').concat(examKind(item), '" style="--i:').concat(Math.min(index, 8), '">\n        <span class="x2-date" aria-label="').concat(p.d, " ").concat(MONTHS_GEN[p.m - 1], '"><b>').concat(p.d, "</b><span>").concat(MONTHS_SHORT[p.m - 1], "</span><em>").concat(WEEKDAYS_SHORT[p.weekday], '</em></span>\n        <span class="x2-body">\n          <span class="x2-top"><span class="x2-type">').concat(escapeHtml(item.type || "Зачёт"), '</span><span class="x2-until">').concat(escapeHtml(untilLabel(item.date, today)), '</span></span>\n          <b class="x2-subject">').concat(escapeHtml(item.subject || "Событие сессии"), '</b>\n          <span class="x2-meta">').concat(meta, "</span>\n        </span>\n      </li>");
+      html += '<li class="x2-item'.concat(index === nextIndex ? " is-next" : "").concat(same ? " is-same-day" : "", '" data-kind="').concat(examKind(item), '" style="--i:').concat(Math.min(index, 8), '">\n        <span class="x2-date" aria-label="').concat(p.d, " ").concat(MONTHS_GEN[p.m - 1], '"><b>').concat(p.d, "</b><span>").concat(MONTHS_SHORT[p.m - 1], "</span><em>").concat(WEEKDAYS_SHORT[p.weekday], '</em></span>\n        <span class="x2-body">\n          <span class="x2-top"><span class="x2-type">').concat(escapeHtml(item.type || "Зачёт"), '</span><span class="x2-until">').concat(escapeHtml(untilLabel(item.date, today)), '</span></span>\n          <b class="x2-subject">').concat(escapeHtml(item.subject || "Событие сессии"), '</b>\n          <span class="x2-meta">').concat(meta, "</span>\n        </span>\n      </li>");
     });
     if (month) html += "</ol></section>";
     return '<div class="x2">'.concat(html, "</div>");
   }
 
+  // public/overrides.js
+  var OVERRIDES_VERSION = 1;
+  var MAX_ITEMS = 300;
+  var MAX_BODY_BYTES = 64 * 1024;
+  var KINDS = ["edit", "hide", "add"];
+  var SCOPES = ["date", "series", "weekday"];
+  var TYPES = ["Лекция", "Практика", "Лабораторная", "Семинар", "Информационный час", "Консультация"];
+  var FIELD_LIMITS = { subject: 120, type: 40, room: 40, teacher: 160 };
+  var EDITABLE = ["subject", "type", "room", "teacher", "start", "end", "pair"];
+  var SPECIFICITY = { date: 3, series: 2, weekday: 1 };
+  var ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  function validISODate(value) {
+    if (typeof value !== "string" || !ISO_DATE.test(value)) return false;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  }
+  function emptyOverrides() {
+    return { v: OVERRIDES_VERSION, updatedAt: 0, items: [] };
+  }
+  function localOverridesStorageKey(initData2) {
+    try {
+      const user = JSON.parse(new URLSearchParams(String(initData2 || "")).get("user") || "null");
+      const id = Number(user == null ? void 0 : user.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return null;
+      return "bteu.overrides.v1:".concat(id);
+    } catch (e) {
+      return null;
+    }
+  }
+  function norm(value) {
+    return String(value != null ? value : "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+  function lessonKey(lesson) {
+    var _a2;
+    return [(_a2 = lesson.pair) != null ? _a2 : "", norm(lesson.subject), norm(lesson.type), norm(lesson.subgroup), lesson.lang || ""].join("|");
+  }
+  function validTime(value) {
+    return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  }
+  function minutes(value) {
+    const [h, m] = value.split(":").map(Number);
+    return h * 60 + m;
+  }
+  function newId() {
+    return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+  }
+  function cleanFields(raw, { full = false } = {}) {
+    const fields = {};
+    const src = raw && typeof raw === "object" ? raw : {};
+    for (const key of EDITABLE) {
+      if (!(key in src)) continue;
+      const value = src[key];
+      if (key === "pair") {
+        if (value === "" || value === null) continue;
+        const n = Number(value);
+        if (!Number.isInteger(n) || n < 1 || n > 9) return { error: "Номер пары — от 1 до 9" };
+        fields.pair = n;
+      } else if (key === "start" || key === "end") {
+        if (!validTime(value)) return { error: "Время — в формате ЧЧ:ММ" };
+        fields[key] = value;
+      } else {
+        const text = String(value != null ? value : "").trim().replace(/\s+/g, " ");
+        if (text.length > FIELD_LIMITS[key]) return { error: "Слишком длинное поле «".concat(key, "»") };
+        fields[key] = text;
+      }
+    }
+    if ("subject" in fields && !fields.subject) return { error: "Укажите название пары" };
+    if (full) {
+      if (!fields.subject) return { error: "Укажите название пары" };
+      if (!fields.start || !fields.end) return { error: "Укажите начало и конец пары" };
+    }
+    if (fields.start && fields.end && minutes(fields.end) <= minutes(fields.start)) {
+      return { error: "Конец пары должен быть позже начала" };
+    }
+    return { fields };
+  }
+  function sanitizeItem(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (!KINDS.includes(raw.kind) || !SCOPES.includes(raw.scope)) return null;
+    const id = typeof raw.id === "string" && /^[a-z0-9]{6,20}$/.test(raw.id) ? raw.id : null;
+    const group = typeof raw.group === "string" && raw.group.length > 0 && raw.group.length <= 40 ? raw.group : null;
+    if (!id || !group) return null;
+    const item = { id, group, kind: raw.kind, scope: raw.scope };
+    if (validISODate(raw.date)) item.date = raw.date;
+    if (raw.scope === "date" && !item.date) return null;
+    const weekday = Number(raw.weekday);
+    if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) return null;
+    item.weekday = weekday;
+    if (raw.weekType === "над чертой" || raw.weekType === "под чертой") item.weekType = raw.weekType;
+    if (raw.scope === "series" && !item.weekType) return null;
+    if (typeof raw.title === "string" && raw.title.trim()) item.title = raw.title.trim().slice(0, 120);
+    if (raw.kind !== "add") {
+      if (typeof raw.key !== "string" || !raw.key || raw.key.length > 400) return null;
+      item.key = raw.key;
+    }
+    if (raw.kind === "hide") {
+      item.fields = {};
+      return item;
+    }
+    const { fields, error } = cleanFields(raw.fields, { full: raw.kind === "add" });
+    if (error) return null;
+    if (raw.kind === "edit" && !Object.keys(fields).length) return null;
+    item.fields = fields;
+    return item;
+  }
+  function sanitizeOverrides(raw) {
+    const out = emptyOverrides();
+    if (!raw || typeof raw !== "object") return out;
+    const updatedAt = Number(raw.updatedAt);
+    out.updatedAt = Number.isFinite(updatedAt) && updatedAt > 0 ? Math.floor(updatedAt) : 0;
+    const seen = /* @__PURE__ */ new Set();
+    for (const candidate of Array.isArray(raw.items) ? raw.items : []) {
+      if (out.items.length >= MAX_ITEMS) break;
+      const item = sanitizeItem(candidate);
+      if (!item || seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.items.push(item);
+    }
+    return out;
+  }
+  function matchScope(item, ctx) {
+    if (item.scope === "date") return item.date === ctx.iso;
+    if (item.weekday !== ctx.weekday) return false;
+    if (item.scope === "series") return Boolean(ctx.weekType) && item.weekType === ctx.weekType;
+    return true;
+  }
+  function applyOverrides(lessons, ctx, overrides, group) {
+    const items = ((overrides == null ? void 0 : overrides.items) || []).filter((item) => item.group === group && matchScope(item, ctx));
+    const out = [];
+    for (const lesson of lessons || []) {
+      const key = lessonKey(lesson);
+      const candidates = items.filter((item) => item.kind !== "add" && item.key === key);
+      candidates.sort((a, b) => SPECIFICITY[a.scope] - SPECIFICITY[b.scope]);
+      const top = candidates[candidates.length - 1];
+      if (top && top.kind === "hide") continue;
+      if (top) {
+        out.push(__spreadProps(__spreadValues(__spreadValues({}, lesson), top.fields), { edited: true, _ovKey: key, _ovId: top.id, _orig: __spreadValues({}, lesson) }));
+      } else {
+        out.push(__spreadProps(__spreadValues({}, lesson), { _ovKey: key }));
+      }
+    }
+    for (const item of items) {
+      if (item.kind !== "add") continue;
+      const f = item.fields;
+      out.push({
+        pair: f.pair || "",
+        start: f.start,
+        end: f.end,
+        subject: f.subject,
+        type: f.type || "",
+        room: f.room || "",
+        teacher: f.teacher || "",
+        custom: true,
+        edited: true,
+        _ovKey: "add:".concat(item.id),
+        _ovId: item.id
+      });
+    }
+    return out.sort((a, b) => {
+      const aStart = validTime(a.start) ? minutes(a.start) : Number.MAX_SAFE_INTEGER;
+      const bStart = validTime(b.start) ? minutes(b.start) : Number.MAX_SAFE_INTEGER;
+      return aStart - bStart || Number(a.pair || 0) - Number(b.pair || 0);
+    });
+  }
+  function upsertOverride(overrides, item) {
+    const sameAnchor = (other) => item.scope === "date" ? other.date === item.date : other.weekday === item.weekday && (item.scope !== "series" || other.weekType === item.weekType);
+    const same = (other) => item.kind === "add" ? other.id === item.id : other.kind !== "add" && other.group === item.group && other.key === item.key && other.scope === item.scope && sameAnchor(other);
+    const items = ((overrides == null ? void 0 : overrides.items) || []).filter((other) => !same(other));
+    items.push(item);
+    return { v: OVERRIDES_VERSION, updatedAt: Date.now(), items: items.slice(-MAX_ITEMS) };
+  }
+  function removeOverride(overrides, id) {
+    return {
+      v: OVERRIDES_VERSION,
+      updatedAt: Date.now(),
+      items: ((overrides == null ? void 0 : overrides.items) || []).filter((item) => item.id !== id)
+    };
+  }
+  function clearGroupOverrides(overrides, group) {
+    return {
+      v: OVERRIDES_VERSION,
+      updatedAt: Date.now(),
+      items: ((overrides == null ? void 0 : overrides.items) || []).filter((item) => item.group !== group)
+    };
+  }
+  function countForGroup(overrides, group) {
+    return ((overrides == null ? void 0 : overrides.items) || []).filter((item) => item.group === group).length;
+  }
+
+  // public/overrides-ui.js
+  var DAY_LABELS = ["", "по понедельникам", "по вторникам", "по средам", "по четвергам", "по пятницам", "по субботам", "по воскресеньям"];
+  function createOverridesController(ctx) {
+    const {
+      state: state2,
+      initData: initData2,
+      store: store2,
+      el: el2,
+      dom: dom2,
+      dayData: dayData2,
+      renderAll: renderAll2,
+      fetchJson: fetchJson2,
+      INIT_DATA_HEADER: INIT_DATA_HEADER2,
+      haptic: haptic2,
+      formatCalendarDate: formatCalendarDate2,
+      ruDate: ruDate2,
+      escapeHtml: escapeHtml2,
+      showOverlay: showOverlay2,
+      hideOverlay: hideOverlay2,
+      isOverlayOpen: isOverlayOpen2,
+      syncTelegramBackButton: syncTelegramBackButton2
+    } = ctx;
+    const storageKey = localOverridesStorageKey(initData2) || "bteu.overrides.v1:web";
+    const form = { add: false, lesson: null, iso: "" };
+    let syncTimer = null;
+    let resetArmed = false;
+    let returnFocus = null;
+    let wired = false;
+    function loadLocal() {
+      if (!storageKey) return emptyOverrides();
+      try {
+        return sanitizeOverrides(JSON.parse(store2.get(storageKey) || "null"));
+      } catch (e) {
+        return emptyOverrides();
+      }
+    }
+    state2.overrides = loadLocal();
+    function save(next) {
+      var _a2;
+      const clean = sanitizeOverrides(next);
+      clean.updatedAt = Math.max(Date.now(), Number(((_a2 = state2.overrides) == null ? void 0 : _a2.updatedAt) || 0) + 1);
+      state2.overrides = clean;
+      if (storageKey) store2.set(storageKey, JSON.stringify(clean));
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        push();
+      }, 500);
+    }
+    function adopt(remote) {
+      state2.overrides = sanitizeOverrides(remote);
+      if (storageKey) store2.set(storageKey, JSON.stringify(state2.overrides));
+      renderAll2();
+    }
+    function push() {
+      if (!initData2 || !storageKey) return Promise.resolve(false);
+      return fetchJson2("/api/me/overrides", {
+        method: "PUT",
+        headers: { "content-type": "application/json", [INIT_DATA_HEADER2]: initData2 },
+        body: JSON.stringify({ overrides: state2.overrides })
+      }, 8e3).then((result) => {
+        var _a2;
+        if (result.status === 409 && ((_a2 = result.data) == null ? void 0 : _a2.overrides)) adopt(result.data.overrides);
+        return result.ok;
+      }).catch(() => false);
+    }
+    function sync() {
+      if (!initData2 || !storageKey) return Promise.resolve();
+      return fetchJson2("/api/me/overrides", {
+        headers: { [INIT_DATA_HEADER2]: initData2 }
+      }, 5e3).then((result) => {
+        if (!result.ok || !result.data) return;
+        const remote = sanitizeOverrides(result.data.overrides);
+        if (remote.updatedAt > state2.overrides.updatedAt) adopt(remote);
+        else if (state2.overrides.updatedAt > remote.updatedAt) push();
+      }).catch(() => {
+      });
+    }
+    function contextFor(iso) {
+      var _a2, _b, _c, _d, _e;
+      const weekday = isoWeekday(fromISODate(iso));
+      const group = (_b = (_a2 = state2.data) == null ? void 0 : _a2.groups) == null ? void 0 : _b[state2.group];
+      const weekType = (group == null ? void 0 : group.form) === "заочная" || weekday === 7 ? null : resolveWeekType(iso, (_c = state2.data) == null ? void 0 : _c.weekCalendar, (_e = (_d = state2.data) == null ? void 0 : _d.meta) == null ? void 0 : _e.semesterStart) || null;
+      return { iso, weekday, weekType };
+    }
+    function apply(lessons, context, groupName) {
+      var _a2, _b;
+      const group = (_b = (_a2 = state2.data) == null ? void 0 : _a2.groups) == null ? void 0 : _b[groupName];
+      const weekType = (group == null ? void 0 : group.form) === "заочная" || context.weekday === 7 ? null : context.weekType;
+      return applyOverrides(lessons, __spreadProps(__spreadValues({}, context), { weekType }), state2.overrides, groupName);
+    }
+    function addControls() {
+      var _a2;
+      if (!dom2.scheduleBody || state2.view === "week" || state2.error || !state2.data || !state2.group) return;
+      if (!((_a2 = state2.data.groups) == null ? void 0 : _a2[state2.group]) || dom2.scheduleBody.querySelector(".ov-bar")) return;
+      dom2.scheduleBody.insertAdjacentHTML(
+        "beforeend",
+        '<div class="ov-bar"><button class="ov-add" type="button" data-ov-add><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Добавить свою пару</span></button><span class="ov-private-note">Эти изменения видны только вам</span></div>'
+      );
+    }
+    function updateRow() {
+      const sub = el2("profileOvSub");
+      if (!sub) return;
+      const count = state2.group ? countForGroup(state2.overrides, state2.group) : 0;
+      const mod10 = count % 10;
+      const mod100 = count % 100;
+      const word = mod10 === 1 && mod100 !== 11 ? "правка" : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "правки" : "правок";
+      sub.textContent = count ? count + " " + word + " · только у вас" : "пока нет изменений";
+    }
+    function showError(message) {
+      const box = el2("ovError");
+      box.textContent = message || "";
+      box.hidden = !message;
+    }
+    function selectedScope() {
+      var _a2;
+      return ((_a2 = document.querySelector('input[name="ovScope"]:checked')) == null ? void 0 : _a2.value) || "date";
+    }
+    function baseItem(scope) {
+      const context = contextFor(form.iso);
+      const item = { id: newId(), group: state2.group, scope, date: form.iso, weekday: context.weekday };
+      if (context.weekType) item.weekType = context.weekType;
+      return item;
+    }
+    function closeSheet2() {
+      hideOverlay2(dom2.ovBackdrop);
+      syncTelegramBackButton2();
+      if (returnFocus == null ? void 0 : returnFocus.focus) returnFocus.focus();
+      returnFocus = null;
+    }
+    function openSheet2({ key = null, add = false } = {}) {
+      if (!state2.data || !state2.group || !dom2.ovBackdrop) return;
+      const iso = state2.date;
+      const lesson = add ? null : dayData2(iso).lessons.find((item) => item._ovKey === key);
+      if (!add && !lesson) return;
+      form.add = add;
+      form.lesson = lesson;
+      form.iso = iso;
+      const context = contextFor(iso);
+      el2("ovTitle").textContent = add ? "Новая пара" : lesson.custom ? "Моя пара" : "Изменить пару";
+      el2("ovHint").textContent = formatCalendarDate2(iso) + (context.weekType ? " · " + context.weekType : "") + ". Изменения сохраняются только в вашем расписании.";
+      el2("ovSubject").value = (lesson == null ? void 0 : lesson.subject) || "";
+      el2("ovStart").value = (lesson == null ? void 0 : lesson.start) || "";
+      el2("ovEnd").value = (lesson == null ? void 0 : lesson.end) || "";
+      el2("ovRoom").value = (lesson == null ? void 0 : lesson.room) || "";
+      el2("ovTeacher").value = (lesson == null ? void 0 : lesson.teacher) || "";
+      const currentType = (lesson == null ? void 0 : lesson.type) || (add ? "Практика" : "");
+      const types = TYPES.includes(currentType) || !currentType ? TYPES : TYPES.concat(currentType);
+      el2("ovType").innerHTML = ['<option value="">Без типа</option>'].concat(types.map((type) => '<option value="' + escapeHtml2(type) + '"' + (type === currentType ? " selected" : "") + ">" + escapeHtml2(type) + "</option>")).join("");
+      const existing = (lesson == null ? void 0 : lesson._ovId) ? state2.overrides.items.find((item) => item.id === lesson._ovId) : null;
+      const scopes = [
+        ["date", "Только " + ruDate2(iso)],
+        context.weekType ? ["series", DAY_LABELS[context.weekday] + " на неделе «" + context.weekType + "»"] : null,
+        ["weekday", DAY_LABELS[context.weekday] + ", на обеих неделях"]
+      ].filter(Boolean);
+      const chosen = existing && scopes.some((scope) => scope[0] === existing.scope) ? existing.scope : "date";
+      el2("ovScope").innerHTML = "<legend>Когда действует</legend>" + scopes.map(([value, label]) => '<label class="ov-radio"><input type="radio" name="ovScope" value="' + value + '"' + (value === chosen ? " checked" : "") + "><span>" + escapeHtml2(label) + "</span></label>").join("");
+      el2("ovHide").hidden = add;
+      el2("ovHide").querySelector("span").textContent = (lesson == null ? void 0 : lesson.custom) ? "Удалить мою пару" : "Убрать пару";
+      el2("ovReset").hidden = add || !lesson || !lesson.edited || Boolean(lesson.custom);
+      showError("");
+      returnFocus = document.activeElement;
+      showOverlay2(dom2.ovBackdrop);
+      syncTelegramBackButton2();
+      el2("ovSubject").focus();
+    }
+    function closeList() {
+      hideOverlay2(dom2.ovListBackdrop);
+      syncTelegramBackButton2();
+      if (returnFocus == null ? void 0 : returnFocus.focus) returnFocus.focus();
+      returnFocus = null;
+    }
+    function itemText(item) {
+      const when = item.scope === "date" ? ruDate2(item.date) : item.scope === "series" ? DAY_LABELS[item.weekday] + " · " + item.weekType : DAY_LABELS[item.weekday];
+      const fields = item.fields || {};
+      if (item.kind === "add") return { title: "+ " + fields.subject, detail: fields.start + "–" + fields.end + " · " + when };
+      if (item.kind === "hide") return { title: "Убрана: " + (item.title || "пара"), detail: when };
+      const parts = [];
+      if (fields.subject) parts.push("«" + fields.subject + "»");
+      if (fields.start || fields.end) parts.push((fields.start || "…") + "–" + (fields.end || "…"));
+      if ("room" in fields) parts.push(fields.room ? "ауд. " + fields.room : "без аудитории");
+      if ("teacher" in fields) parts.push(fields.teacher || "без преподавателя");
+      if (fields.type) parts.push(fields.type);
+      return { title: "Изменена: " + (item.title || "пара"), detail: parts.join(" · ") + " · " + when };
+    }
+    function renderList() {
+      const items = state2.overrides.items.filter((item) => item.group === state2.group);
+      const box = el2("ovListBody");
+      resetArmed = false;
+      if (!items.length) {
+        box.innerHTML = '<p class="ov-empty">Здесь появятся ваши изменения. Нажмите карандаш на паре или добавьте свою пару на экране расписания.</p>';
+        return;
+      }
+      box.innerHTML = '<ul class="ov-list">' + items.map((item) => {
+        const text = itemText(item);
+        return '<li class="ov-item"><div><b>' + escapeHtml2(text.title) + "</b><span>" + escapeHtml2(text.detail) + '</span></div><button class="ov-del" type="button" data-ov-del="' + escapeHtml2(item.id) + '">Убрать</button></li>';
+      }).join("") + '</ul><button class="button ov-reset-all" type="button" id="ovResetAll"><span>Сбросить все правки</span></button>';
+    }
+    function openList() {
+      renderList();
+      returnFocus = document.activeElement;
+      showOverlay2(dom2.ovListBackdrop);
+      syncTelegramBackButton2();
+      el2("ovListClose").focus();
+    }
+    function commit(next) {
+      save(next);
+      closeSheet2();
+      renderAll2();
+    }
+    function saveForm() {
+      const raw = {
+        subject: el2("ovSubject").value,
+        start: el2("ovStart").value,
+        end: el2("ovEnd").value,
+        type: el2("ovType").value,
+        room: el2("ovRoom").value,
+        teacher: el2("ovTeacher").value
+      };
+      if (!raw.subject.trim()) return showError("Укажите название пары");
+      const time = cleanFields({ start: raw.start, end: raw.end });
+      if (time.error) return showError(time.error);
+      const scope = selectedScope();
+      const lesson = form.lesson;
+      const previous = (lesson == null ? void 0 : lesson._ovId) ? state2.overrides.items.find((entry) => entry.id === lesson._ovId) : null;
+      let item;
+      if (form.add || (lesson == null ? void 0 : lesson.custom)) {
+        const checked = cleanFields(raw, { full: true });
+        if (checked.error) return showError(checked.error);
+        item = __spreadProps(__spreadValues({}, baseItem(scope)), { id: (previous == null ? void 0 : previous.id) || newId(), kind: "add", fields: checked.fields, title: checked.fields.subject });
+      } else {
+        const original = lesson._orig || lesson;
+        const changed = {};
+        ["subject", "type", "room", "teacher", "start", "end"].forEach((field) => {
+          var _a2;
+          if (raw[field].trim() !== String((_a2 = original[field]) != null ? _a2 : "")) changed[field] = raw[field];
+        });
+        if (!Object.keys(changed).length) {
+          if (previous) return commit(removeOverride(state2.overrides, previous.id));
+          return closeSheet2();
+        }
+        const checked = cleanFields(changed);
+        if (checked.error) return showError(checked.error);
+        item = __spreadProps(__spreadValues({}, baseItem(scope)), { id: (previous == null ? void 0 : previous.id) || newId(), kind: "edit", key: lesson._ovKey, fields: checked.fields, title: original.subject });
+      }
+      const clean = sanitizeItem(item);
+      if (!clean) return showError("Не удалось сохранить: проверьте поля");
+      const base = previous ? removeOverride(state2.overrides, previous.id) : state2.overrides;
+      commit(upsertOverride(base, clean));
+    }
+    function hideLesson() {
+      const lesson = form.lesson;
+      if (!lesson) return;
+      if (lesson.custom) return commit(removeOverride(state2.overrides, lesson._ovId));
+      const clean = sanitizeItem(__spreadProps(__spreadValues({}, baseItem(selectedScope())), {
+        kind: "hide",
+        key: lesson._ovKey,
+        fields: {},
+        title: (lesson._orig || lesson).subject
+      }));
+      if (!clean) return showError("Не удалось убрать пару");
+      const previous = lesson._ovId ? state2.overrides.items.find((entry) => entry.id === lesson._ovId) : null;
+      const base = previous ? removeOverride(state2.overrides, previous.id) : state2.overrides;
+      commit(upsertOverride(base, clean));
+    }
+    function resetLesson() {
+      const lesson = form.lesson;
+      if (lesson == null ? void 0 : lesson._ovId) commit(removeOverride(state2.overrides, lesson._ovId));
+    }
+    function closeTop() {
+      if (isOverlayOpen2(dom2.ovBackdrop)) {
+        closeSheet2();
+        return true;
+      }
+      if (isOverlayOpen2(dom2.ovListBackdrop)) {
+        closeList();
+        return true;
+      }
+      return false;
+    }
+    function wire() {
+      if (wired) return;
+      wired = true;
+      el2("ovClose").addEventListener("click", closeSheet2);
+      dom2.ovBackdrop.addEventListener("click", (event) => {
+        if (event.target === dom2.ovBackdrop) closeSheet2();
+      });
+      el2("ovSave").addEventListener("click", saveForm);
+      el2("ovHide").addEventListener("click", hideLesson);
+      el2("ovReset").addEventListener("click", resetLesson);
+      el2("ovListClose").addEventListener("click", closeList);
+      dom2.ovListBackdrop.addEventListener("click", (event) => {
+        if (event.target === dom2.ovListBackdrop) {
+          closeList();
+          return;
+        }
+        const remove = event.target.closest("[data-ov-del]");
+        if (remove) {
+          save(removeOverride(state2.overrides, remove.dataset.ovDel));
+          renderList();
+          renderAll2();
+          return;
+        }
+        if (event.target.closest("#ovResetAll")) {
+          const button = el2("ovResetAll");
+          if (!resetArmed) {
+            resetArmed = true;
+            button.querySelector("span").textContent = "Нажмите ещё раз для сброса";
+            return;
+          }
+          save(clearGroupOverrides(state2.overrides, state2.group));
+          renderList();
+          renderAll2();
+        }
+      });
+      el2("rowOverrides").addEventListener("click", openList);
+      document.addEventListener("click", (event) => {
+        const edit = event.target.closest("[data-ov-edit]");
+        if (edit) {
+          event.preventDefault();
+          event.stopPropagation();
+          haptic2();
+          openSheet2({ key: edit.dataset.ovEdit });
+          return;
+        }
+        if (event.target.closest("[data-ov-add]")) {
+          event.preventDefault();
+          event.stopPropagation();
+          haptic2();
+          openSheet2({ add: true });
+        }
+      }, true);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && closeTop()) event.preventDefault();
+      });
+    }
+    return { apply, addControls, updateRow, sync, wire, isOpen: () => isOverlayOpen2(dom2.ovBackdrop) || isOverlayOpen2(dom2.ovListBackdrop), closeTop };
+  }
+
   // public/app.js
   var DATA_URL = "/data/schedule.json";
-  var APP_VERSION = "0.6.4";
+  var APP_VERSION = "0.7.0";
   var observedMinskDate = toISODate(minskNow());
   setInterval(() => {
     const now = minskNow();
@@ -908,6 +1481,7 @@
     if (state.screen === "calls") renderCalls({ quiet: true });
     if (state.screen === "schedule" && isV2()) {
       renderSchedule({ quiet: true });
+      overrideController.addControls();
     } else if (state.screen === "schedule") {
       renderLiveCard({ quiet: true });
       refreshLessonTimeStates(now);
@@ -1023,6 +1597,7 @@
     feedbackTopic: "schedule",
     wantReply: false,
     dayTimelineSource: null,
+    sessionFilter: "all",
     design: "v2"
   };
   function isV2() {
@@ -1078,6 +1653,8 @@
     viewSwitchThumb: el("viewSwitchThumb"),
     profileGroupSub: el("profileGroupSub"),
     profileLangSub: el("profileLangSub"),
+    ovBackdrop: el("ovBackdrop"),
+    ovListBackdrop: el("ovListBackdrop"),
     profileWeekSub: el("profileWeekSub"),
     faqPanel: el("faqPanel"),
     footerNote: el("footerNote"),
@@ -1096,6 +1673,25 @@
     teacherTitle: el("teacherTitle"),
     teacherBody: el("teacherBody")
   };
+  var overrideController = createOverridesController({
+    state,
+    initData,
+    store,
+    el,
+    dom,
+    dayData,
+    renderAll,
+    fetchJson,
+    INIT_DATA_HEADER,
+    haptic,
+    formatCalendarDate,
+    ruDate,
+    escapeHtml,
+    showOverlay,
+    hideOverlay,
+    isOverlayOpen,
+    syncTelegramBackButton
+  });
   var FAQ = [
     {
       q: "Что означают «над чертой» и «под чертой»?",
@@ -1143,6 +1739,7 @@
         (_a2 = tg.setHeaderColor) == null ? void 0 : _a2.call(tg, "#070A14");
         (_b = tg.setBackgroundColor) == null ? void 0 : _b.call(tg, "#070A14");
         (_c = tg.BackButton) == null ? void 0 : _c.onClick(() => {
+          if (overrideController.closeTop()) return;
           if (isOverlayOpen(dom.datePickerBackdrop)) {
             closeDatePicker();
             return;
@@ -1290,13 +1887,6 @@
     for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt += 1) {
       try {
         const result = await fetchJson(DATA_URL, requestOptions);
-        if (result.status === 401) {
-          state.error = result.data && result.data.reason || "unauthorized";
-          showScreen("gate");
-          renderGate(state.error);
-          markReady();
-          return;
-        }
         const data = result.data;
         if (!result.ok || !data || !data.groups || !data.faculties) throw new Error("HTTP " + result.status + (result.diag || ""));
         state.data = data;
@@ -1316,8 +1906,8 @@
     renderGate(state.error);
     markReady();
   }
-  var TAB_BY_SCREEN = { schedule: 0, calls: 1, exams: 2, profile: 3 };
-  var TAB_SCREENS = ["schedule", "calls", "exams", "profile"];
+  var TAB_BY_SCREEN = { schedule: 0, calls: 0, exams: 1, profile: 2 };
+  var TAB_SCREENS = ["schedule", "exams", "profile"];
   var overlayTimers = /* @__PURE__ */ new Map();
   function isOverlayOpen(node) {
     return Boolean(node) && !node.hidden && !node.classList.contains("is-closing");
@@ -1348,7 +1938,7 @@
   }
   function syncTelegramBackButton() {
     if (!(tg == null ? void 0 : tg.BackButton) || !tgSupports("6.1")) return;
-    const overlayOpen = dom.datePickerBackdrop && isOverlayOpen(dom.datePickerBackdrop) || dom.teacherBackdrop && isOverlayOpen(dom.teacherBackdrop) || dom.sheetBackdrop && isOverlayOpen(dom.sheetBackdrop);
+    const overlayOpen = dom.datePickerBackdrop && isOverlayOpen(dom.datePickerBackdrop) || dom.teacherBackdrop && isOverlayOpen(dom.teacherBackdrop) || dom.sheetBackdrop && isOverlayOpen(dom.sheetBackdrop) || overrideController.isOpen();
     const nestedScreen = state.group && (state.screen === "picker" || state.screen === "feedback");
     if (overlayOpen || nestedScreen) tg.BackButton.show();
     else tg.BackButton.hide();
@@ -1484,7 +2074,9 @@
       sessionLessons(group, iso),
       curriculumLessons(group, iso)
     );
-    return { group, weekType, weekday, raw, lessons: resolveLessons(raw, iso), cancelled: [], exams: examLessons(group, iso) };
+    const baseLessons = resolveLessons(raw, iso);
+    const lessons = overrideController.apply(baseLessons, { iso, weekday, weekType }, state.group);
+    return { group, weekType, weekday, raw, lessons, cancelled: [], exams: examLessons(group, iso) };
   }
   function variantCount(raw, pair) {
     const seen = new Set(
@@ -1504,6 +2096,8 @@
     if (!state.data) return;
     renderHeader();
     renderSchedule();
+    overrideController.addControls();
+    overrideController.updateRow();
     LAZY_SCREENS.forEach((name) => {
       if (!state.screen || state.screen === name) renderLazyScreen(name);
       else staleScreens.add(name);
@@ -1535,7 +2129,10 @@
     if (name === "picker") renderPicker();
     else if (name === "calls") renderCalls();
     else if (name === "exams") renderExams();
-    else if (name === "profile") renderProfile();
+    else if (name === "profile") {
+      renderProfile();
+      overrideController.updateRow();
+    }
   }
   function renderSkeletons() {
     dom.scheduleBody.innerHTML = Array.from({ length: 4 }).map(() => '<div class="skeleton"></div>').join("");
@@ -1682,17 +2279,18 @@
   function lessonCard(lesson, index, variants = 0, dateISO = state.date) {
     const now = minskNow();
     const isToday = dateISO === toISODate(now);
-    const minutes = now.getHours() * 60 + now.getMinutes();
+    const minutes2 = now.getHours() * 60 + now.getMinutes();
     const toMinutes = (value) => {
       const [h, m] = String(value).split(":").map(Number);
       return h * 60 + m;
     };
-    const isNow = !lesson.exam && isToday && minutes >= toMinutes(lesson.start) && minutes <= toMinutes(lesson.end);
-    const isPassed = !lesson.exam && isToday && minutes > toMinutes(lesson.end);
+    const isNow = !lesson.exam && isToday && minutes2 >= toMinutes(lesson.start) && minutes2 <= toMinutes(lesson.end);
+    const isPassed = !lesson.exam && isToday && minutes2 > toMinutes(lesson.end);
     const numberLabel = lesson.exam ? lesson.type === "Консультация" || lesson.type === "Защита курсовой" ? "К" : "З" : lesson.pair;
     const timeLabel = lesson.end ? "<b>".concat(escapeHtml(lesson.start), "</b> — ").concat(escapeHtml(lesson.end)) : "<b>".concat(escapeHtml(lesson.start), "</b>");
     const badgeText = lesson.type;
     const tone = typeTone(lesson.type);
+    const editButton = lesson._ovKey && !lesson.exam ? '<button class="ov-edit" type="button" data-ov-edit="'.concat(escapeHtml(lesson._ovKey), '" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>') : "";
     const meta = [];
     if (lesson.room) {
       meta.push('<span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg>'.concat(escapeHtml(lesson.room), "</span>"));
@@ -1707,20 +2305,20 @@
     if (variants > 1 && lesson.from && !lesson.curriculum) notes.push("с ".concat(ruDate(lesson.from)));
     if (lesson.lang) notes.push(langLabel(lesson.lang) || "языковой поток");
     if (lesson.curriculum) notes.push("по учебному плану");
-    return '\n    <article class="lesson'.concat(isNow ? " is-now" : "").concat(isPassed ? " is-passed" : "", '"\n      data-date="').concat(escapeHtml(dateISO), '" data-start="').concat(escapeHtml(lesson.start || ""), '" data-end="').concat(escapeHtml(lesson.end || ""), '" style="--i:').concat(index, '">\n      <div class="lesson-num" data-tone="').concat(tone, '">').concat(numberLabel, '</div>\n      <div class="lesson-body">\n        <div class="lesson-top">\n          <span class="lesson-time">').concat(timeLabel, "</span>\n          ").concat(badgeText ? '<span class="badge" data-tone="'.concat(tone, '">').concat(escapeHtml(badgeText), "</span>") : "", '\n        </div>\n        <div class="lesson-subject">').concat(escapeHtml(lesson.subject || "Пара"), "</div>\n        ").concat(meta.length ? '<div class="lesson-meta">'.concat(meta.join(""), "</div>") : "", "\n        ").concat(notes.length ? '<span class="note-chip">'.concat(escapeHtml(notes.join(" · ")), "</span>") : "", "\n\n      </div>\n    </article>");
+    return '\n    <article class="lesson'.concat(isNow ? " is-now" : "").concat(isPassed ? " is-passed" : "", '"\n      data-date="').concat(escapeHtml(dateISO), '" data-start="').concat(escapeHtml(lesson.start || ""), '" data-end="').concat(escapeHtml(lesson.end || ""), '" style="--i:').concat(index, '">\n      <div class="lesson-num" data-tone="').concat(tone, '">').concat(numberLabel, '</div>\n      <div class="lesson-body">\n        ').concat(editButton, '\n        <div class="lesson-top">\n          <span class="lesson-time">').concat(timeLabel, "</span>\n          ").concat(badgeText ? '<span class="badge" data-tone="'.concat(tone, '">').concat(escapeHtml(badgeText), "</span>") : "", '\n        </div>\n        <div class="lesson-subject">').concat(escapeHtml(lesson.subject || "Пара"), "</div>\n        ").concat(lesson.edited ? '<span class="note-chip">'.concat(lesson.custom ? "моя пара" : "изменено вами", "</span>") : "", "\n        ").concat(meta.length ? '<div class="lesson-meta">'.concat(meta.join(""), "</div>") : "", "\n        ").concat(notes.length ? '<span class="note-chip">'.concat(escapeHtml(notes.join(" · ")), "</span>") : "", "\n\n      </div>\n    </article>");
   }
   function refreshLessonTimeStates(now = minskNow()) {
     if (!dom.scheduleBody) return;
     const today = toISODate(now);
-    const minutes = now.getHours() * 60 + now.getMinutes();
+    const minutes2 = now.getHours() * 60 + now.getMinutes();
     dom.scheduleBody.querySelectorAll(".lesson[data-date][data-start][data-end]").forEach((card) => {
       const isToday = card.dataset.date === today;
       const start = card.dataset.start.split(":").map(Number);
       const end = card.dataset.end.split(":").map(Number);
       const startMinutes = start[0] * 60 + start[1];
       const endMinutes = end[0] * 60 + end[1];
-      const active = isToday && minutes >= startMinutes && minutes <= endMinutes;
-      const passed = isToday && minutes > endMinutes;
+      const active = isToday && minutes2 >= startMinutes && minutes2 <= endMinutes;
+      const passed = isToday && minutes2 > endMinutes;
       card.classList.toggle("is-now", active);
       card.classList.toggle("is-passed", passed);
     });
@@ -1876,17 +2474,26 @@
       });
     }
     const total = days.reduce((sum, day) => sum + day.items.filter((item) => !item.exam).length, 0);
+    const sessionTotal = days.reduce((sum, day) => sum + day.items.filter((item) => item.exam).length, 0);
     const saturday = addDays(monday, 5);
     const sameMonth = monday.getMonth() === saturday.getMonth();
     const title = sameMonth ? "".concat(monday.getDate(), " — ").concat(monthDay(saturday)) : "".concat(monthDay(monday), " — ").concat(monthDay(saturday));
     const info = dayData(toISODate(monday));
     const sessionGroup = Boolean(info.group && info.group.form === "заочная");
     const weekType = sessionGroup ? "" : resolveWeekType(toISODate(monday), state.data.weekCalendar, (_a2 = state.data.meta) == null ? void 0 : _a2.semesterStart);
-    const sub = [weekType ? "Неделя ".concat(weekType) : "", total ? pairsWord(total) : "пар нет"].filter(Boolean).join(" · ");
+    const sub = [
+      weekType ? "Неделя ".concat(weekType) : "",
+      total ? pairsWord(total) : "пар нет",
+      sessionTotal ? eventsLabel(sessionTotal, "событие сессии", "события сессии") : ""
+    ].filter(Boolean).join(" · ");
     const weekHeroTitle = el("weekHeroTitle");
     const weekHeroSub = el("weekHeroSub");
     if (weekHeroTitle) weekHeroTitle.textContent = weekType ? "Неделя ".concat(weekType) : "Учебная неделя";
-    if (weekHeroSub) weekHeroSub.textContent = "".concat(total ? pairsWord(total) : "Занятий нет", " · шкала времени по дням");
+    if (weekHeroSub) weekHeroSub.textContent = [
+      total ? pairsWord(total) : "Занятий нет",
+      sessionTotal ? eventsLabel(sessionTotal, "событие сессии", "события сессии") : "",
+      "шкала времени по дням"
+    ].filter(Boolean).join(" · ");
     dom.scheduleBody.innerHTML = weekStrips(days, { minutes: now.getHours() * 60 + now.getMinutes(), title, sub });
   }
   function renderWeek() {
@@ -1899,7 +2506,7 @@
       const examCount = info.exams.length;
       const countLabel = [
         info.lessons.length ? pairsLabel(info.lessons.length) : "",
-        examCount ? examCount === 1 ? "1 зачёт" : "".concat(eventsLabel(examCount), " сессии") : ""
+        examCount ? examCount === 1 ? info.exams[0].type === "Экзамен" ? "1 экзамен" : "1 событие сессии" : "".concat(eventsLabel(examCount), " сессии") : ""
       ].filter(Boolean).join(" · ") || "нет пар";
       const head = '\n      <div class="week-day-head">\n        <div class="week-day-name">'.concat(escapeHtml(DAY_NAMES[offset + 1]), "<span>").concat(date.getDate(), ".").concat(String(date.getMonth() + 1).padStart(2, "0"), '</span></div>\n        <div class="week-day-count">').concat(countLabel, "</div>\n      </div>");
       const cards = info.lessons.map((lesson) => ({ lesson, variants: variantCount(info.raw, lesson.pair) })).concat(info.exams.map((lesson) => ({ lesson, variants: 0 }))).sort((a, b) => a.lesson.start < b.lesson.start ? -1 : a.lesson.start > b.lesson.start ? 1 : 0);
@@ -1919,9 +2526,14 @@
   var examsRendered = null;
   function renderExams() {
     if (!dom.examsBody || !state.data) return;
-    const examsKey = [state.data, state.group, state.design, toISODate(minskNow())];
+    const examsKey = [state.data, state.group, state.design, state.sessionFilter, toISODate(minskNow())];
     if (examsRendered && examsRendered.every((value, index) => value === examsKey[index])) return;
     examsRendered = examsKey;
+    document.querySelectorAll("[data-session-filter]").forEach((button) => {
+      const active = button.dataset.sessionFilter === state.sessionFilter;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
     const group = groupData(state.group);
     if (!group) {
       if (dom.examsSub) dom.examsSub.textContent = EXAMS_SUB_DEFAULT;
@@ -1929,7 +2541,7 @@
       return;
     }
     const today = toISODate(minskNow());
-    const items = (group.exams || []).filter((item) => item.date >= today).slice().sort((a, b) => "".concat(a.date, " ").concat(a.start).localeCompare("".concat(b.date, " ").concat(b.start)));
+    const items = filterSessionEvents(group.exams || [], state.sessionFilter);
     if (!items.length) {
       if (dom.examsSub) dom.examsSub.textContent = "Группа ".concat(state.group, " · предстоящих событий нет");
       dom.examsBody.innerHTML = emptyState("Пока всё спокойно", "Предстоящих зачётов, защит и консультаций для этой группы нет.", "schedule", "exams");
@@ -2018,7 +2630,7 @@
     ).join("");
     const { meta } = state.data;
     const updated = (meta == null ? void 0 : meta.updated_at) ? new Date(meta.updated_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }) : "—";
-    dom.footerNote.innerHTML = '\n    <span class="unic-footer-brand">\n      <img class="unic-ribbon-3d unic-footer-ribbon" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      <span>UNIC · цифровой сервис расписания БТЭУ ПК</span>\n    </span>\n    <span class="unic-footer-meta">Источник: bteu.by · база от '.concat(escapeHtml(updated), " · ").concat(escapeHtml("".concat((_a2 = meta == null ? void 0 : meta.total_groups) != null ? _a2 : 0, " групп · v").concat(APP_VERSION)), "</span>");
+    dom.footerNote.innerHTML = '\n    <span class="unic-footer-brand">\n      <span class="unic-footer-3d-slot" aria-hidden="true">\n        <img class="unic-ribbon-3d unic-footer-ribbon" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      </span>\n      <span>UNIC · цифровой сервис расписания БТЭУ ПК</span>\n    </span>\n    <span class="unic-footer-meta">Источник: bteu.by · база от '.concat(escapeHtml(updated), " · ").concat(escapeHtml("".concat((_a2 = meta == null ? void 0 : meta.total_groups) != null ? _a2 : 0, " групп · v").concat(APP_VERSION)), "</span>");
     refreshHomeScreenStatus();
   }
   function emptyIllustration(kind) {
@@ -2104,7 +2716,8 @@
     dom.feedbackSend.querySelector("span").textContent = "Отправляем…";
     try {
       const endpoint = initData ? "/api/feedback" : "/api/web/feedback";
-      const headers = initData ? { "content-type": "application/json", [INIT_DATA_HEADER]: initData } : { "content-type": "application/json" };
+      const headers = { "content-type": "application/json" };
+      if (initData) headers[INIT_DATA_HEADER] = initData;
       const response = await fetch(endpoint, {
         method: "POST",
         headers,
@@ -2406,6 +3019,17 @@
   }
   function bindEvents() {
     var _a2, _b, _c, _d;
+    const sessionFilters = el("sessionFilters");
+    sessionFilters == null ? void 0 : sessionFilters.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-session-filter]");
+      if (!button || !sessionFilters.contains(button)) return;
+      const nextFilter = button.dataset.sessionFilter;
+      if (!["all", "credits", "exams"].includes(nextFilter) || nextFilter === state.sessionFilter) return;
+      state.sessionFilter = nextFilter;
+      examsRendered = null;
+      haptic();
+      renderExams();
+    });
     dom.tabbar.addEventListener("click", (event) => {
       const item = event.target.closest(".tabbar-item");
       if (!item) return;
@@ -2858,6 +3482,8 @@
     cleanupLegacyOfflineArtifacts();
     applyDesign(store.get(DESIGN_KEY));
     bindEvents();
+    overrideController.wire();
+    void overrideController.sync();
     const params = new URLSearchParams(location.search);
     const urlGroup = params.get("group");
     const urlLang = params.get("lang");
@@ -2893,6 +3519,12 @@
   }
   function renderGate(reason = "data_unavailable") {
     const messages = {
+      missing_init_data: [
+        "Только через Telegram",
+        "Расписание открывается только внутри мини-приложения Telegram, в обычном браузере оно недоступно.",
+        "Откройте бота в Telegram и нажмите кнопку с расписанием.",
+        "search"
+      ],
       expired: [
         "Сессия запуска устарела",
         "Параметры входа больше недействительны.",
@@ -2932,7 +3564,7 @@
     }
     const retry = el("gateRetry");
     if (retry) {
-      retry.hidden = ["bot_token_missing", "bad_signature"].includes(reason);
+      retry.hidden = ["bot_token_missing", "bad_signature", "missing_init_data"].includes(reason);
       retry.disabled = false;
       const label = retry.querySelector("span");
       if (label) label.textContent = reason === "data_unavailable" ? "Попробовать снова" : "Обновить";

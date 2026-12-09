@@ -31,6 +31,7 @@ import {
   pairsLabel,
   resolveLessons,
   examLessons,
+  filterSessionEvents,
   sessionLessons,
   curriculumLessons,
   resolveWeekType,
@@ -39,9 +40,10 @@ import {
   upcomingPair,
 } from './core.js';
 import { DESIGN_KEY, calendarMarks, callsRail, dayRail, daySpotlight, examsList, groupPicker, normalizeDesign, pairsWord, spatialForm, teacherDays, weekStrips } from './layout-v2.js';
+import { createOverridesController } from './overrides-ui.js';
 
 const DATA_URL = '/data/schedule.json';
-const APP_VERSION = '0.6.4';
+const APP_VERSION = '0.7.0';
 
 // Время и учебная дата считаются по Минску, даже если телефон в другом часовом поясе.
 let observedMinskDate = toISODate(minskNow());
@@ -57,6 +59,7 @@ setInterval(() => {
   if (state.screen === 'calls') renderCalls({ quiet: true });
   if (state.screen === 'schedule' && isV2()) {
     renderSchedule({ quiet: true });
+    overrideController.addControls();
   } else if (state.screen === 'schedule') {
     renderLiveCard({ quiet: true });
     refreshLessonTimeStates(now);
@@ -194,6 +197,7 @@ const state = {
   feedbackTopic: 'schedule',
   wantReply: false,
   dayTimelineSource: null,
+  sessionFilter: 'all',
   design: 'v2',
 };
 
@@ -254,6 +258,8 @@ const dom = {
   viewSwitchThumb: el('viewSwitchThumb'),
   profileGroupSub: el('profileGroupSub'),
   profileLangSub: el('profileLangSub'),
+  ovBackdrop: el('ovBackdrop'),
+  ovListBackdrop: el('ovListBackdrop'),
   profileWeekSub: el('profileWeekSub'),
   faqPanel: el('faqPanel'),
   footerNote: el('footerNote'),
@@ -272,6 +278,12 @@ const dom = {
   teacherTitle: el('teacherTitle'),
   teacherBody: el('teacherBody'),
 };
+
+const overrideController = createOverridesController({
+  state, initData, store, el, dom, dayData, renderAll, fetchJson,
+  INIT_DATA_HEADER, haptic, formatCalendarDate, ruDate, escapeHtml,
+  showOverlay, hideOverlay, isOverlayOpen, syncTelegramBackButton,
+});
 
 const FAQ = [
   {
@@ -325,6 +337,7 @@ function initTelegram() {
       tg.setHeaderColor?.('#070A14');
       tg.setBackgroundColor?.('#070A14');
       tg.BackButton?.onClick(() => {
+        if (overrideController.closeTop()) return;
         if (isOverlayOpen(dom.datePickerBackdrop)) {
           closeDatePicker();
           return;
@@ -483,10 +496,6 @@ async function loadData({ fromBoot = false } = {}) {
   for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt += 1) {
     try {
       const result = await fetchJson(DATA_URL, requestOptions);
-      if (result.status === 401) {
-        state.error = (result.data && result.data.reason) || 'unauthorized';
-        showScreen('gate'); renderGate(state.error); markReady(); return;
-      }
       const data = result.data;
       if (!result.ok || !data || !data.groups || !data.faculties) throw new Error('HTTP ' + result.status + (result.diag || ''));
       state.data = data; state.error = null; hideDataWarning();
@@ -503,8 +512,8 @@ async function loadData({ fromBoot = false } = {}) {
 }
 
 // НАВИГАЦИЯ
-const TAB_BY_SCREEN = { schedule: 0, calls: 1, exams: 2, profile: 3 };
-const TAB_SCREENS = ['schedule', 'calls', 'exams', 'profile'];
+const TAB_BY_SCREEN = { schedule: 0, calls: 0, exams: 1, profile: 2 };
+const TAB_SCREENS = ['schedule', 'exams', 'profile'];
 
 /*
  * Шторки и календарь закрываются анимацией: на время закрытия оверлей остаётся в DOM с классом
@@ -543,7 +552,8 @@ function syncTelegramBackButton() {
   if (!tg?.BackButton || !tgSupports('6.1')) return;
   const overlayOpen = (dom.datePickerBackdrop && isOverlayOpen(dom.datePickerBackdrop))
     || (dom.teacherBackdrop && isOverlayOpen(dom.teacherBackdrop))
-    || (dom.sheetBackdrop && isOverlayOpen(dom.sheetBackdrop));
+    || (dom.sheetBackdrop && isOverlayOpen(dom.sheetBackdrop))
+    || overrideController.isOpen();
   const nestedScreen = state.group && (state.screen === 'picker' || state.screen === 'feedback');
   if (overlayOpen || nestedScreen) tg.BackButton.show();
   else tg.BackButton.hide();
@@ -723,7 +733,9 @@ function dayData(iso) {
     curriculumLessons(group, iso),
   );
   // Зачёты и защиты — отдельные события поверх обычного расписания.
-  return { group, weekType, weekday, raw, lessons: resolveLessons(raw, iso), cancelled: [], exams: examLessons(group, iso) };
+  const baseLessons = resolveLessons(raw, iso);
+  const lessons = overrideController.apply(baseLessons, { iso, weekday, weekType }, state.group);
+  return { group, weekType, weekday, raw, lessons, cancelled: [], exams: examLessons(group, iso) };
 }
 
 function variantCount(raw, pair) {
@@ -752,6 +764,8 @@ function renderAll() {
   if (!state.data) return;
   renderHeader();
   renderSchedule();
+  overrideController.addControls();
+  overrideController.updateRow();
   // Скрытые экраны не перерисовываем при каждом листании дня: помечаем устаревшими
   // и строим заново в момент открытия (showScreen). Раньше каждое нажатие «вперёд/назад»
   // пересобирало все пять экранов, а профиль ещё и сбрасывал раскрытый вопрос FAQ.
@@ -791,7 +805,7 @@ function renderLazyScreen(name) {
   if (name === 'picker') renderPicker();
   else if (name === 'calls') renderCalls();
   else if (name === 'exams') renderExams();
-  else if (name === 'profile') renderProfile();
+  else if (name === 'profile') { renderProfile(); overrideController.updateRow(); }
 }
 
 function renderSkeletons() {
@@ -1025,6 +1039,9 @@ function lessonCard(lesson, index, variants = 0, dateISO = state.date) {
   const timeLabel = lesson.end ? `<b>${escapeHtml(lesson.start)}</b> — ${escapeHtml(lesson.end)}` : `<b>${escapeHtml(lesson.start)}</b>`;
   const badgeText = lesson.type;
   const tone = typeTone(lesson.type);
+  const editButton = lesson._ovKey && !lesson.exam
+    ? `<button class="ov-edit" type="button" data-ov-edit="${escapeHtml(lesson._ovKey)}" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>`
+    : '';
 
   const meta = [];
   if (lesson.room) {
@@ -1047,11 +1064,13 @@ function lessonCard(lesson, index, variants = 0, dateISO = state.date) {
       data-date="${escapeHtml(dateISO)}" data-start="${escapeHtml(lesson.start || '')}" data-end="${escapeHtml(lesson.end || '')}" style="--i:${index}">
       <div class="lesson-num" data-tone="${tone}">${numberLabel}</div>
       <div class="lesson-body">
+        ${editButton}
         <div class="lesson-top">
           <span class="lesson-time">${timeLabel}</span>
           ${badgeText ? `<span class="badge" data-tone="${tone}">${escapeHtml(badgeText)}</span>` : ''}
         </div>
         <div class="lesson-subject">${escapeHtml(lesson.subject || 'Пара')}</div>
+        ${lesson.edited ? `<span class="note-chip">${lesson.custom ? 'моя пара' : 'изменено вами'}</span>` : ''}
         ${meta.length ? `<div class="lesson-meta">${meta.join('')}</div>` : ''}
         ${notes.length ? `<span class="note-chip">${escapeHtml(notes.join(' · '))}</span>` : ''}
 
@@ -1262,17 +1281,26 @@ function renderWeekV2() {
     });
   }
   const total = days.reduce((sum, day) => sum + day.items.filter((item) => !item.exam).length, 0);
+  const sessionTotal = days.reduce((sum, day) => sum + day.items.filter((item) => item.exam).length, 0);
   const saturday = addDays(monday, 5);
   const sameMonth = monday.getMonth() === saturday.getMonth();
   const title = sameMonth ? `${monday.getDate()} — ${monthDay(saturday)}` : `${monthDay(monday)} — ${monthDay(saturday)}`;
   const info = dayData(toISODate(monday));
   const sessionGroup = Boolean(info.group && info.group.form === 'заочная');
   const weekType = sessionGroup ? '' : resolveWeekType(toISODate(monday), state.data.weekCalendar, state.data.meta?.semesterStart);
-  const sub = [weekType ? `Неделя ${weekType}` : '', total ? pairsWord(total) : 'пар нет'].filter(Boolean).join(' · ');
+  const sub = [
+    weekType ? `Неделя ${weekType}` : '',
+    total ? pairsWord(total) : 'пар нет',
+    sessionTotal ? eventsLabel(sessionTotal, 'событие сессии', 'события сессии') : '',
+  ].filter(Boolean).join(' · ');
   const weekHeroTitle = el('weekHeroTitle');
   const weekHeroSub = el('weekHeroSub');
   if (weekHeroTitle) weekHeroTitle.textContent = weekType ? `Неделя ${weekType}` : 'Учебная неделя';
-  if (weekHeroSub) weekHeroSub.textContent = `${total ? pairsWord(total) : 'Занятий нет'} · шкала времени по дням`;
+  if (weekHeroSub) weekHeroSub.textContent = [
+    total ? pairsWord(total) : 'Занятий нет',
+    sessionTotal ? eventsLabel(sessionTotal, 'событие сессии', 'события сессии') : '',
+    'шкала времени по дням',
+  ].filter(Boolean).join(' · ');
   dom.scheduleBody.innerHTML = weekStrips(days, { minutes: now.getHours() * 60 + now.getMinutes(), title, sub });
 }
 
@@ -1287,7 +1315,9 @@ function renderWeek() {
     const examCount = info.exams.length;
     const countLabel = [
       info.lessons.length ? pairsLabel(info.lessons.length) : '',
-      examCount ? (examCount === 1 ? '1 зачёт' : `${eventsLabel(examCount)} сессии`) : '',
+      examCount ? (examCount === 1
+        ? (info.exams[0].type === 'Экзамен' ? '1 экзамен' : '1 событие сессии')
+        : `${eventsLabel(examCount)} сессии`) : '',
     ].filter(Boolean).join(' · ') || 'нет пар';
     const head = `
       <div class="week-day-head">
@@ -1324,10 +1354,15 @@ const EXAMS_SUB_DEFAULT = 'Предстоящие события выбранн�
 let examsRendered = null;
 function renderExams() {
   if (!dom.examsBody || !state.data) return;
-  // вкладка перерисовывается при каждом нажатии; если ничего не поменялось — не трогаем DOM
-  const examsKey = [state.data, state.group, state.design, toISODate(minskNow())];
+  // Фильтр входит в ключ: при переключении категории список обязательно обновляется.
+  const examsKey = [state.data, state.group, state.design, state.sessionFilter, toISODate(minskNow())];
   if (examsRendered && examsRendered.every((value, index) => value === examsKey[index])) return;
   examsRendered = examsKey;
+  document.querySelectorAll('[data-session-filter]').forEach((button) => {
+    const active = button.dataset.sessionFilter === state.sessionFilter;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   const group = groupData(state.group);
   if (!group) {
     if (dom.examsSub) dom.examsSub.textContent = EXAMS_SUB_DEFAULT;
@@ -1336,10 +1371,9 @@ function renderExams() {
   }
 
   const today = toISODate(minskNow());
-  const items = (group.exams || [])
-    .filter((item) => item.date >= today)
-    .slice()
-    .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
+  // Показываем весь календарь сессии месяца: прошедшие консультации тоже важны,
+  // если они относятся к ближайшему зачёту/экзамену (например, 05.12 перед соц. психологией).
+  const items = filterSessionEvents(group.exams || [], state.sessionFilter);
   if (!items.length) {
     if (dom.examsSub) dom.examsSub.textContent = `Группа ${state.group} · предстоящих событий нет`;
     dom.examsBody.innerHTML = emptyState('Пока всё спокойно', 'Предстоящих зачётов, защит и консультаций для этой группы нет.', 'schedule', 'exams');
@@ -1472,7 +1506,9 @@ function renderProfile() {
     : '—';
   dom.footerNote.innerHTML = `
     <span class="unic-footer-brand">
-      <img class="unic-ribbon-3d unic-footer-ribbon" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      <span class="unic-footer-3d-slot" aria-hidden="true">
+        <img class="unic-ribbon-3d unic-footer-ribbon" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </span>
       <span>UNIC · цифровой сервис расписания БТЭУ ПК</span>
     </span>
     <span class="unic-footer-meta">Источник: bteu.by · база от ${escapeHtml(updated)} · ${escapeHtml(`${meta?.total_groups ?? 0} групп · v${APP_VERSION}`)}</span>`;
@@ -1587,9 +1623,8 @@ async function sendFeedback() {
 
   try {
     const endpoint = initData ? '/api/feedback' : '/api/web/feedback';
-    const headers = initData
-      ? { 'content-type': 'application/json', [INIT_DATA_HEADER]: initData }
-      : { 'content-type': 'application/json' };
+    const headers = { 'content-type': 'application/json' };
+    if (initData) headers[INIT_DATA_HEADER] = initData;
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
@@ -1934,6 +1969,18 @@ function confirmDatePicker() {
 
 // СОБЫТИЯ
 function bindEvents() {
+  const sessionFilters = el('sessionFilters');
+  sessionFilters?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-session-filter]');
+    if (!button || !sessionFilters.contains(button)) return;
+    const nextFilter = button.dataset.sessionFilter;
+    if (!['all', 'credits', 'exams'].includes(nextFilter) || nextFilter === state.sessionFilter) return;
+    state.sessionFilter = nextFilter;
+    examsRendered = null;
+    haptic();
+    renderExams();
+  });
+
   dom.tabbar.addEventListener('click', (event) => {
     const item = event.target.closest('.tabbar-item');
     if (!item) return;
@@ -2449,6 +2496,8 @@ function startApp() {
   cleanupLegacyOfflineArtifacts();
   applyDesign(store.get(DESIGN_KEY));
   bindEvents();
+  overrideController.wire();
+  void overrideController.sync();
 
   // Диплинк из бота: /?group=Р-11&lang=de&tab=calls&view=week
   const params = new URLSearchParams(location.search);
@@ -2498,6 +2547,12 @@ function openPickerScreen() {
 
 function renderGate(reason = 'data_unavailable') {
   const messages = {
+    missing_init_data: [
+      'Только через Telegram',
+      'Расписание открывается только внутри мини-приложения Telegram, в обычном браузере оно недоступно.',
+      'Откройте бота в Telegram и нажмите кнопку с расписанием.',
+      'search',
+    ],
     expired: [
       'Сессия запуска устарела',
       'Параметры входа больше недействительны.',
@@ -2537,7 +2592,7 @@ function renderGate(reason = 'data_unavailable') {
   }
   const retry = el('gateRetry');
   if (retry) {
-    retry.hidden = ['bot_token_missing', 'bad_signature'].includes(reason);
+    retry.hidden = ['bot_token_missing', 'bad_signature', 'missing_init_data'].includes(reason);
     retry.disabled = false;
     const label = retry.querySelector('span');
     if (label) label.textContent = reason === 'data_unavailable' ? 'Попробовать снова' : 'Обновить';

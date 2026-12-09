@@ -15,7 +15,7 @@ export function createOverridesController(ctx) {
     showOverlay, hideOverlay, isOverlayOpen, syncTelegramBackButton,
   } = ctx;
 
-  const storageKey = localOverridesStorageKey(initData);
+  const storageKey = localOverridesStorageKey(initData) || 'bteu.overrides.v1:web';
   const form = { add: false, lesson: null, iso: '' };
   let syncTimer = null;
   let resetArmed = false;

@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import {
   currentPair,
   facultyOf,
+  filterSessionEvents,
   filterByLanguage,
   findGroup,
   fromISODate,
@@ -378,6 +379,52 @@ test('typeTone различает виды занятий', () => {
   assert.equal(typeTone('Лекция'), 'lecture');
   assert.equal(typeTone('Практика'), 'practice');
   assert.equal(typeTone('Информационный час'), 'info');
+});
+
+test('консультации показываются вместе с ближайшим зачётом или экзаменом', () => {
+  const r11 = data.groups['Р-11'].exams;
+
+  const credits = filterSessionEvents(r11, 'credits');
+  assert.ok(
+    credits.some((item) => item.date === '2026-12-05' && item.type === 'Консультация' && item.start === '14:40'),
+    'консультация 05.12 у Демидовой перед диф. зачётом по социальной психологии должна быть в разделе «Зачёты»',
+  );
+  assert.ok(
+    credits.some((item) => item.date === '2026-12-16' && item.type === 'Консультация' && item.start === '10:50'),
+    'другая консультация перед диф. зачётом также остаётся в календаре',
+  );
+  assert.ok(credits.some((item) => item.subject === 'Социальная психология' && item.type === 'Диф. зачёт'));
+
+  const exams = filterSessionEvents(r11, 'exams');
+  assert.ok(
+    exams.some((item) => item.date === '2027-01-16' && item.type === 'Консультация'),
+    'консультация 16.01 должна отображаться перед экзаменом 19.01',
+  );
+  assert.ok(exams.some((item) => item.date === '2027-01-19' && item.type === 'Экзамен'));
+  assert.ok(
+    exams.some((item) => item.date === '2027-01-11' && item.type === 'Консультация'),
+    'консультация 11.01 должна отображаться перед экзаменом 12.01',
+  );
+  assert.ok(
+    exams.some((item) => item.date === '2027-01-22' && item.type === 'Консультация'),
+    'консультация 22.01 должна отображаться перед экзаменом 23.01',
+  );
+});
+
+test('в базу добавлены все консультации из загруженных таблиц сессии', () => {
+  const allEvents = Object.values(data.groups).flatMap((group) => group.exams || []);
+  const consultations = allEvents.filter((item) => item.type === 'Консультация');
+  assert.equal(data.meta.total_exams, 402);
+  assert.equal(allEvents.length, data.meta.total_exams);
+  assert.equal(consultations.length, 62);
+  assert.equal(
+    consultations.filter((item) => item.subject === 'Консультация перед экзаменом').length,
+    44,
+  );
+  assert.equal(
+    data.groups['Р-11'].exams.filter((item) => item.type === 'Консультация').length,
+    5,
+  );
 });
 
 test('в мини-приложении нет внешних запросов и аналитики', async () => {

@@ -3,25 +3,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-import { examLessons, scheduleFor, typeTone } from '../public/core.js';
+import { examLessons, filterSessionEvents, scheduleFor, typeTone } from '../public/core.js';
 import { formatDay, formatWeek, formatExams } from '../worker/bot.js';
 
 const data = JSON.parse(await readFile(new URL('../public/data/schedule.json', import.meta.url), 'utf8'));
 const at = (y, m, d, h = 8) => new Date(y, m - 1, d, h, 0);
 
-test('в данных 314 событий у 44 групп двух факультетов', () => {
+test('в данных 402 события у 44 групп двух факультетов', () => {
   const withExams = Object.entries(data.groups).filter(([, g]) => g.exams && g.exams.length);
   assert.equal(withExams.length, 44);
-  assert.equal(withExams.reduce((sum, [, g]) => sum + g.exams.length, 0), 314);
-  assert.equal(data.meta.total_exams, 314);
+  assert.equal(withExams.reduce((sum, [, g]) => sum + g.exams.length, 0), 402);
+  assert.equal(data.meta.total_exams, 402);
   for (const [name, group] of withExams) {
     assert.ok(['FEU', 'FKIF'].includes(group.faculty), name);
     for (const exam of group.exams) {
-      assert.match(exam.date, /^2026-\d\d-\d\d$/, name);
+      assert.match(exam.date, /^202[67]-\d\d-\d\d$/, name);
       assert.match(exam.start, /^\d\d:\d\d$/, name);
       assert.ok(exam.subject.length > 3, name);
     }
   }
+});
+
+test('консультация Р-11 перед социальной психологией видна в декабрьских зачётах', () => {
+  const credits = filterSessionEvents(data.groups['Р-11'].exams, 'credits');
+  const consultation = credits.find((item) => (
+    item.date === '2026-12-05'
+    && item.start === '14:40'
+    && item.type === 'Консультация'
+  ));
+  assert.ok(consultation, 'консультация 05.12 в 14:40 должна быть в декабрьском разделе зачётов');
+  assert.equal(consultation.room, '1-14');
+  assert.equal(consultation.teacher, 'ст.пр. Демидова И.Н.');
+  assert.ok(credits.some((item) => item.subject === 'Социальная психология' && item.type === 'Диф. зачёт'));
+});
+
+test('консультации января относятся к экзаменам, декабрьские зачёты остаются отдельно', () => {
+  const r11 = data.groups['Р-11'].exams;
+  const credits = filterSessionEvents(r11, 'credits');
+  const exams = filterSessionEvents(r11, 'exams');
+  assert.ok(credits.some((item) => item.date === '2026-12-05' && item.type === 'Консультация'));
+  assert.ok(credits.every((item) => item.date.startsWith('2026-12')));
+  assert.ok(exams.some((item) => item.date === '2027-01-11' && item.type === 'Консультация'));
+  assert.ok(exams.some((item) => item.date === '2027-01-12' && item.type === 'Экзамен'));
+  assert.ok(exams.every((item) => item.date.startsWith('2027-01')));
 });
 
 test('виды событий: зачёт, диф. зачёт, защита курсовой, консультация', () => {
@@ -48,7 +72,7 @@ test('зачёт не затирает обычные пары: они лежа�
 });
 
 test('виды занятий: зачёты получают свой тон, остальные не меняются', () => {
-  for (const type of ['Зачёт', 'Диф. зачёт', 'Защита курсовой', 'Консультация']) assert.equal(typeTone(type), 'exam');
+  for (const type of ['Экзамен', 'Зачёт', 'Диф. зачёт', 'Защита курсовой', 'Консультация']) assert.equal(typeTone(type), 'exam');
   assert.equal(typeTone('Лекция'), 'lecture');
   assert.equal(typeTone('Информационный час'), 'info');
   assert.equal(typeTone('Практика'), 'practice');
@@ -104,4 +128,20 @@ test('зачёт на воскресенье не скрывается подп�
   const message = formatDay(sundayData, 'Тест-91', '2026-11-15', '2026-11-16', null, at(2026, 11, 16));
   assert.match(message, /Проверочный зачёт/);
   assert.doesNotMatch(message, /Выходной — занятий нет/);
+});
+
+test('экзамены из официальных таблиц внесены с датами, временем, аудиториями и преподавателями', () => {
+  const groups = ['Ф-11','Ф-31','К-11','Л-11','Л-21','Л-22','Л-31','Л-41','Р-11','Р-21','Р-31','Р-41','Т-21','У-11'];
+  for (const group of groups) {
+    const exams = (data.groups[group]?.exams || []).filter((item) => item.type === 'Экзамен');
+    assert.ok(exams.length >= 2, group);
+    for (const exam of exams) {
+      assert.match(exam.date, /^202[67]-\d{2}-\d{2}$/);
+      assert.match(exam.start, /^\d{2}:\d{2}$/);
+      assert.ok(exam.room, group + ' room');
+      assert.ok(exam.teacher, group + ' teacher');
+    }
+  }
+  const r11 = data.groups['Р-11'].exams.find((item) => item.type === 'Экзамен' && item.date === '2027-01-12');
+  assert.deepEqual([r11.start, r11.room, r11.subject], ['09:00', 'А.1-36', 'Товароведение непродовольственных товаров']);
 });

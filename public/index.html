@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-08-5">
-<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-9">
+<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-09-2">
 <link rel="stylesheet" href="/overrides.css?v=0.7.0-2">
 <script src="/theme-system-v1.js?v=2026-12-08-4"></script>
 <style>
@@ -173,7 +173,9 @@
     <div class="picker" id="pickerContainer">
       <div class="picker-top-nav">
         <div class="unic-brand-pill" aria-label="UNIC">
-          <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+          <span class="unic-brand-3d-slot" aria-hidden="true">
+            <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+          </span>
           <span class="unic-brand-word">UNIC</span>
         </div>
         <button class="icon-button picker-back-btn" id="pickerBack" type="button" aria-label="Вернуться к расписанию" hidden>
@@ -781,7 +783,7 @@
    2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
    3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
 (function () {
-  var BUNDLE = '/app.bundle.js?v=79757b15';
+  var BUNDLE = '/app.bundle-7a7abe5a.js?v=7a7abe5a';
   var byId = function (id) { return document.getElementById(id); };
   var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
 
@@ -854,7 +856,7 @@
 })();
 </script>
 <script src="/newyear-v7.js?v=2026-12-01-2"></script>
-<script src="/unic-3d.bundle.js?v=00000000" defer></script>
+<script src="/unic-3d.bundle.js?v=71b3ab9d" defer></script>
 <!-- Unic 0.6.1 offline shell asset marker -->
 </body>
 </html>

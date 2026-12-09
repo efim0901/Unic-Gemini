@@ -2,20 +2,20 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 /**
- * UNIC Real-Time 3D Engine & Procedural Sculptures
- * - Single shared WebGLRenderer blitting to visible 2D slot canvases (zero multi-context crashes,
- *   zero backdrop-filter-over-WebGL stalls in mobile WebViews).
+ * UNIC Real-Time 3D Engine & Bespoke Liquid Glass Sculptures
+ * - Single shared WebGLRenderer blitting cleanly to visible 2D slot canvases.
+ * - Faithful 3D procedural replicas of all 8 custom Liquid Glass studio models:
+ *   1. UNIC U-Crest (ribbon)        5. Cut Crystal Cluster (crystal/exams)
+ *   2. Orbital Sphere (orbit)       6. Kinetic Glass Waves (flow/chill)
+ *   3. Chronometer (calls)          7. Snowflake Crystal (winter-crystal)
+ *   4. Glass Campus (campus)        8. Prism Magnifier Lens (search) + Signal Beacon
+ * - Parallel-transport Bishop frames, seamless LatheGeometry facets, anisotropic brushed metals.
  * - Software-WebGL guard (SwiftShader/llvmpipe/WARP) with fenceSync afterDraw pacing.
- * - Theme-reactive PBR glass, satin metal, and studio IBL materials synced to active palette.
- * - Smooth damped spring kinematics on pointer hover, drag, and tap impulse.
  */
 
 const BASE_PIXEL_RATIO_CAP = 1.75;
 const MAX_CANVAS_DIM = 420;
 const _vec3A = new THREE.Vector3();
-const _vec3B = new THREE.Vector3();
-const _colorA = new THREE.Color();
-const _colorB = new THREE.Color();
 
 const MODEL_FACTORIES = Object.create(null);
 const MATERIAL_PRESET_HOOKS = [];
@@ -61,48 +61,98 @@ function readThemePalette() {
   };
 }
 
-/**
- * Generates a smooth, thick beveled ribbon BufferGeometry along a 3D CatmullRomCurve3.
- */
-function createSculptedRibbonGeometry(curve, tubularSegments, width, thickness, twistTurns) {
-  const segs = tubularSegments || 72;
-  const w = width || 0.24;
-  const th = thickness || 0.055;
-  const twist = twistTurns || 0;
-  const profilePts = 14;
+// ── Procedural Geometry Builders ────────────────────────────────────────────
 
-  const frames = curve.computeFrenetFrames(segs, false);
+/**
+ * Rotation-minimizing Bishop (parallel-transport) frames along smooth 3D curves.
+ * Eliminates Frenet 180-degree twisting at inflection points.
+ */
+function computeBishopFrames(curve, segments) {
+  const tangents = [];
+  const normals = [];
+  const binormals = [];
+  const pts = [];
+
+  for (let i = 0; i <= segments; i += 1) {
+    const u = i / segments;
+    pts.push(curve.getPointAt(u));
+    tangents.push(curve.getTangentAt(u).normalize());
+  }
+
+  const t0 = tangents[0];
+  const ref = Math.abs(t0.z) < 0.85 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+  const n0 = new THREE.Vector3().crossVectors(t0, ref).normalize();
+  const b0 = new THREE.Vector3().crossVectors(t0, n0).normalize();
+  normals.push(n0);
+  binormals.push(b0);
+
+  const axis = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+
+  for (let i = 1; i <= segments; i += 1) {
+    const prevT = tangents[i - 1];
+    const currT = tangents[i];
+    const prevN = normals[i - 1].clone();
+    axis.crossVectors(prevT, currT);
+    const len = axis.length();
+    if (len > 1e-6) {
+      axis.divideScalar(len);
+      const angle = Math.acos(Math.max(-1, Math.min(1, prevT.dot(currT))));
+      q.setFromAxisAngle(axis, angle);
+      prevN.applyQuaternion(q);
+    }
+    prevN.addScaledVector(currT, -prevN.dot(currT)).normalize();
+    const currB = new THREE.Vector3().crossVectors(currT, prevN).normalize();
+    normals.push(prevN);
+    binormals.push(currB);
+  }
+
+  return { pts, tangents, normals, binormals };
+}
+
+/**
+ * Generates an organic tapered S-wave glass ribbon with optional width modulation and normal offset.
+ */
+function createSmoothRibbonGeometry(curve, tubularSegments, width, thickness, widthFn, normalOffset) {
+  const segs = tubularSegments || 72;
+  const wBase = width || 0.20;
+  const thBase = thickness || 0.056;
+  const nOff = normalOffset || 0;
+  const profilePts = 16;
+
+  const { pts, normals, binormals } = computeBishopFrames(curve, segs);
   const positions = [];
   const uvs = [];
   const indices = [];
 
   for (let i = 0; i <= segs; i += 1) {
     const u = i / segs;
-    const pt = curve.getPointAt(u);
-    const N = frames.normals[i];
-    const B = frames.binormals[i];
-    const angleTwist = twist * u * Math.PI * 2;
-    const cosT = Math.cos(angleTwist);
-    const sinT = Math.sin(angleTwist);
+    const pt = pts[i];
+    const N = normals[i];
+    const B = binormals[i];
 
-    // Taper smoothly near ends when not closed
-    const taper = curve.closed ? 1 : (0.55 + 0.45 * Math.sin(u * Math.PI));
+    const endDist = Math.min(u, 1 - u);
+    const endRatio = Math.min(1, endDist / 0.14);
+    const tipTaper = curve.closed ? 1 : (0.14 + 0.86 * Math.sin(endRatio * Math.PI * 0.5));
+    const waveMod = typeof widthFn === 'function' ? widthFn(u) : 1;
+    const curW = wBase * tipTaper * waveMod;
+    const curTh = thBase * (0.28 + 0.72 * tipTaper);
+
+    const cxCenter = pt.x + N.x * nOff;
+    const cyCenter = pt.y + N.y * nOff;
+    const czCenter = pt.z + N.z * nOff;
 
     for (let j = 0; j <= profilePts; j += 1) {
       const v = (j / profilePts) * Math.PI * 2;
-      // Squircle-like ribbon cross section: wide & gently rounded edges
       const cx = Math.cos(v);
       const cy = Math.sin(v);
-      const sx = Math.sign(cx) * Math.pow(Math.abs(cx), 0.7) * (w * 0.5) * taper;
-      const sy = Math.sign(cy) * Math.pow(Math.abs(cy), 0.7) * (th * 0.5) * taper;
-
-      const rx = sx * cosT - sy * sinT;
-      const ry = sx * sinT + sy * cosT;
+      const sx = Math.sign(cx) * Math.pow(Math.abs(cx), 0.76) * (curW * 0.5);
+      const sy = Math.sign(cy) * Math.pow(Math.abs(cy), 0.76) * (curTh * 0.5);
 
       positions.push(
-        pt.x + N.x * rx + B.x * ry,
-        pt.y + N.y * rx + B.y * ry,
-        pt.z + N.z * rx + B.z * ry
+        cxCenter + N.x * sx + B.x * sy,
+        cyCenter + N.y * sx + B.y * sy,
+        czCenter + N.z * sx + B.z * sy
       );
       uvs.push(u, j / profilePts);
     }
@@ -120,6 +170,23 @@ function createSculptedRibbonGeometry(curve, tubularSegments, width, thickness, 
     }
   }
 
+  if (!curve.closed) {
+    const startCenterIdx = positions.length / 3;
+    positions.push(pts[0].x + normals[0].x * nOff, pts[0].y + normals[0].y * nOff, pts[0].z + normals[0].z * nOff);
+    uvs.push(0, 0.5);
+    for (let j = 0; j < profilePts; j += 1) {
+      indices.push(startCenterIdx, j + 1, j);
+    }
+
+    const endCenterIdx = positions.length / 3;
+    const lastOffset = segs * stride;
+    positions.push(pts[segs].x + normals[segs].x * nOff, pts[segs].y + normals[segs].y * nOff, pts[segs].z + normals[segs].z * nOff);
+    uvs.push(1, 0.5);
+    for (let j = 0; j < profilePts; j += 1) {
+      indices.push(endCenterIdx, lastOffset + j, lastOffset + j + 1);
+    }
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -128,77 +195,246 @@ function createSculptedRibbonGeometry(curve, tubularSegments, width, thickness, 
   return geo;
 }
 
+/**
+ * Seamless single-piece faceted crystal prism using LatheGeometry (zero internal caps).
+ */
+function createSeamlessCrystalGeometry(radius, height, sides) {
+  const r = radius || 0.18;
+  const h = height || 0.86;
+  const profile = [
+    new THREE.Vector2(0.0, -h * 0.50),
+    new THREE.Vector2(r * 0.88, -h * 0.28),
+    new THREE.Vector2(r, 0.0),
+    new THREE.Vector2(r * 0.94, h * 0.28),
+    new THREE.Vector2(0.0, h * 0.50),
+  ];
+  const geo = new THREE.LatheGeometry(profile, sides || 6);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Smooth symmetric U-shaped arch with rounded caps for the UNIC U-crest.
+ */
+function createUCShape(outerR, innerR, legTopY, cy) {
+  const midR = (outerR + innerR) * 0.5;
+  const capR = (outerR - innerR) * 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(outerR, legTopY);
+  shape.lineTo(outerR, cy);
+  shape.absarc(0, cy, outerR, 0, Math.PI, true);
+  shape.lineTo(-outerR, legTopY);
+  shape.absarc(-midR, legTopY, capR, Math.PI, 0, true);
+  shape.lineTo(-innerR, cy);
+  shape.absarc(0, cy, innerR, Math.PI, 0, false);
+  shape.lineTo(innerR, legTopY);
+  shape.absarc(midR, legTopY, capR, Math.PI, 0, true);
+  return shape;
+}
+
+/**
+ * Clean beveled hollow metallic ring collar using LatheGeometry (rotated onto XY plane).
+ */
+function createBeveledRingCollarGeometry(innerR, outerR, depth, bevel) {
+  const b = bevel || 0.012;
+  const hd = depth * 0.5;
+  const profile = [
+    new THREE.Vector2(innerR + b, -hd),
+    new THREE.Vector2(outerR - b, -hd),
+    new THREE.Vector2(outerR, -hd + b),
+    new THREE.Vector2(outerR, hd - b),
+    new THREE.Vector2(outerR - b, hd),
+    new THREE.Vector2(innerR + b, hd),
+    new THREE.Vector2(innerR, hd - b),
+    new THREE.Vector2(innerR, -hd + b),
+    new THREE.Vector2(innerR + b, -hd),
+  ];
+  const geo = new THREE.LatheGeometry(profile, 64);
+  geo.rotateX(Math.PI * 0.5);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createRoundedPlateGeometry(w, d, h, r) {
+  const shape = new THREE.Shape();
+  const hw = w * 0.5;
+  const hd = d * 0.5;
+  const rad = Math.min(r, hw * 0.9, hd * 0.9);
+  shape.moveTo(-hw + rad, -hd);
+  shape.lineTo(hw - rad, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + rad);
+  shape.lineTo(hw, hd - rad);
+  shape.quadraticCurveTo(hw, hd, hw - rad, hd);
+  shape.lineTo(-hw + rad, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - rad);
+  shape.lineTo(-hw, -hd + rad);
+  shape.quadraticCurveTo(-hw, -hd, -hw + rad, -hd);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: h,
+    bevelEnabled: true,
+    bevelThickness: Math.min(0.020, h * 0.22),
+    bevelSize: Math.min(0.018, rad * 0.45),
+    bevelSegments: 3,
+    curveSegments: 10,
+  });
+  geo.rotateX(-Math.PI * 0.5);
+  return geo;
+}
+
+// ── Physical Material Palette (Optical Sapphire, Champagne Gold, Platinum) ─
+
+function blendHexColors(hexA, hexB, ratio) {
+  const cA = new THREE.Color(hexA);
+  const cB = new THREE.Color(hexB);
+  return cA.lerp(cB, ratio);
+}
+
 function createMaterialSet(theme, isSoftwareGl) {
   const isLight = theme.appearance === 'light';
   const useTransmission = !isSoftwareGl;
 
-  const primaryGlass = new THREE.MeshPhysicalMaterial({
-    color: theme.accent,
+  const sapphireGlass = new THREE.MeshPhysicalMaterial({
+    color: blendHexColors(theme.accent, 0x2a76f0, 0.35),
     emissive: theme.deep,
-    emissiveIntensity: isLight ? 0.14 : 0.28,
-    roughness: 0.12,
-    metalness: 0.1,
+    emissiveIntensity: isLight ? 0.14 : 0.24,
+    roughness: 0.05,
+    metalness: 0.04,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    ior: 1.54,
-    reflectivity: 0.9,
-    transmission: useTransmission ? 0.42 : 0,
-    thickness: 0.85,
+    clearcoatRoughness: 0.03,
+    ior: 1.58,
+    reflectivity: 0.95,
+    transmission: useTransmission ? 0.76 : 0,
+    thickness: 0.90,
     attenuationColor: new THREE.Color(theme.accentStrong),
-    attenuationDistance: 1.4,
+    attenuationDistance: 1.15,
     transparent: true,
-    opacity: useTransmission ? 0.96 : 0.82,
+    opacity: useTransmission ? 0.96 : 0.78,
   });
 
-  const crystalGlass = new THREE.MeshPhysicalMaterial({
-    color: theme.accentStrong,
+  const clearGlass = new THREE.MeshPhysicalMaterial({
+    color: blendHexColors(theme.accentStrong, 0xe8f3ff, 0.52),
     emissive: theme.accent,
-    emissiveIntensity: isLight ? 0.12 : 0.22,
-    roughness: 0.06,
-    metalness: 0.05,
+    emissiveIntensity: isLight ? 0.10 : 0.16,
+    roughness: 0.04,
+    metalness: 0.02,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    ior: 1.72,
-    iridescence: isSoftwareGl ? 0 : 0.45,
-    iridescenceIOR: 1.35,
-    transmission: useTransmission ? 0.74 : 0,
-    thickness: 1.1,
-    attenuationColor: new THREE.Color(theme.teal),
-    attenuationDistance: 1.2,
+    clearcoatRoughness: 0.03,
+    ior: 1.66,
+    iridescence: isSoftwareGl ? 0 : 0.38,
+    iridescenceIOR: 1.33,
+    transmission: useTransmission ? 0.86 : 0,
+    thickness: 0.95,
+    attenuationColor: new THREE.Color(theme.accentStrong),
+    attenuationDistance: 1.45,
     transparent: true,
     opacity: useTransmission ? 0.94 : 0.68,
   });
 
-  const satinMetal = new THREE.MeshPhysicalMaterial({
-    color: isLight ? 0xdbe6f8 : 0xdfe9ff,
+  const facetedCrystal = clearGlass.clone();
+  facetedCrystal.color = blendHexColors(theme.accentStrong, 0x4ca2ff, 0.5);
+  facetedCrystal.flatShading = true;
+  facetedCrystal.ior = 1.85;
+  facetedCrystal.needsUpdate = true;
+
+  const goldCrystal = new THREE.MeshPhysicalMaterial({
+    color: 0xf4dfb8,
+    emissive: 0x8a6124,
+    emissiveIntensity: isLight ? 0.12 : 0.22,
+    roughness: 0.08,
+    metalness: 0.14,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    ior: 1.72,
+    transmission: useTransmission ? 0.70 : 0,
+    thickness: 0.85,
+    attenuationColor: new THREE.Color(0xdca75e),
+    attenuationDistance: 1.0,
+    flatShading: true,
+    transparent: true,
+    opacity: useTransmission ? 0.95 : 0.82,
+  });
+
+  const platinumMetal = new THREE.MeshPhysicalMaterial({
+    color: isLight ? 0xd8e3f4 : 0xe3ecfa,
     emissive: theme.deep,
-    emissiveIntensity: 0.12,
-    roughness: 0.24,
-    metalness: 0.88,
+    emissiveIntensity: isLight ? 0.05 : 0.09,
+    roughness: 0.22,
+    metalness: 0.92,
+    anisotropy: 0.78,
+    anisotropyRotation: 0.35,
     clearcoat: 0.45,
-    clearcoatRoughness: 0.18,
+    clearcoatRoughness: 0.14,
   });
 
-  const goldAccent = new THREE.MeshPhysicalMaterial({
-    color: theme.gold,
-    emissive: theme.gold,
-    emissiveIntensity: isLight ? 0.12 : 0.26,
-    roughness: 0.18,
-    metalness: 0.86,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.1,
+  const champagneGold = new THREE.MeshPhysicalMaterial({
+    color: blendHexColors(0xe8cd9e, theme.gold, 0.22),
+    emissive: 0x7a5722,
+    emissiveIntensity: isLight ? 0.09 : 0.16,
+    roughness: 0.19,
+    metalness: 0.90,
+    anisotropy: 0.76,
+    anisotropyRotation: 0.25,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.10,
   });
 
-  const tealGlow = new THREE.MeshPhysicalMaterial({
-    color: theme.teal,
-    emissive: theme.teal,
-    emissiveIntensity: isLight ? 0.22 : 0.48,
-    roughness: 0.16,
-    metalness: 0.2,
-    clearcoat: 0.9,
+  const pearlMetal = new THREE.MeshPhysicalMaterial({
+    color: 0xdce8ff,
+    emissive: theme.accent,
+    emissiveIntensity: isLight ? 0.14 : 0.20,
+    roughness: 0.13,
+    metalness: 0.62,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    iridescence: isSoftwareGl ? 0 : 0.45,
+    iridescenceIOR: 1.32,
   });
 
-  const set = { primaryGlass, crystalGlass, satinMetal, goldAccent, tealGlow };
+  const cyanCore = new THREE.MeshPhysicalMaterial({
+    color: blendHexColors(theme.teal, 0x5be8ff, 0.55),
+    emissive: blendHexColors(theme.teal, 0x3adfff, 0.60),
+    emissiveIntensity: isLight ? 0.52 : 0.92,
+    roughness: 0.10,
+    metalness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+  });
+
+  const frostOrb = new THREE.MeshPhysicalMaterial({
+    color: 0xdbe9ff,
+    emissive: theme.accentStrong,
+    emissiveIntensity: isLight ? 0.14 : 0.20,
+    roughness: 0.24,
+    metalness: 0.06,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
+    transmission: useTransmission ? 0.55 : 0,
+    thickness: 0.72,
+    attenuationColor: new THREE.Color(theme.accentStrong),
+    attenuationDistance: 1.0,
+    transparent: true,
+    opacity: useTransmission ? 0.94 : 0.82,
+  });
+
+  const set = {
+    sapphireGlass,
+    clearGlass,
+    facetedCrystal,
+    goldCrystal,
+    platinumMetal,
+    champagneGold,
+    pearlMetal,
+    cyanCore,
+    frostOrb,
+    // Legacy aliases preserved for external hooks
+    primaryGlass: sapphireGlass,
+    crystalGlass: clearGlass,
+    satinMetal: platinumMetal,
+    goldAccent: champagneGold,
+    tealGlow: cyanCore,
+  };
+
   for (let i = 0; i < MATERIAL_PRESET_HOOKS.length; i += 1) {
     try { MATERIAL_PRESET_HOOKS[i](set, theme, isSoftwareGl); } catch (e) {}
   }
@@ -207,379 +443,644 @@ function createMaterialSet(theme, isSoftwareGl) {
 
 function updateMaterialSet(set, theme) {
   const isLight = theme.appearance === 'light';
-  set.primaryGlass.color.setHex(theme.accent);
-  set.primaryGlass.emissive.setHex(theme.deep);
-  set.primaryGlass.emissiveIntensity = isLight ? 0.14 : 0.28;
-  set.primaryGlass.attenuationColor.setHex(theme.accentStrong);
 
-  set.crystalGlass.color.setHex(theme.accentStrong);
-  set.crystalGlass.emissive.setHex(theme.accent);
-  set.crystalGlass.emissiveIntensity = isLight ? 0.12 : 0.22;
-  set.crystalGlass.attenuationColor.setHex(theme.teal);
+  set.sapphireGlass.color.copy(blendHexColors(theme.accent, 0x2a76f0, 0.35));
+  set.sapphireGlass.emissive.setHex(theme.deep);
+  set.sapphireGlass.emissiveIntensity = isLight ? 0.14 : 0.24;
+  set.sapphireGlass.attenuationColor.setHex(theme.accentStrong);
 
-  set.satinMetal.color.setHex(isLight ? 0xdbe6f8 : 0xdfe9ff);
-  set.satinMetal.emissive.setHex(theme.deep);
+  set.clearGlass.color.copy(blendHexColors(theme.accentStrong, 0xe8f3ff, 0.52));
+  set.clearGlass.emissive.setHex(theme.accent);
+  set.clearGlass.emissiveIntensity = isLight ? 0.10 : 0.16;
+  set.clearGlass.attenuationColor.setHex(theme.accentStrong);
 
-  set.goldAccent.color.setHex(theme.gold);
-  set.goldAccent.emissive.setHex(theme.gold);
-  set.goldAccent.emissiveIntensity = isLight ? 0.12 : 0.26;
+  set.facetedCrystal.color.copy(blendHexColors(theme.accentStrong, 0x4ca2ff, 0.5));
+  set.facetedCrystal.emissive.setHex(theme.accent);
+  set.facetedCrystal.emissiveIntensity = isLight ? 0.12 : 0.18;
 
-  set.tealGlow.color.setHex(theme.teal);
-  set.tealGlow.emissive.setHex(theme.teal);
-  set.tealGlow.emissiveIntensity = isLight ? 0.22 : 0.48;
+  set.platinumMetal.color.setHex(isLight ? 0xd8e3f4 : 0xe3ecfa);
+  set.platinumMetal.emissive.setHex(theme.deep);
+
+  set.champagneGold.color.copy(blendHexColors(0xe8cd9e, theme.gold, 0.22));
+
+  set.pearlMetal.emissive.setHex(theme.accent);
+
+  set.cyanCore.color.copy(blendHexColors(theme.teal, 0x5be8ff, 0.55));
+  set.cyanCore.emissive.copy(blendHexColors(theme.teal, 0x3adfff, 0.60));
+  set.cyanCore.emissiveIntensity = isLight ? 0.52 : 0.92;
+
+  set.frostOrb.emissive.setHex(theme.accentStrong);
+  set.frostOrb.attenuationColor.setHex(theme.accentStrong);
 }
 
-// ── Procedural Multi-Part 3D Models (3-8 sub-meshes each) ──────────────────
+// ── Exact Bespoke 3D Replicas of the 8 Liquid Glass Studio Models ────────────
 
+/** 1. UNIC U-Crest Ribbon (Matches reference Image 7) */
 function buildRibbonModel(mats) {
   const root = new THREE.Group();
-  const loopPts = [
-    new THREE.Vector3(-0.46, 0.56, 0.10),
-    new THREE.Vector3(-0.48, 0.04, -0.08),
-    new THREE.Vector3(-0.24, -0.48, 0.12),
-    new THREE.Vector3(0.08, -0.58, 0.24),
-    new THREE.Vector3(0.38, -0.32, 0.04),
-    new THREE.Vector3(0.32, 0.06, -0.20),
-    new THREE.Vector3(-0.04, 0.14, -0.14),
-    new THREE.Vector3(0.08, 0.46, 0.16),
-    new THREE.Vector3(0.46, 0.54, 0.08),
-  ];
-  const curve = new THREE.CatmullRomCurve3(loopPts, false, 'catmullrom', 0.55);
 
-  const ribbonGeo = createSculptedRibbonGeometry(curve, 84, 0.27, 0.072, 0.38);
-  const ribbonMesh = new THREE.Mesh(ribbonGeo, mats.primaryGlass);
-  root.add(ribbonMesh);
+  // Thick optical sapphire-clear glass U frame
+  const outerShape = createUCShape(0.45, 0.23, 0.29, -0.04);
+  const glassGeo = new THREE.ExtrudeGeometry(outerShape, {
+    depth: 0.19,
+    bevelEnabled: true,
+    bevelThickness: 0.040,
+    bevelSize: 0.036,
+    bevelSegments: 4,
+    curveSegments: 28,
+  });
+  glassGeo.translate(0, 0, -0.095);
+  const glassU = new THREE.Mesh(glassGeo, mats.clearGlass);
+  root.add(glassU);
 
-  const spineGeo = new THREE.TubeGeometry(curve, 72, 0.024, 10, false);
-  const spineMesh = new THREE.Mesh(spineGeo, mats.satinMetal);
-  spineMesh.position.z = 0.025;
-  root.add(spineMesh);
+  // Recessed brushed champagne-gold inner U-ribbon laminated along the front & channel
+  const goldShape = createUCShape(0.39, 0.25, 0.275, -0.04);
+  const goldGeo = new THREE.ExtrudeGeometry(goldShape, {
+    depth: 0.11,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.016,
+    bevelSegments: 3,
+    curveSegments: 28,
+  });
+  goldGeo.translate(0, 0, -0.035);
+  const goldU = new THREE.Mesh(goldGeo, mats.champagneGold);
+  root.add(goldU);
 
-  const haloGeo = new THREE.TorusGeometry(0.64, 0.018, 12, 64);
-  const haloMesh = new THREE.Mesh(haloGeo, mats.crystalGlass);
-  haloMesh.rotation.set(Math.PI * 0.36, -Math.PI * 0.16, 0.2);
-  root.add(haloMesh);
+  // Inner blue sapphire core strip subtly glowing inside the glass bend
+  const innerSapphire = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(createUCShape(0.415, 0.34, 0.26, -0.04), {
+      depth: 0.07,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+      curveSegments: 24,
+    }),
+    mats.sapphireGlass
+  );
+  innerSapphire.position.z = -0.075;
+  root.add(innerSapphire);
 
-  const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 24), mats.crystalGlass);
-  coreOrb.position.set(0.02, -0.14, 0.02);
-  root.add(coreOrb);
+  // Floating frosted optical glass sphere inside the U cavity
+  const centerOrb = new THREE.Mesh(new THREE.SphereGeometry(0.155, 32, 32), mats.frostOrb);
+  centerOrb.position.set(0, 0.09, 0.02);
+  const innerGlow = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), mats.cyanCore);
+  centerOrb.add(innerGlow);
+  root.add(centerOrb);
 
-  const tracerOrb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), mats.tealGlow);
-  root.add(tracerOrb);
+  // Ultra-slim slanted cyan optical glass halo ring + orbiting glowing cyan pearl
+  const haloGroup = new THREE.Group();
+  haloGroup.rotation.set(1.26, 0.20, 0.34);
+  const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.014, 14, 72), mats.clearGlass);
+  const cyanPearl = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 16), mats.cyanCore);
+  cyanPearl.position.set(0.60, 0, 0);
+  haloGroup.add(haloRing, cyanPearl);
+  root.add(haloGroup);
 
   root.userData.update = (t, dt, anim) => {
-    const pulse = 1 + anim.impulse * 0.08;
+    const pulse = 1 + anim.impulse * 0.07;
     root.scale.setScalar(pulse);
-    root.rotation.y = Math.sin(t * 0.75) * 0.34 + anim.spin + anim.tiltX * 0.45;
-    root.rotation.x = Math.cos(t * 0.6) * 0.14 + anim.tiltY * 0.35;
-    root.position.y = Math.sin(t * 1.15) * 0.05;
+    root.position.y = Math.sin(t * 1.05) * 0.032;
+    root.rotation.y = -0.34 + Math.sin(t * 0.65) * 0.24 + anim.spin + anim.tiltX * 0.45;
+    root.rotation.x = 0.14 + Math.cos(t * 0.55) * 0.10 + anim.tiltY * 0.32;
 
-    haloMesh.rotation.z = t * 0.35 + anim.spin * 0.6;
-    coreOrb.position.y = -0.14 + Math.sin(t * 1.5) * 0.04;
-
-    const u = (t * 0.16 + anim.spin * 0.08) % 1;
-    curve.getPointAt(u < 0 ? u + 1 : u, _vec3A);
-    tracerOrb.position.copy(_vec3A);
+    centerOrb.position.y = 0.09 + Math.sin(t * 1.5) * 0.028;
+    haloGroup.rotation.z = 0.34 + t * 0.45 + anim.spin * 0.35;
   };
   return root;
 }
 
+/** 2. Planetary Gyroscope Sphere (Matches reference Image 6) */
 function buildOrbitModel(mats) {
   const root = new THREE.Group();
 
-  const innerCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.20, 1), mats.tealGlow);
-  root.add(innerCore);
+  // Outer clear crystal orb
+  const crystalOrb = new THREE.Mesh(new THREE.SphereGeometry(0.325, 36, 36), mats.clearGlass);
+  root.add(crystalOrb);
 
-  const glassSphere = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 32), mats.crystalGlass);
-  root.add(glassSphere);
+  // Layered frosted wave ribbons swirling inside the glass orb
+  const swirlKnot = new THREE.Mesh(
+    new THREE.TorusKnotGeometry(0.145, 0.044, 72, 16, 2, 3),
+    mats.sapphireGlass
+  );
+  swirlKnot.scale.set(1.16, 0.80, 0.92);
+  swirlKnot.rotation.set(0.4, 0.6, 0.2);
+  root.add(swirlKnot);
 
-  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.042, 18, 72), mats.primaryGlass);
-  outerRing.rotation.set(Math.PI * 0.33, 0.24, 0);
-  root.add(outerRing);
+  const nebulaCore = new THREE.Mesh(new THREE.SphereGeometry(0.092, 20, 20), mats.cyanCore);
+  nebulaCore.position.set(0.02, -0.04, 0.04);
+  root.add(nebulaCore);
 
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.02, 14, 64), mats.satinMetal);
-  innerRing.rotation.set(-Math.PI * 0.28, -0.35, 0.4);
-  root.add(innerRing);
+  // Primary translucent sapphire-cyan ring + glowing cyan bead on lower-left
+  const cyanGroup = new THREE.Group();
+  cyanGroup.rotation.set(Math.PI * 0.36, 0.38, -0.18);
+  const cyanRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.020, 16, 72), mats.sapphireGlass);
+  const cyanSat = new THREE.Mesh(new THREE.SphereGeometry(0.044, 18, 18), mats.cyanCore);
+  cyanSat.position.set(-0.56 * Math.cos(0.45), -0.56 * Math.sin(0.45), 0);
+  cyanGroup.add(cyanRing, cyanSat);
+  root.add(cyanGroup);
 
-  const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.014, 12, 64), mats.goldAccent);
-  goldRing.rotation.set(Math.PI * 0.44, -0.18, 0.2);
-  root.add(goldRing);
-
-  const satA = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 18), mats.tealGlow);
-  const satB = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 16), mats.goldAccent);
-  root.add(satA, satB);
+  // Secondary champagne-gold-to-platinum slim track + champagne gold satellite on upper-right
+  const goldGroup = new THREE.Group();
+  goldGroup.rotation.set(Math.PI * 0.42, -0.34, 0.26);
+  const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.015, 14, 72), mats.champagneGold);
+  const goldSat = new THREE.Mesh(new THREE.SphereGeometry(0.044, 18, 18), mats.champagneGold);
+  goldSat.position.set(0.51 * Math.cos(0.35), 0.51 * Math.sin(0.35), 0);
+  goldGroup.add(goldRing, goldSat);
+  root.add(goldGroup);
 
   root.userData.update = (t, dt, anim) => {
-    root.position.y = Math.sin(t * 1.1) * 0.05;
-    root.rotation.y = anim.spin + anim.tiltX * 0.5 + Math.sin(t * 0.5) * 0.22;
-    root.rotation.x = anim.tiltY * 0.4 + Math.cos(t * 0.45) * 0.1;
+    root.position.y = Math.sin(t * 1.0) * 0.036;
+    root.rotation.y = anim.spin + anim.tiltX * 0.5 + Math.sin(t * 0.48) * 0.20;
+    root.rotation.x = anim.tiltY * 0.38 + Math.cos(t * 0.42) * 0.09;
 
-    innerCore.rotation.y = t * 0.8;
-    innerCore.rotation.x = t * 0.55;
-    innerCore.scale.setScalar(1 + Math.sin(t * 2.2) * 0.07 + anim.impulse * 0.16);
+    swirlKnot.rotation.y = t * 0.45;
+    swirlKnot.rotation.z = Math.sin(t * 0.7) * 0.25;
+    nebulaCore.scale.setScalar(1 + Math.sin(t * 2.0) * 0.08 + anim.impulse * 0.14);
 
-    outerRing.rotation.z = t * 0.42;
-    innerRing.rotation.z = -t * 0.68;
-    goldRing.rotation.z = t * 0.28;
-
-    const a1 = t * 1.35 + anim.spin;
-    satA.position.set(Math.cos(a1) * 0.66, Math.sin(a1) * 0.38, Math.sin(a1) * 0.52);
-    const a2 = -t * 0.95 + 1.4;
-    satB.position.set(Math.cos(a2) * 0.52, -Math.sin(a2) * 0.34, Math.cos(a2) * 0.38);
+    cyanGroup.rotation.z = -0.18 + t * 0.52;
+    goldGroup.rotation.z = 0.26 - t * 0.68;
   };
   return root;
 }
 
-function createRoundedTower(w, d, h, r) {
-  const shape = new THREE.Shape();
-  const hw = w * 0.5;
-  const hd = d * 0.5;
-  shape.moveTo(-hw + r, -hd);
-  shape.lineTo(hw - r, -hd);
-  shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
-  shape.lineTo(hw, hd - r);
-  shape.quadraticCurveTo(hw, hd, hw - r, hd);
-  shape.lineTo(-hw + r, hd);
-  shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
-  shape.lineTo(-hw, -hd + r);
-  shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: h,
-    bevelEnabled: true,
-    bevelThickness: 0.032,
-    bevelSize: 0.028,
-    bevelSegments: 3,
-    curveSegments: 8,
-  });
-  geo.rotateX(-Math.PI * 0.5);
-  return geo;
-}
-
-function buildCampusModel(mats) {
+/** 3. Spatial Glass Chronometer (Matches reference Image 5) */
+function buildCallsModel(mats) {
   const root = new THREE.Group();
 
-  const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.72, 0.78, 0.09, 36),
-    mats.satinMetal
-  );
-  plinth.position.y = -0.46;
-  root.add(plinth);
-
-  const plinthRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.75, 0.016, 12, 56),
-    mats.crystalGlass
-  );
-  plinthRing.rotation.x = Math.PI * 0.5;
-  plinthRing.position.y = -0.41;
-  root.add(plinthRing);
-
-  const specs = [
-    { x: -0.26, z: 0.08, w: 0.28, d: 0.28, h: 0.62, mat: mats.primaryGlass },
-    { x: 0.02, z: -0.10, w: 0.32, d: 0.30, h: 0.92, mat: mats.crystalGlass },
-    { x: 0.30, z: 0.10, w: 0.26, d: 0.26, h: 0.52, mat: mats.primaryGlass },
-    { x: -0.02, z: 0.24, w: 0.38, d: 0.20, h: 0.32, mat: mats.satinMetal },
+  // Domed translucent sapphire lens body
+  const lensProfile = [
+    new THREE.Vector2(0.0, -0.075),
+    new THREE.Vector2(0.40, -0.072),
+    new THREE.Vector2(0.485, -0.038),
+    new THREE.Vector2(0.495, 0.025),
+    new THREE.Vector2(0.45, 0.080),
+    new THREE.Vector2(0.28, 0.122),
+    new THREE.Vector2(0.0, 0.136),
   ];
+  const lensGeo = new THREE.LatheGeometry(lensProfile, 64);
+  lensGeo.rotateX(Math.PI * 0.5);
+  lensGeo.computeVertexNormals();
+  const lensBody = new THREE.Mesh(lensGeo, mats.sapphireGlass);
+  root.add(lensBody);
 
-  const towers = specs.map((s) => {
-    const mesh = new THREE.Mesh(createRoundedTower(s.w, s.d, s.h, 0.055), s.mat);
-    mesh.position.set(s.x, -0.41, s.z);
-    mesh.userData.baseY = -0.41;
-    root.add(mesh);
-    return mesh;
-  });
+  // Subtle internal curved glow disc inside the sapphire watch crystal
+  const innerDisc = new THREE.Mesh(new THREE.SphereGeometry(0.37, 32, 24), mats.clearGlass);
+  innerDisc.scale.set(1, 1, 0.14);
+  innerDisc.position.z = -0.015;
+  root.add(innerDisc);
 
-  const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mats.goldAccent);
-  beacon.position.set(0.02, 0.74, -0.10);
-  root.add(beacon);
+  // Brushed platinum metallic outer bezel band wrapping the watch perimeter
+  const bezelGeo = createBeveledRingCollarGeometry(0.468, 0.515, 0.096, 0.014);
+  const bezelBand = new THREE.Mesh(bezelGeo, mats.platinumMetal);
+  root.add(bezelBand);
 
-  const skyArc = new THREE.Mesh(
-    new THREE.TorusGeometry(0.68, 0.015, 12, 56, Math.PI * 1.25),
-    mats.tealGlow
-  );
-  skyArc.rotation.set(Math.PI * 0.34, 0.25, -0.6);
-  skyArc.position.y = 0.08;
-  root.add(skyArc);
+  // Four cardinal capsule hour markers (12 & 9 cyan-mint, 3 & 6 champagne gold)
+  const pipPositions = [
+    { x: 0, y: 0.34, rot: 0, mat: mats.cyanCore },
+    { x: 0.34, y: 0, rot: Math.PI * 0.5, mat: mats.champagneGold },
+    { x: 0, y: -0.34, rot: 0, mat: mats.champagneGold },
+    { x: -0.34, y: 0, rot: Math.PI * 0.5, mat: mats.cyanCore },
+  ];
+  for (let i = 0; i < pipPositions.length; i += 1) {
+    const p = pipPositions[i];
+    const pip = new THREE.Mesh(new THREE.CapsuleGeometry(0.020, 0.062, 8, 14), p.mat);
+    pip.position.set(p.x, p.y, 0.048);
+    pip.rotation.z = p.rot;
+    root.add(pip);
+  }
 
-  root.userData.update = (t, dt, anim) => {
-    root.rotation.y = -0.35 + Math.sin(t * 0.55) * 0.22 + anim.spin + anim.tiltX * 0.45;
-    root.rotation.x = 0.16 + anim.tiltY * 0.28;
-    root.position.y = Math.sin(t * 0.95) * 0.035;
+  // Center brushed gold hub & 10:10 champagne-gold capsule hands
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.038, 24), mats.champagneGold);
+  hub.rotation.x = Math.PI * 0.5;
+  hub.position.z = 0.072;
+  root.add(hub);
 
-    for (let i = 0; i < towers.length; i += 1) {
-      towers[i].position.y = towers[i].userData.baseY + Math.sin(t * 1.4 + i * 0.9) * 0.018;
-    }
-    beacon.rotation.y = t * 1.2;
-    beacon.position.y = 0.72 + Math.sin(t * 1.8) * 0.05 + anim.impulse * 0.08;
-    skyArc.rotation.z = -0.6 + Math.sin(t * 0.7) * 0.25;
-  };
-  return root;
-}
-
-function buildCrystalModel(mats) {
-  const root = new THREE.Group();
-
-  const makeShard = (r, h, mat) => {
-    const geo = new THREE.CylinderGeometry(0.02, r, h * 0.45, 6);
-    const body = new THREE.CylinderGeometry(r, r * 0.78, h * 0.55, 6);
-    const cap = new THREE.CylinderGeometry(r * 0.78, 0.02, h * 0.28, 6);
+  const makeHand = (len, radius) => {
     const grp = new THREE.Group();
-    const top = new THREE.Mesh(geo, mat);
-    top.position.y = h * 0.5;
-    const mid = new THREE.Mesh(body, mat);
-    mid.position.y = 0;
-    const bot = new THREE.Mesh(cap, mat);
-    bot.position.y = -h * 0.41;
-    grp.add(top, mid, bot);
+    const pill = new THREE.Mesh(new THREE.CapsuleGeometry(radius, len, 8, 14), mats.champagneGold);
+    pill.scale.z = 0.55;
+    pill.position.y = len * 0.5 + 0.015;
+    grp.add(pill);
     return grp;
   };
 
-  const mainShard = makeShard(0.24, 0.98, mats.crystalGlass);
-  mainShard.rotation.z = -0.08;
-  root.add(mainShard);
+  const hourHand = makeHand(0.185, 0.022);
+  hourHand.position.z = 0.066;
+  const minuteHand = makeHand(0.285, 0.019);
+  minuteHand.position.z = 0.082;
+  root.add(hourHand, minuteHand);
 
-  const sideA = makeShard(0.14, 0.58, mats.primaryGlass);
-  sideA.position.set(-0.28, -0.14, 0.12);
-  sideA.rotation.set(0.18, 0.4, 0.36);
-  root.add(sideA);
-
-  const sideB = makeShard(0.12, 0.50, mats.goldAccent);
-  sideB.position.set(0.26, -0.18, -0.10);
-  sideB.rotation.set(-0.14, -0.3, -0.38);
-  root.add(sideB);
-
-  const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.016, 12, 60), mats.goldAccent);
-  waistRing.rotation.set(Math.PI * 0.38, 0.25, 0.1);
-  root.add(waistRing);
-
-  const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), mats.tealGlow);
-  root.add(spark);
+  // Floating champagne gold chime sphere above 12 o'clock
+  const chimeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 20, 20), mats.champagneGold);
+  chimeOrb.position.set(0, 0.61, 0);
+  root.add(chimeOrb);
 
   root.userData.update = (t, dt, anim) => {
-    root.position.y = Math.sin(t * 1.05) * 0.05;
-    root.rotation.y = t * 0.32 + anim.spin + anim.tiltX * 0.5;
-    root.rotation.x = Math.sin(t * 0.7) * 0.12 + anim.tiltY * 0.35;
+    root.position.y = Math.sin(t * 1.05) * 0.032;
+    root.rotation.y = -0.24 + Math.sin(t * 0.58) * 0.22 + anim.spin + anim.tiltX * 0.45;
+    root.rotation.x = 0.14 + anim.tiltY * 0.32;
 
-    waistRing.rotation.z = -t * 0.5;
-    const a = t * 1.4;
-    spark.position.set(Math.cos(a) * 0.56, Math.sin(a * 1.5) * 0.18, Math.sin(a) * 0.42);
-    spark.rotation.y = t * 2.2;
+    // 10:10 iconic pose with gentle living sweep
+    hourHand.rotation.z = 1.02 - t * 0.08;
+    minuteHand.rotation.z = -0.96 - t * 0.36 - anim.spin * 1.2;
+    chimeOrb.position.y = 0.61 + Math.sin(t * 1.8) * 0.025 + anim.impulse * 0.05;
   };
   return root;
 }
 
+/** 4. Architectural Glass Campus Pavilion (Matches reference Image 1) */
+function buildCampusModel(mats) {
+  const root = new THREE.Group();
+
+  // Stepped circular brushed platinum plinth anchored cleanly at bottom
+  const plinthBase = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.60, 0.064, 48), mats.platinumMetal);
+  plinthBase.position.y = -0.34;
+  const plinthDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.54, 0.026, 48), mats.platinumMetal);
+  plinthDeck.position.y = -0.296;
+  const plinthGlowRim = new THREE.Mesh(new THREE.TorusGeometry(0.585, 0.015, 12, 64), mats.sapphireGlass);
+  plinthGlowRim.rotation.x = Math.PI * 0.5;
+  plinthGlowRim.position.y = -0.352;
+  root.add(plinthBase, plinthDeck, plinthGlowRim);
+
+  const deckTop = -0.283;
+
+  // Central Cylindrical Glass Rotunda Atrium
+  const rotundaH = 0.56;
+  const rotundaGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.198, 0.198, rotundaH, 36), mats.sapphireGlass);
+  rotundaGlass.position.set(0, deckTop + rotundaH * 0.5, -0.02);
+  root.add(rotundaGlass);
+
+  const rotundaCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.214, 0.214, 0.044, 36), mats.platinumMetal);
+  rotundaCrown.position.set(0, deckTop + rotundaH + 0.01, -0.02);
+  root.add(rotundaCrown);
+
+  // Inner warm champagne-gold atrium ceiling halo inside glass rotunda
+  const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.011, 10, 40), mats.champagneGold);
+  innerHalo.rotation.x = Math.PI * 0.5;
+  innerHalo.position.set(0, deckTop + rotundaH - 0.11, -0.02);
+  root.add(innerHalo);
+
+  // Crisp vertical platinum curtain-wall mullions around the front rotunda arc
+  const mullionGeo = new THREE.CylinderGeometry(0.007, 0.007, rotundaH - 0.02, 8);
+  for (let i = -3; i <= 3; i += 1) {
+    const a = i * 0.34;
+    const rib = new THREE.Mesh(mullionGeo, mats.platinumMetal);
+    rib.position.set(Math.sin(a) * 0.201, deckTop + rotundaH * 0.5, -0.02 + Math.cos(a) * 0.201);
+    root.add(rib);
+  }
+
+  // Champagne-gold front portal entrance & semicircular podium steps
+  const steps = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.155, 0.024, 24), mats.platinumMetal);
+  steps.position.set(0, deckTop + 0.012, 0.16);
+  const portal = new THREE.Mesh(createRoundedPlateGeometry(0.18, 0.08, 0.145, 0.02), mats.champagneGold);
+  portal.position.set(0, deckTop + 0.01, 0.185);
+  const portalDoor = new THREE.Mesh(createRoundedPlateGeometry(0.12, 0.04, 0.11, 0.012), mats.clearGlass);
+  portalDoor.position.set(0, deckTop + 0.012, 0.205);
+  root.add(steps, portal, portalDoor);
+
+  // Stepped Asymmetric Glass Campus Wings + Platinum Spandrel Bands
+  const wingSpecs = [
+    { x: -0.26, z: -0.03, w: 0.23, d: 0.22, h: 0.38, mat: mats.sapphireGlass },
+    { x: -0.35, z: 0.02, w: 0.14, d: 0.18, h: 0.23, mat: mats.clearGlass },
+    { x: 0.26, z: -0.05, w: 0.23, d: 0.22, h: 0.45, mat: mats.sapphireGlass },
+    { x: 0.36, z: 0.01, w: 0.13, d: 0.17, h: 0.26, mat: mats.clearGlass },
+  ];
+  const wings = wingSpecs.map((s) => {
+    const grp = new THREE.Group();
+    const glassBox = new THREE.Mesh(createRoundedPlateGeometry(s.w, s.d, s.h, 0.025), s.mat);
+    const roofTrim = new THREE.Mesh(createRoundedPlateGeometry(s.w + 0.016, s.d + 0.016, 0.022, 0.025), mats.platinumMetal);
+    roofTrim.position.y = s.h - 0.008;
+    const midBand = new THREE.Mesh(createRoundedPlateGeometry(s.w + 0.012, s.d + 0.012, 0.016, 0.025), mats.platinumMetal);
+    midBand.position.y = s.h * 0.52;
+    grp.add(glassBox, roofTrim, midBand);
+    grp.position.set(s.x, deckTop, s.z);
+    grp.userData.baseY = deckTop;
+    root.add(grp);
+    return grp;
+  });
+
+  // Miniature translucent frosted glass bubble trees on courtyard lawns
+  const treeCoords = [
+    { x: -0.43, z: 0.15, r: 0.040 },
+    { x: -0.34, z: 0.21, r: 0.033 },
+    { x: 0.35, z: 0.20, r: 0.042 },
+    { x: 0.44, z: 0.12, r: 0.034 },
+  ];
+  for (let i = 0; i < treeCoords.length; i += 1) {
+    const tc = treeCoords[i];
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.04, 8), mats.platinumMetal);
+    stem.position.set(tc.x, deckTop + 0.02, tc.z);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(tc.r, 16, 16), mats.frostOrb);
+    crown.position.set(tc.x, deckTop + 0.042 + tc.r * 0.72, tc.z);
+    root.add(stem, crown);
+  }
+
+  // Floating champagne-gold octahedral diamond spire centered above rotunda
+  const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), mats.goldCrystal);
+  spire.scale.set(0.75, 1.48, 0.75);
+  spire.position.set(0, 0.46, -0.02);
+  root.add(spire);
+
+  // Sweeping glowing cyan glass orbital halo around the campus
+  const skyHalo = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.015, 12, 72), mats.clearGlass);
+  skyHalo.rotation.set(Math.PI * 0.40, 0.24, 0.18);
+  skyHalo.position.y = 0.01;
+  root.add(skyHalo);
+
+  root.userData.update = (t, dt, anim) => {
+    root.rotation.y = -0.28 + Math.sin(t * 0.48) * 0.22 + anim.spin + anim.tiltX * 0.42;
+    root.rotation.x = 0.14 + anim.tiltY * 0.26;
+    root.position.y = Math.sin(t * 0.92) * 0.028;
+
+    const lift = anim.impulse * 0.04;
+    for (let i = 0; i < wings.length; i += 1) {
+      const wave = (Math.sin(t * 1.3 + i * 0.8) + 1) * 0.5;
+      wings[i].position.y = wings[i].userData.baseY + wave * 0.008 + lift * 0.3;
+    }
+    spire.rotation.y = t * 1.1;
+    spire.position.y = 0.46 + Math.sin(t * 1.7) * 0.032 + anim.impulse * 0.06;
+    skyHalo.rotation.z = 0.18 + Math.sin(t * 0.55) * 0.14;
+  };
+  return root;
+}
+
+/** 5. 3-Shard Cut Crystal Cluster (Matches reference Image 4) */
+function buildCrystalModel(mats) {
+  const root = new THREE.Group();
+
+  // Tall center hexagonal sapphire prism
+  const mainShard = new THREE.Mesh(createSeamlessCrystalGeometry(0.185, 0.92, 6), mats.facetedCrystal);
+  mainShard.rotation.z = 0.01;
+  root.add(mainShard);
+
+  // Glowing bright cyan-mint star core inside center prism
+  const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 18, 18), mats.cyanCore);
+  coreOrb.position.set(0, -0.02, 0);
+  root.add(coreOrb);
+
+  // Left secondary translucent icy-sapphire hexagonal shard
+  const leftShard = new THREE.Mesh(createSeamlessCrystalGeometry(0.14, 0.56, 6), mats.facetedCrystal);
+  leftShard.position.set(-0.20, -0.14, 0.08);
+  leftShard.rotation.set(0.12, 0.35, 0.28);
+  root.add(leftShard);
+
+  // Right warm faceted champagne-gold crystal shard
+  const rightShard = new THREE.Mesh(createSeamlessCrystalGeometry(0.115, 0.46, 6), mats.goldCrystal);
+  rightShard.position.set(0.21, -0.15, -0.05);
+  rightShard.rotation.set(-0.10, -0.25, -0.28);
+  root.add(rightShard);
+
+  // Slim brushed champagne-gold tilted orbital ring + 4-point diamond spark
+  const ringGroup = new THREE.Group();
+  ringGroup.rotation.set(1.26, -0.30, 0.12);
+  const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.013, 12, 64), mats.champagneGold);
+  const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.050, 0), mats.pearlMetal);
+  spark.scale.set(0.75, 1.35, 0.75);
+  spark.position.set(0.52, 0, 0);
+  ringGroup.add(goldRing, spark);
+  root.add(ringGroup);
+
+  root.userData.update = (t, dt, anim) => {
+    root.position.y = Math.sin(t * 1.0) * 0.036;
+    root.rotation.y = t * 0.34 + anim.spin + anim.tiltX * 0.5;
+    root.rotation.x = Math.sin(t * 0.62) * 0.09 + anim.tiltY * 0.35;
+
+    coreOrb.scale.setScalar(1 + Math.sin(t * 2.2) * 0.10 + anim.impulse * 0.18);
+    ringGroup.rotation.z = -t * 0.55;
+    spark.rotation.y = t * 1.8;
+  };
+  return root;
+}
+
+/** 6. Parallel Kinetic Glass Waves & Satin Pearl (Matches reference Image 2) */
 function buildFlowModel(mats) {
   const root = new THREE.Group();
 
-  const ptsA = [
-    new THREE.Vector3(-0.62, -0.26, 0.18),
-    new THREE.Vector3(-0.25, 0.32, -0.14),
-    new THREE.Vector3(0.16, -0.22, -0.18),
-    new THREE.Vector3(0.60, 0.28, 0.16),
-  ];
-  const ptsB = [
-    new THREE.Vector3(-0.56, 0.22, -0.16),
-    new THREE.Vector3(-0.14, -0.28, 0.18),
-    new THREE.Vector3(0.28, 0.24, 0.14),
-    new THREE.Vector3(0.60, -0.20, -0.16),
-  ];
+  // Upper iridescent optical wave crest arching left-low to right-high
+  const upperCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.54, -0.05, 0.08),
+    new THREE.Vector3(-0.22, -0.04, 0.10),
+    new THREE.Vector3(0.20, 0.34, 0.05),
+    new THREE.Vector3(0.52, 0.14, 0.01),
+  ]);
+  const upperMod = (u) => 0.65 + 0.55 * Math.sin(Math.pow(u, 0.8) * Math.PI);
+  const upperGlass = new THREE.Mesh(
+    createSmoothRibbonGeometry(upperCurve, 64, 0.21, 0.056, upperMod, 0),
+    mats.sapphireGlass
+  );
+  const upperPlatinumTrim = new THREE.Mesh(
+    createSmoothRibbonGeometry(upperCurve, 64, 0.038, 0.030, upperMod, -0.075),
+    mats.platinumMetal
+  );
+  root.add(upperGlass, upperPlatinumTrim);
 
-  const curveA = new THREE.CatmullRomCurve3(ptsA);
-  const curveB = new THREE.CatmullRomCurve3(ptsB);
+  // Lower mirrored optical wave trough sweeping down & back up-right
+  const lowerCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.52, -0.14, -0.02),
+    new THREE.Vector3(-0.22, -0.32, 0.05),
+    new THREE.Vector3(0.24, -0.02, 0.08),
+    new THREE.Vector3(0.54, 0.04, -0.04),
+  ]);
+  const lowerMod = (u) => 0.65 + 0.55 * Math.sin(Math.pow(1 - u, 0.8) * Math.PI);
+  const lowerGlass = new THREE.Mesh(
+    createSmoothRibbonGeometry(lowerCurve, 64, 0.21, 0.056, lowerMod, 0),
+    mats.sapphireGlass
+  );
+  const lowerGoldTrim = new THREE.Mesh(
+    createSmoothRibbonGeometry(lowerCurve, 64, 0.038, 0.030, lowerMod, 0.075),
+    mats.champagneGold
+  );
+  root.add(lowerGlass, lowerGoldTrim);
 
-  const waveA = new THREE.Mesh(createSculptedRibbonGeometry(curveA, 72, 0.24, 0.052, 0.35), mats.primaryGlass);
-  const waveB = new THREE.Mesh(createSculptedRibbonGeometry(curveB, 72, 0.18, 0.042, -0.35), mats.crystalGlass);
-  root.add(waveA, waveB);
+  // Central lustrous satin-silver pearl floating between the twin glass waves
+  const centerPearl = new THREE.Mesh(new THREE.SphereGeometry(0.20, 32, 32), mats.pearlMetal);
+  centerPearl.position.set(0, 0.01, 0.02);
+  root.add(centerPearl);
 
-  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 28), mats.satinMetal);
-  pearl.position.set(0.02, 0.02, 0.02);
-  root.add(pearl);
-
-  const drops = [];
-  for (let i = 0; i < 3; i += 1) {
-    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.042 - i * 0.006, 16, 16), i === 1 ? mats.goldAccent : mats.tealGlow);
-    root.add(drop);
-    drops.push(drop);
-  }
+  // Cyan glass bead riding top wave & champagne gold bead nestled along lower wave
+  const cyanBead = new THREE.Mesh(new THREE.SphereGeometry(0.054, 18, 18), mats.cyanCore);
+  const goldBead = new THREE.Mesh(new THREE.SphereGeometry(0.052, 18, 18), mats.champagneGold);
+  root.add(cyanBead, goldBead);
 
   root.userData.update = (t, dt, anim) => {
-    root.position.y = Math.sin(t * 1.0) * 0.045;
-    root.rotation.y = Math.sin(t * 0.55) * 0.34 + anim.spin + anim.tiltX * 0.45;
-    root.rotation.x = Math.cos(t * 0.45) * 0.16 + anim.tiltY * 0.35;
+    root.position.y = Math.sin(t * 0.95) * 0.034;
+    root.rotation.y = Math.sin(t * 0.50) * 0.24 + anim.spin + anim.tiltX * 0.45;
+    root.rotation.x = Math.cos(t * 0.44) * 0.10 + anim.tiltY * 0.34;
 
-    waveA.rotation.z = Math.sin(t * 0.8) * 0.08;
-    waveB.rotation.z = -Math.sin(t * 0.8) * 0.08;
-    pearl.position.y = Math.sin(t * 1.6) * 0.06;
+    centerPearl.position.y = 0.01 + Math.sin(t * 1.45) * 0.028;
+    centerPearl.scale.setScalar(1 + anim.impulse * 0.10);
 
-    for (let i = 0; i < drops.length; i += 1) {
-      const a = t * (0.9 + i * 0.25) + i * 2.1;
-      drops[i].position.set(Math.cos(a) * (0.38 + i * 0.1), Math.sin(a * 1.3) * 0.26, Math.sin(a) * 0.28);
-    }
+    // Smooth gentle oscillation along upper & lower wave surfaces
+    const uCyan = 0.32 + Math.sin(t * 0.85) * 0.14;
+    upperCurve.getPointAt(uCyan, _vec3A);
+    cyanBead.position.set(_vec3A.x, _vec3A.y + 0.068, _vec3A.z + 0.04);
+
+    const uGold = 0.68 - Math.sin(t * 0.85) * 0.14;
+    lowerCurve.getPointAt(uGold, _vec3A);
+    goldBead.position.set(_vec3A.x, _vec3A.y - 0.072, _vec3A.z + 0.04);
   };
   return root;
 }
 
+/** 7. 6-Point Branching Ice Snowflake Crystal (Matches reference Image 3) */
 function buildWinterCrystalModel(mats) {
   const root = new THREE.Group();
 
-  const armGeo = createRoundedTower(0.11, 0.08, 0.54, 0.03);
+  // Central brushed platinum hexagonal frame housing faceted cyan core gem
+  const hexBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.085, 6), mats.platinumMetal);
+  hexBezel.rotation.x = Math.PI * 0.5;
+  hexBezel.rotation.y = Math.PI / 6;
+  const centerGem = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.11, 6), mats.cyanCore);
+  centerGem.rotation.x = Math.PI * 0.5;
+  centerGem.rotation.y = Math.PI / 6;
+  const gemCapFront = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.125, 0.032, 6), mats.cyanCore);
+  gemCapFront.rotation.x = Math.PI * 0.5;
+  gemCapFront.rotation.y = Math.PI / 6;
+  gemCapFront.position.z = 0.070;
+  root.add(hexBezel, centerGem, gemCapFront);
+
+  // 6 symmetric crystal arms with paired chevron V-branches
+  const spineGeo = createSeamlessCrystalGeometry(0.054, 0.42, 6);
+  const branchGeo = createSeamlessCrystalGeometry(0.038, 0.21, 6);
+
   for (let i = 0; i < 6; i += 1) {
-    const arm = new THREE.Mesh(armGeo, i % 2 === 0 ? mats.crystalGlass : mats.primaryGlass);
-    const angle = (i / 6) * Math.PI * 2;
-    arm.rotation.z = angle;
-    arm.position.set(-Math.sin(angle) * 0.04, Math.cos(angle) * 0.04, 0);
+    const a = (i / 6) * Math.PI * 2;
+    const arm = new THREE.Group();
+    arm.rotation.z = a;
+
+    const spine = new THREE.Mesh(spineGeo, mats.facetedCrystal);
+    spine.position.set(0, 0.34, 0);
+    arm.add(spine);
+
+    const branchL = new THREE.Mesh(branchGeo, mats.facetedCrystal);
+    branchL.position.set(-0.088, 0.32, 0);
+    branchL.rotation.z = 0.88;
+
+    const branchR = new THREE.Mesh(branchGeo, mats.facetedCrystal);
+    branchR.position.set(0.088, 0.32, 0);
+    branchR.rotation.z = -0.88;
+
+    arm.add(branchL, branchR);
     root.add(arm);
   }
 
-  const centerGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), mats.tealGlow);
-  root.add(centerGem);
-
-  const frostRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.015, 10, 56), mats.satinMetal);
-  root.add(frostRing);
+  // Tilted brushed champagne-gold halo ring encircling the snowflake
+  const goldHalo = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.014, 12, 64), mats.champagneGold);
+  goldHalo.rotation.set(1.16, -0.34, 0.24);
+  root.add(goldHalo);
 
   root.userData.update = (t, dt, anim) => {
-    root.position.y = Math.sin(t * 1.1) * 0.04;
-    root.rotation.z = t * 0.24 + anim.spin * 0.5;
-    root.rotation.y = Math.sin(t * 0.7) * 0.36 + anim.tiltX * 0.5;
-    root.rotation.x = Math.cos(t * 0.55) * 0.16 + anim.tiltY * 0.35;
-    centerGem.rotation.y = -t * 0.9;
-    frostRing.rotation.x = Math.sin(t * 0.8) * 0.35;
+    root.position.y = Math.sin(t * 1.05) * 0.032;
+    root.rotation.z = t * 0.22 + anim.spin * 0.45;
+    root.rotation.y = Math.sin(t * 0.62) * 0.28 + anim.tiltX * 0.45;
+    root.rotation.x = Math.cos(t * 0.52) * 0.14 + anim.tiltY * 0.32;
+    goldHalo.rotation.z = 0.24 + Math.sin(t * 0.7) * 0.22;
   };
   return root;
 }
 
+/** 8. Spatial Prism Magnifier Lens (Matches reference Image 8) */
+function buildSearchModel(mats) {
+  const root = new THREE.Group();
+
+  // Centered optical magnifier sub-assembly shifted up-left so handle balances cleanly
+  const mag = new THREE.Group();
+  mag.position.set(-0.10, 0.12, 0);
+
+  // Chunky brushed platinum outer lens bezel + recessed inner gold lip
+  const bezel = new THREE.Mesh(createBeveledRingCollarGeometry(0.295, 0.365, 0.115, 0.016), mats.platinumMetal);
+  const innerRim = new THREE.Mesh(createBeveledRingCollarGeometry(0.286, 0.305, 0.075, 0.008), mats.champagneGold);
+  mag.add(bezel, innerRim);
+
+  // Biconvex optical clear glass lens
+  const lensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.305, 36, 26), mats.clearGlass);
+  lensGlass.scale.set(1, 1, 0.30);
+  mag.add(lensGlass);
+
+  // Glowing wireframe + solid faceted cyan octahedron prism inside lens glass
+  const prismOctGeo = new THREE.OctahedronGeometry(0.145, 0);
+  const prismCore = new THREE.Mesh(prismOctGeo, mats.cyanCore);
+  const prismEdges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(prismOctGeo),
+    new THREE.LineBasicMaterial({ color: 0xb5ffff, transparent: true, opacity: 0.85 })
+  );
+  prismCore.add(prismEdges);
+  mag.add(prismCore);
+
+  // Stepped champagne-gold ferrule collar + glossy sapphire glass capsule handle at -45 deg
+  const handleArm = new THREE.Group();
+  handleArm.rotation.z = -Math.PI * 0.75; // +Y points down-right at -45°
+
+  const collarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.064, 0.044, 24), mats.champagneGold);
+  collarBase.position.y = 0.385;
+  const collarRing = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.032, 24), mats.champagneGold);
+  collarRing.position.y = 0.422;
+
+  const glassHandle = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.25, 12, 24), mats.sapphireGlass);
+  glassHandle.position.y = 0.60;
+  const handleFilament = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.21, 8, 12), mats.cyanCore);
+  handleFilament.position.y = 0.60;
+
+  handleArm.add(collarBase, collarRing, glassHandle, handleFilament);
+  mag.add(handleArm);
+  root.add(mag);
+
+  // Slanted cyan glass halo ring wrapping lens & collar + champagne-gold satellite bead
+  const haloGroup = new THREE.Group();
+  haloGroup.rotation.set(1.24, -0.32, 0.20);
+  const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.013, 12, 72), mats.clearGlass);
+  const goldBead = new THREE.Mesh(new THREE.SphereGeometry(0.042, 18, 18), mats.champagneGold);
+  goldBead.position.set(0.56, 0, 0);
+  haloGroup.add(haloRing, goldBead);
+  root.add(haloGroup);
+
+  root.userData.update = (t, dt, anim) => {
+    root.position.y = Math.sin(t * 1.05) * 0.034;
+    root.rotation.y = -0.22 + Math.sin(t * 0.56) * 0.24 + anim.spin + anim.tiltX * 0.46;
+    root.rotation.x = 0.12 + anim.tiltY * 0.32;
+
+    prismCore.rotation.y = t * 0.95;
+    prismCore.scale.setScalar(1 + anim.impulse * 0.16);
+    haloGroup.rotation.z = 0.20 + t * 0.42;
+  };
+  return root;
+}
+
+/** 9. Spatial Beacon (Connection / Error Gate, matched to the 8-model Platinum + Gold + Sapphire palette) */
 function buildSignalModel(mats) {
   const root = new THREE.Group();
 
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 1), mats.crystalGlass);
-  root.add(core);
+  const crystalCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mats.facetedCrystal);
+  root.add(crystalCore);
 
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 20), mats.goldAccent);
-  root.add(beacon);
+  const goldCore = new THREE.Mesh(new THREE.SphereGeometry(0.105, 22, 22), mats.champagneGold);
+  root.add(goldCore);
 
-  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.028, 14, 56), mats.primaryGlass);
-  ring1.rotation.set(Math.PI * 0.34, 0.28, 0);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.016, 12, 56), mats.tealGlow);
-  ring2.rotation.set(-Math.PI * 0.38, -0.22, 0.3);
-  root.add(ring1, ring2);
+  const ring1Group = new THREE.Group();
+  ring1Group.rotation.set(Math.PI * 0.34, 0.28, 0);
+  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.020, 14, 60), mats.platinumMetal);
+  ring1Group.add(ring1);
+  root.add(ring1Group);
 
-  const pulseNode = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), mats.tealGlow);
-  root.add(pulseNode);
+  const ring2Group = new THREE.Group();
+  ring2Group.rotation.set(-Math.PI * 0.38, -0.24, 0.30);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.015, 12, 64), mats.clearGlass);
+  const beaconNode = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 16), mats.cyanCore);
+  beaconNode.position.set(0.56, 0, 0);
+  ring2Group.add(ring2, beaconNode);
+  root.add(ring2Group);
 
   root.userData.update = (t, dt, anim) => {
-    root.position.y = Math.sin(t * 1.35) * 0.055;
-    root.rotation.y = anim.spin + anim.tiltX * 0.5;
-    root.rotation.x = anim.tiltY * 0.4;
+    root.position.y = Math.sin(t * 1.25) * 0.04;
+    root.rotation.y = anim.spin + anim.tiltX * 0.48;
+    root.rotation.x = anim.tiltY * 0.36;
 
-    core.rotation.y = t * 0.85;
-    core.rotation.z = Math.sin(t * 0.9) * 0.25;
-    const s = 1 + Math.sin(t * 2.6) * 0.08 + anim.impulse * 0.18;
-    beacon.scale.setScalar(s);
-
-    ring1.rotation.z = t * 0.72;
-    ring2.rotation.z = -t * 0.54;
-    const a = t * 1.7 + anim.spin;
-    pulseNode.position.set(Math.cos(a) * 0.68, Math.sin(a) * 0.28, Math.sin(a) * 0.58);
+    crystalCore.rotation.y = t * 0.72;
+    goldCore.scale.setScalar(1 + Math.sin(t * 2.2) * 0.08 + anim.impulse * 0.16);
+    ring1Group.rotation.z = t * 0.62;
+    ring2Group.rotation.z = -t * 0.80;
   };
   return root;
 }
@@ -592,10 +1093,10 @@ function registerBuiltins() {
   MODEL_FACTORIES.flow = buildFlowModel;
   MODEL_FACTORIES['winter-crystal'] = buildWinterCrystalModel;
   MODEL_FACTORIES.signal = buildSignalModel;
-  MODEL_FACTORIES.search = buildOrbitModel;
+  MODEL_FACTORIES.search = buildSearchModel;
   MODEL_FACTORIES.chill = buildFlowModel;
   MODEL_FACTORIES.exams = buildCrystalModel;
-  MODEL_FACTORIES.calls = buildOrbitModel;
+  MODEL_FACTORIES.calls = buildCallsModel;
 }
 
 registerBuiltins();
@@ -617,12 +1118,12 @@ function createEngine() {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.14;
+  renderer.toneMappingExposure = 1.18;
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
-  camera.position.set(0, 0.04, 3.35);
+  camera.position.set(0, 0.02, 3.15);
   camera.lookAt(0, 0, 0);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -631,12 +1132,12 @@ function createEngine() {
   roomEnv.dispose();
   pmrem.dispose();
 
-  const hemiLight = new THREE.HemisphereLight(0xd9e8ff, 0x071022, 0.95);
-  const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.25);
+  const hemiLight = new THREE.HemisphereLight(0xdcebff, 0x091326, 1.02);
+  const keyLight = new THREE.DirectionalLight(0xfff4e2, 2.35);
   keyLight.position.set(3.2, 4.2, 3.8);
-  const rimLight = new THREE.DirectionalLight(0x8bb9ff, 1.9);
-  rimLight.position.set(-3.4, 2.0, -2.4);
-  const accentLight = new THREE.PointLight(0x57d6bd, 1.45, 9, 1.5);
+  const rimLight = new THREE.DirectionalLight(0x8bc2ff, 2.05);
+  rimLight.position.set(-3.4, 2.2, -2.4);
+  const accentLight = new THREE.PointLight(0x57e6ff, 1.55, 9, 1.5);
   accentLight.position.set(2.4, -1.8, 2.6);
   scene.add(hemiLight, keyLight, rimLight, accentLight);
 
@@ -648,7 +1149,8 @@ function createEngine() {
   const BUFFER_DIM = MAX_CANVAS_DIM;
   renderer.setPixelRatio(1);
   renderer.setSize(BUFFER_DIM, BUFFER_DIM, false);
-  renderer.setScissorTest(true);
+  renderer.setScissorTest(false);
+  renderer.autoClear = false;
 
   let frameId = 0;
   let lastTime = performance.now();
@@ -661,9 +1163,9 @@ function createEngine() {
     theme = readThemePalette();
     updateMaterialSet(mats, theme);
     const isLight = theme.appearance === 'light';
-    hemiLight.color.setHex(isLight ? 0xffffff : 0xd9e8ff);
+    hemiLight.color.setHex(isLight ? 0xffffff : 0xdcebff);
     hemiLight.groundColor.setHex(theme.deep);
-    hemiLight.intensity = isLight ? 1.15 : 0.92;
+    hemiLight.intensity = isLight ? 1.18 : 1.0;
     rimLight.color.setHex(theme.accentStrong);
     accentLight.color.setHex(theme.teal);
     slots.forEach((slot) => { slot.dirty = true; });
@@ -688,19 +1190,44 @@ function createEngine() {
     if (el.classList.contains('hero-stage-back')) return 'orbit';
     if (el.classList.contains('cal-hero-stage')) return 'orbit';
     if (el.classList.contains('holiday-ornament')) return 'winter-crystal';
-    if (el.classList.contains('unic-topbar-mark')) return 'ribbon';
+    if (
+      el.classList.contains('unic-topbar-mark') ||
+      el.classList.contains('unic-brand-3d-slot') ||
+      el.classList.contains('unic-footer-3d-slot')
+    ) return 'ribbon';
+    if (el.classList.contains('calls-hero-art')) return 'calls';
+    if (el.classList.contains('exams-hero-art')) return 'exams';
+    if (el.classList.contains('week-hero-art') || el.classList.contains('feedback-hero-art')) return 'flow';
+    if (el.classList.contains('profile-hero-art')) return 'ribbon';
     if (el.classList.contains('sheet-3d-badge')) {
       const img = el.querySelector('img');
-      return img && /crystal/i.test(img.getAttribute('src') || '') ? 'crystal' : 'ribbon';
+      return img && /crystal/i.test(img.getAttribute('src') || '') ? 'exams' : 'ribbon';
     }
     const img = el.querySelector('img');
     const src = (img && img.getAttribute('src')) || '';
     if (/campus/i.test(src)) return 'campus';
     if (/winter-crystal/i.test(src)) return 'winter-crystal';
-    if (/crystal/i.test(src)) return 'crystal';
+    if (/crystal/i.test(src)) return 'exams';
     if (/flow/i.test(src)) return 'flow';
     if (/orbit/i.test(src)) return 'orbit';
     return 'ribbon';
+  }
+
+  function detectSlotFraming(el) {
+    if (
+      el.classList.contains('unic-topbar-mark') ||
+      el.classList.contains('unic-brand-3d-slot') ||
+      el.classList.contains('unic-footer-3d-slot') ||
+      el.classList.contains('holiday-ornament') ||
+      el.classList.contains('sheet-3d-badge')
+    ) {
+      return { z: 2.38 };
+    }
+    if (el.classList.contains('picker-campus-art')) return { z: 3.12 };
+    if (el.classList.contains('cal-hero-stage')) return { z: 3.30 };
+    if (el.classList.contains('hero-stage-back')) return { z: 3.10 };
+    if (el.matches('[data-spatial-form]')) return { z: 2.95 };
+    return { z: 3.02 };
   }
 
   function isElementVisible(el) {
@@ -709,7 +1236,6 @@ function createEngine() {
     const rect = el.getBoundingClientRect();
     if (rect.width < 12 || rect.height < 12) return false;
     if (rect.bottom < -60 || rect.top > window.innerHeight + 60) return false;
-    // Skip elements inside hidden screens/modals
     let cur = el;
     while (cur && cur !== document.body) {
       if (cur.hidden) return false;
@@ -721,11 +1247,11 @@ function createEngine() {
   function bindSlot(host) {
     if (slots.has(host)) return;
     const kind = detectSlotKind(host);
+    const framing = detectSlotFraming(host);
     const canvas = document.createElement('canvas');
     canvas.className = 'unic-3d-canvas';
     canvas.setAttribute('aria-hidden', 'true');
 
-    // Insert into .sf-rig if this is a spatial-form button so orbit rings/waves layer cleanly
     const targetParent = host.matches('[data-spatial-form]')
       ? (host.querySelector('.sf-rig') || host)
       : host;
@@ -736,6 +1262,7 @@ function createEngine() {
       canvas,
       ctx: canvas.getContext('2d'),
       kind,
+      framing,
       anim: {
         spin: 0,
         spinVel: 0,
@@ -780,11 +1307,12 @@ function createEngine() {
     '.cal-hero-stage',
     '.sheet-3d-badge',
     '.unic-topbar-mark',
+    '.unic-brand-3d-slot',
+    '.unic-footer-3d-slot',
     '.holiday-ornament',
   ].join(',');
 
   function refreshSlots() {
-    // Cleanup removed DOM nodes
     slots.forEach((slot, host) => {
       if (!host.isConnected) {
         if (slot.canvas.parentNode) slot.canvas.parentNode.removeChild(slot.canvas);
@@ -842,7 +1370,6 @@ function createEngine() {
         slot.canvas.height = targetH;
       }
 
-      // Advance spring kinematics
       const a = slot.anim;
       a.spin += a.spinVel * dt;
       a.spinVel = THREE.MathUtils.damp(a.spinVel, 0, 4.8, dt);
@@ -856,12 +1383,15 @@ function createEngine() {
         model.userData.update(t, dt, a);
       }
 
-      renderer.setViewport(0, 0, targetW, targetH);
-      renderer.setScissor(0, 0, targetW, targetH);
-      camera.aspect = targetW / targetH;
+      const aspect = targetW / targetH;
+      camera.position.z = aspect < 1 ? slot.framing.z / aspect : slot.framing.z;
+      camera.aspect = aspect;
       camera.updateProjectionMatrix();
 
+      renderer.setViewport(0, 0, targetW, targetH);
+      renderer.clear();
       renderer.render(scene, camera);
+
       if (slot.ctx) {
         slot.ctx.clearRect(0, 0, targetW, targetH);
         slot.ctx.drawImage(
@@ -901,7 +1431,6 @@ function createEngine() {
 
   refreshSlots();
 
-  // Observe dynamic DOM updates (empty states, error gates, schedule switches)
   let refreshQueued = false;
   const domObserver = new MutationObserver(() => {
     if (refreshQueued) return;
@@ -911,9 +1440,8 @@ function createEngine() {
       refreshSlots();
     });
   });
-  domObserver.observe(document.body, { childList: true, subtree: true });
+  domObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
-  // Observe live theme / appearance / design changes
   const themeObserver = new MutationObserver(() => {
     applyThemeToLights();
   });
