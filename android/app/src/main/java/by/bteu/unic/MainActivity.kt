@@ -1,5 +1,6 @@
 package by.bteu.unic
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,18 +20,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.MainTab
 import by.bteu.unic.model.ScheduleViewMode
 import by.bteu.unic.model.SubScreen
 import by.bteu.unic.ui.UnicViewModel
-import by.bteu.unic.ui.components.CustomCalendarSheet
-import by.bteu.unic.ui.components.LessonEditSheet
-import by.bteu.unic.ui.components.OverridesListSheet
-import by.bteu.unic.ui.components.TeacherScheduleSheet
+import by.bteu.unic.ui.components.*
 import by.bteu.unic.ui.motion.CosmicAmbientBackground
 import by.bteu.unic.ui.motion.FloatingGlassTabBar
 import by.bteu.unic.ui.motion.UnicBurstOverlay
@@ -47,6 +57,17 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.uiState.collectAsState()
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        viewModel.refreshClock()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
 
             UnicTheme(
                 appearanceMode = state.prefs.appearanceMode,
@@ -54,6 +75,9 @@ class MainActivity : ComponentActivity() {
                 customColors = state.prefs.customColors,
             ) {
                 val c = LocalUnicColors.current
+                val context = LocalContext.current
+                var rootSize by remember { mutableStateOf(IntSize.Zero) }
+
                 SideEffect {
                     enableEdgeToEdge(
                         statusBarStyle = if (c.isLight) {
@@ -69,14 +93,33 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                // Back button handling for sub-screens
                 BackHandler(enabled = state.subScreen != null && state.prefs.groupName != null) {
                     viewModel.closeSubScreen()
                 }
 
                 val showPicker = state.prefs.groupName == null || state.subScreen == SubScreen.PICKER
 
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { rootSize = it }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.type == PointerEventType.Press) {
+                                        val pos = event.changes.firstOrNull()?.position
+                                        if (pos != null && rootSize.width > 0 && rootSize.height > 0) {
+                                            viewModel.recordTapRatio(
+                                                xRatio = pos.x / rootSize.width,
+                                                yRatio = pos.y / rootSize.height,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                ) {
                     CosmicAmbientBackground()
 
                     val screenKey: Any = when {
@@ -106,9 +149,7 @@ class MainActivity : ComponentActivity() {
                                 onPickLang = { viewModel.selectPickerLang(it) },
                                 onConfirm = { viewModel.confirmPicker() },
                                 onToggleHoliday = { key, collapsed -> viewModel.toggleHolidayBannerCollapsed(key, collapsed) },
-                                onSnowflakeTap = {
-                                    viewModel.discoverUnic("winter-snowflake", "Юник «Зимняя снежинка» найден! Пусть зима будет уютной.")
-                                },
+                                onSnowflakeTap = { viewModel.handleWinterCrystalTap() },
                                 onSemesterTap = {
                                     viewModel.discoverUnic("semester-insider", "Юник «Секрет семестра» найден! План семестра под контролем.")
                                 },
@@ -140,13 +181,10 @@ class MainActivity : ComponentActivity() {
                                 onTeacherClick = { k, l -> viewModel.openTeacher(k, l) },
                                 onEditLesson = { viewModel.openEditLesson(it) },
                                 onAddCustomLesson = { viewModel.openAddCustomLesson() },
+                                onHighlightSlot = { viewModel.triggerSlotHighlight(it) },
                                 onToggleHoliday = { key, collapsed -> viewModel.toggleHolidayBannerCollapsed(key, collapsed) },
-                                onSnowflakeTap = {
-                                    viewModel.discoverUnic("winter-supernova", "Юник «Сверхновая снежинка» вспыхнул над расписанием!")
-                                },
-                                onBrandTap = {
-                                    viewModel.discoverUnic("winter-snowflake", "Юник «Зимняя снежинка» найден! Пусть пары проходят легко.")
-                                },
+                                onSnowflakeTap = { viewModel.handleWinterCrystalTap() },
+                                onBrandTap = { viewModel.handleWinterCrystalTap() },
                             )
 
                             MainTab.EXAMS -> SessionScreen(
@@ -154,16 +192,18 @@ class MainActivity : ComponentActivity() {
                                 onSetFilter = { viewModel.setSessionFilter(it) },
                                 onTeacherClick = { k, l -> viewModel.openTeacher(k, l) },
                                 onToggleHoliday = { key, collapsed -> viewModel.toggleHolidayBannerCollapsed(key, collapsed) },
-                                onSnowflakeTap = {
-                                    viewModel.discoverUnic("winter-snowflake", "Юник «Зимняя снежинка» найден! Удачи на зачётах и экзаменах.")
-                                },
+                                onSnowflakeTap = { viewModel.handleWinterCrystalTap() },
                             )
 
                             MainTab.PROFILE -> ProfileSettingsScreen(
                                 state = state,
                                 onOpenPicker = { viewModel.openSubScreen(SubScreen.PICKER) },
                                 onSetLanguage = { viewModel.setLanguage(it) },
+                                onNoLangToast = {
+                                    viewModel.showToast("Для этой группы нет разделения на языки")
+                                },
                                 onOpenOverridesList = { viewModel.openOverridesList(true) },
+                                onOpenShortcutSheet = { viewModel.openShortcutSheet(true) },
                                 onSetDesignMode = { viewModel.setDesignMode(it) },
                                 onSetAppearance = { viewModel.setAppearance(it) },
                                 onSetPalette = { viewModel.setPalette(it) },
@@ -196,8 +236,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Particle burst & Toast overlay when discovering a Unic
-                    UnicBurstOverlay(burstKey = state.burstKey)
+                    // Coordinate-aware particle burst & Toast overlay when discovering a Unic
+                    UnicBurstOverlay(
+                        burstKey = state.burstKey,
+                        originXRatio = state.burstXRatio,
+                        originYRatio = state.burstYRatio,
+                    )
 
                     AnimatedVisibility(
                         visible = state.toastMessage != null,
@@ -209,18 +253,32 @@ class MainActivity : ComponentActivity() {
                             .padding(top = 12.dp, start = 16.dp, end = 16.dp),
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
+                            shape = RoundedCornerShape(22.dp),
                             color = c.surfaceStrong,
-                            border = BorderStroke(1.dp, c.goldBorder),
-                            shadowElevation = 12.dp,
+                            border = BorderStroke(1.dp, if (state.toastIsUnic) c.goldBorder else c.borderStrong),
+                            shadowElevation = 14.dp,
                         ) {
-                            Text(
-                                text = "✦ ${state.toastMessage.orEmpty()}",
-                                color = c.text,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            )
+                            ) {
+                                if (state.toastIsUnic) {
+                                    Text(
+                                        text = "✦ СЕКРЕТ ОТКРЫТ ✦",
+                                        color = c.gold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 1.sp,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                }
+                                Text(
+                                    text = state.toastMessage.orEmpty(),
+                                    color = c.text,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
@@ -234,18 +292,21 @@ class MainActivity : ComponentActivity() {
                         overrides = state.prefs.overrides,
                         selectedIso = state.selectedDate,
                         today = state.today,
+                        visibleMonth = state.calendarMonth,
+                        calendarMarks = state.calendarMarks,
+                        onShiftMonth = { viewModel.shiftCalendarMonth(it) },
+                        onJumpMonthToday = { viewModel.resetCalendarToToday() },
                         onSelectDate = { viewModel.selectDate(it) },
                         onDismiss = { viewModel.openCalendar(false) },
                     )
                 }
 
-                val tKey = state.teacherSheetKey
                 val tLabel = state.teacherSheetLabel
-                if (tKey != null && tLabel != null) {
+                if (state.teacherSheetKey != null && tLabel != null) {
                     TeacherScheduleSheet(
-                        data = state.data,
-                        teacherKey = tKey,
                         teacherLabel = tLabel,
+                        days = state.teacherDays,
+                        loading = state.teacherLoading,
                         today = state.today,
                         nowMinutes = state.now.hour * 60 + state.now.minute,
                         onDismiss = { viewModel.closeTeacher() },
@@ -253,14 +314,23 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (state.editSheetLesson != null || state.editSheetNewMode) {
+                    val activeWeekType = remember(state.selectedDate, state.data.weekCalendar) {
+                        ScheduleEngine.resolveWeekType(
+                            state.selectedDate,
+                            state.data.weekCalendar,
+                            state.data.meta.semesterStart.ifBlank { "2026-09-14" },
+                        )
+                    }
                     LessonEditSheet(
                         lesson = state.editSheetLesson,
                         isNewMode = state.editSheetNewMode,
                         selectedIso = state.selectedDate,
+                        weekType = activeWeekType,
                         onSave = { subject, start, end, type, room, teacher, scope ->
                             viewModel.saveLessonOverride(subject, start, end, type, room, teacher, scope)
                         },
                         onHide = { scope -> viewModel.hideLesson(scope) },
+                        onReset = { ovId -> viewModel.resetLessonOverride(ovId) },
                         onDismiss = { viewModel.closeEditLesson() },
                     )
                 }
@@ -275,9 +345,35 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                if (state.showShortcutSheet) {
+                    HomeShortcutSheet(
+                        groupName = state.prefs.groupName,
+                        onPinShortcut = {
+                            if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
+                                val intent = Intent(context, MainActivity::class.java).apply {
+                                    action = Intent.ACTION_VIEW
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                }
+                                val g = state.prefs.groupName
+                                val shortcut = ShortcutInfoCompat.Builder(context, "unic_schedule_${g ?: "home"}")
+                                    .setShortLabel(g?.let { "UNIC · $it" } ?: "UNIC")
+                                    .setLongLabel(g?.let { "Расписание $it" } ?: "Расписание БТЭУ ПК")
+                                    .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                                    .setIntent(intent)
+                                    .build()
+                                ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+                            } else {
+                                viewModel.showToast("Добавьте виджет или ярлык через меню лаунчера Android")
+                            }
+                        },
+                        onDismiss = { viewModel.openShortcutSheet(false) },
+                    )
+                }
+
                 if (state.showCustomPaletteSheet) {
                     CustomPaletteSheet(
                         initial = state.prefs.customColors,
+                        isLight = c.isLight,
                         onSave = { viewModel.saveCustomColors(it) },
                         onDismiss = { viewModel.openCustomPaletteSheet(false) },
                     )

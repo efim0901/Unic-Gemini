@@ -1,24 +1,23 @@
 package by.bteu.unic.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Coffee
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -27,11 +26,16 @@ import androidx.compose.ui.unit.sp
 import by.bteu.unic.R
 import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.CallSlot
+import by.bteu.unic.model.DesignMode
 import by.bteu.unic.ui.UnicUiState
 import by.bteu.unic.ui.components.ScreenHeroStage
 import by.bteu.unic.ui.components.TonePill
 import by.bteu.unic.ui.motion.GlassCard
+import by.bteu.unic.ui.motion.GlassTier
+import by.bteu.unic.ui.motion.LivePulseDot
+import by.bteu.unic.ui.motion.ShimmerProgressBar
 import by.bteu.unic.ui.theme.LocalUnicColors
+import kotlin.math.max
 
 private val FALLBACK_CALLS = listOf(
     CallSlot(1, "08:30", "10:05", ""),
@@ -50,117 +54,41 @@ fun CallsScreen(
     onDiscoverEighthPair: () -> Unit,
 ) {
     val c = LocalUnicColors.current
-    val scroll = rememberScrollState()
     val calls = remember(state.data.calls) { state.data.calls.ifEmpty { FALLBACK_CALLS } }
     val segments = remember(calls) { ScheduleEngine.dayTimeline(calls) }
     val tNow = remember(segments, state.now) { ScheduleEngine.timelineNow(segments, state.now) }
     val liveStatus = remember(tNow) { ScheduleEngine.timelineStatus(tNow) }
     val nowMinutes = state.now.hour * 60 + state.now.minute
+    val isClassic = state.prefs.designMode == DesignMode.CLASSIC
 
     var seventhTaps by remember { mutableIntStateOf(0) }
     var lastSeventhTapAt by remember { mutableLongStateOf(0L) }
 
-    Column(
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scroll)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .navigationBarsPadding(),
     ) {
-        ScreenHeroStage(
-            kicker = null,
-            title = "Звонки и пары",
-            subtitle = "Академические часы 45 мин, перемены и расписание звонков",
-            artRes = R.drawable.art_calls,
-            onBack = onBack,
-        )
-
-        Spacer(Modifier.height(14.dp))
-
-        // Live Day Progress Card
-        GlassCard(
-            cornerRadius = 22.dp,
-            highlightBorder = tNow.current != null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TonePill(
-                        text = if (tNow.current != null) "СЕЙЧАС ИДЁТ" else "СТАТУС ДНЯ",
-                        toneColor = if (tNow.current != null) c.live else c.accentStrong,
-                        softColor = if (tNow.current != null) c.liveSoft else c.accentSoft,
-                    )
-                    Text(
-                        text = "%02d:%02d".format(state.now.hour, state.now.minute),
-                        color = c.text,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                Text(
-                    text = liveStatus ?: when {
-                        tNow.beforeStart -> "Первая пара начнётся в ${calls.first().start}"
-                        else -> "Учебный день завершён"
-                    },
-                    color = c.text,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Spacer(Modifier.height(10.dp))
-                val animProgress by animateFloatAsState(
-                    targetValue = tNow.progress,
-                    animationSpec = spring(dampingRatio = 0.8f),
-                    label = "callsProgress",
-                )
-                LinearProgressIndicator(
-                    progress = { animProgress },
-                    color = if (tNow.current != null) c.live else c.accent,
-                    trackColor = c.borderStrong,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                )
-            }
+        item(key = "calls_hero") {
+            ScreenHeroStage(
+                kicker = null,
+                title = "Звонки и пары",
+                subtitle = "Академические часы 45 мин, перемены и расписание звонков",
+                artRes = R.drawable.art_calls,
+                onBack = onBack,
+            )
         }
 
-        Spacer(Modifier.height(14.dp))
-
-        calls.forEach { call ->
-            val from = ScheduleEngine.minutesOf(call.start)
-            val to = ScheduleEngine.minutesOf(call.end)
-            val isLive = nowMinutes in from until to
-            val isDone = nowMinutes >= to
-            val hours = remember(call) { ScheduleEngine.pairHours(call.start, call.end) }
-
+        // Live Day Progress Overview Card
+        item(key = "calls_live_overview") {
             GlassCard(
                 cornerRadius = 22.dp,
-                highlightBorder = isLive,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-                    .then(
-                        if (call.pair == 7) {
-                            Modifier.clickable {
-                                val nowMs = System.currentTimeMillis()
-                                seventhTaps = if (nowMs - lastSeventhTapAt < 1800L) seventhTaps + 1 else 1
-                                lastSeventhTapAt = nowMs
-                                if (seventhTaps >= 7) {
-                                    seventhTaps = 0
-                                    onDiscoverEighthPair()
-                                }
-                            }
-                        } else Modifier
-                    ),
+                tier = GlassTier.CLEAR,
+                highlightBorder = tNow.current != null,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -168,11 +96,134 @@ fun CallsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (tNow.current != null) {
+                                LivePulseDot(color = c.live, size = 7.dp)
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            TonePill(
+                                text = if (tNow.current != null) "СЕЙЧАС ИДЁТ" else "СТАТУС ДНЯ",
+                                toneColor = if (tNow.current != null) c.live else c.accentStrong,
+                                softColor = if (tNow.current != null) c.liveSoft else c.accentSoft,
+                            )
+                        }
+                        Text(
+                            text = "%02d:%02d".format(state.now.hour, state.now.minute),
+                            color = c.text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        text = liveStatus ?: when {
+                            tNow.beforeStart -> "Первая пара начнётся в ${calls.first().start}"
+                            else -> "Учебный день завершён"
+                        },
+                        color = c.text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+                    ShimmerProgressBar(
+                        progress = tNow.progress,
+                        fillColor = if (tNow.current != null) c.live else c.accent,
+                        trackColor = c.borderStrong,
+                        height = 6.dp,
+                        shimmer = tNow.current != null,
+                    )
+                }
+            }
+        }
+
+        itemsIndexed(calls, key = { _, call -> "call_${call.pair}" }) { idx, call ->
+            val from = ScheduleEngine.minutesOf(call.start)
+            val to = ScheduleEngine.minutesOf(call.end)
+            val isLive = nowMinutes in from until to
+            val isDone = nowMinutes >= to
+            val hours = remember(call) { ScheduleEngine.pairHours(call.start, call.end) }
+
+            val tapModifier = if (call.pair == 7) {
+                Modifier.clickable {
+                    val nowMs = System.currentTimeMillis()
+                    seventhTaps = if (nowMs - lastSeventhTapAt < 1800L) seventhTaps + 1 else 1
+                    lastSeventhTapAt = nowMs
+                    if (seventhTaps >= 7) {
+                        seventhTaps = 0
+                        onDiscoverEighthPair()
+                    }
+                }
+            } else Modifier
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isClassic) {
+                    GlassCard(
+                        cornerRadius = 20.dp,
+                        tier = GlassTier.FROSTED,
+                        highlightBorder = isLive,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (isDone) 0.65f else 1f)
+                            .then(tapModifier),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isLive) c.live else if (isDone) c.surfaceSoft else c.accentSoft)
+                                            .border(1.dp, if (isLive) c.liveBorder else c.border, CircleShape),
+                                    ) {
+                                        Text(
+                                            text = call.pair.toString(),
+                                            color = if (isLive) Color.White else if (isDone) c.muted else c.accentStrong,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                    Column {
+                                        Text("${call.pair}-я пара", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text("${call.start} — ${call.end}", color = if (isLive) c.live else c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                if (isLive) TonePill("ИДЁТ", c.live, c.liveSoft)
+                            }
+                        }
+                    }
+                } else {
+                    // V2 Rail Timeline Card (.calls-rail)
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (isDone) 0.64f else 1f)
+                            .then(tapModifier),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.width(50.dp).padding(top = 6.dp),
+                        ) {
+                            Text(
+                                text = call.start,
+                                color = if (isLive) c.live else c.text,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(6.dp))
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(28.dp)
                                     .clip(CircleShape)
                                     .background(if (isLive) c.live else if (isDone) c.surfaceSoft else c.accentSoft)
                                     .border(1.dp, if (isLive) c.liveBorder else c.border, CircleShape),
@@ -180,85 +231,124 @@ fun CallsScreen(
                                 Text(
                                     text = call.pair.toString(),
                                     color = if (isLive) Color.White else if (isDone) c.muted else c.accentStrong,
-                                    fontSize = 14.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                             }
-                            Column {
-                                Text("${call.pair}-я пара", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text("${call.start} — ${call.end}", color = if (isLive) c.live else c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(call.end, color = c.muted, fontSize = 11.sp)
                         }
 
-                        if (isLive) {
-                            TonePill("ИДЁТ", c.live, c.liveSoft)
-                        }
-                    }
+                        Spacer(Modifier.width(10.dp))
 
-                    if (hours.size == 2) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
+                        GlassCard(
+                            cornerRadius = 20.dp,
+                            tier = GlassTier.FROSTED,
+                            highlightBorder = isLive,
+                            modifier = Modifier.weight(1f),
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = c.surfaceSoft,
-                                border = BorderStroke(1.dp, c.border),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = "1-й час · ${hours[0].start}–${hours[0].end}",
-                                    color = c.muted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                )
-                            }
-                            Text("5м", color = c.gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = c.surfaceSoft,
-                                border = BorderStroke(1.dp, c.border),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = "2-й час · ${hours[1].start}–${hours[1].end}",
-                                    color = c.muted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                )
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("${call.pair}-я пара", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    if (isLive) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            LivePulseDot(color = c.live, size = 6.dp)
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("ИДЁТ", color = c.live, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    } else {
+                                        Text("${call.start} – ${call.end}", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+
+                                if (hours.size == 2) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        hours.forEachIndexed { hIdx, h ->
+                                            val hFill = when {
+                                                nowMinutes >= h.toMinutes -> 1f
+                                                nowMinutes >= h.fromMinutes -> ((nowMinutes - h.fromMinutes).toFloat() / max(1, h.toMinutes - h.fromMinutes)).coerceIn(0f, 1f)
+                                                else -> 0f
+                                            }
+                                            val hLive = nowMinutes in h.fromMinutes until h.toMinutes
+
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(c.surfaceSoft)
+                                                    .border(1.dp, if (hLive) c.liveBorder else c.border, RoundedCornerShape(12.dp))
+                                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                            ) {
+                                                Text(
+                                                    text = "${h.n}-й час · ${h.start}–${h.end}",
+                                                    color = if (hLive) c.live else c.muted,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (hLive) FontWeight.Bold else FontWeight.Medium,
+                                                )
+                                                Spacer(Modifier.height(5.dp))
+                                                ShimmerProgressBar(
+                                                    progress = hFill,
+                                                    fillColor = if (hLive) c.live else c.accentStrong,
+                                                    trackColor = c.border,
+                                                    height = 4.dp,
+                                                    shimmer = hLive,
+                                                )
+                                            }
+
+                                            if (hIdx == 0) {
+                                                Text("5м", color = c.gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+                }
 
-                    if (call.`break`.isNotBlank()) {
-                        Spacer(Modifier.height(10.dp))
+                // Break divider between calls
+                val nextCall = calls.getOrNull(idx + 1)
+                if (nextCall != null) {
+                    val gapMin = ScheduleEngine.minutesOf(nextCall.start) - to
+                    if (call.`break`.isNotBlank() || gapMin > 0) {
+                        val isBig = gapMin >= 25 || call.`break`.isNotBlank()
+                        val breakText = call.`break`.ifBlank { "Перерыв ${ScheduleEngine.formatMinutes(gapMin)}" }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = c.goldSoft,
-                            border = BorderStroke(1.dp, c.goldBorder),
-                            modifier = Modifier.fillMaxWidth(),
+                            color = if (isBig) c.goldSoft else c.surfaceThin,
+                            border = BorderStroke(1.dp, if (isBig) c.goldBorder else c.border),
+                            modifier = Modifier
+                                .padding(start = if (isClassic) 0.dp else 60.dp)
+                                .fillMaxWidth(),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center,
                                 modifier = Modifier.padding(vertical = 6.dp, horizontal = 10.dp),
                             ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = Icons.Rounded.Coffee,
-                                    contentDescription = null,
-                                    tint = c.gold,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
+                                if (isBig) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Coffee,
+                                        contentDescription = null,
+                                        tint = c.gold,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                }
                                 Text(
-                                    text = call.`break`,
-                                    color = c.gold,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    text = "$breakText · ${call.end} – ${nextCall.start}",
+                                    color = if (isBig) c.gold else c.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isBig) FontWeight.Bold else FontWeight.Medium,
                                 )
                             }
                         }
@@ -267,6 +357,15 @@ fun CallsScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        item(key = "calls_footer") {
+            Text(
+                text = "Окончание занятий в ${calls.last().end}",
+                color = c.muted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .padding(start = if (isClassic) 0.dp else 60.dp, bottom = 14.dp),
+            )
+        }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,16 +24,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -52,13 +53,43 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+enum class GlassTier { CLEAR, FROSTED, THIN }
+
 /**
- * Полноэкранный живой космический фон: дышащие градиентные орбы + парящие стеклянные плоскости.
- * Реагирует на активную палитру и плавно смещается без тормозов WebView.
+ * Тактильное пружинное нажатие (60/120fps GPU scale без перекомпоновки содержимого).
+ */
+fun Modifier.bounceClick(
+    pressedScale: Float = 0.965f,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
+        label = "bounceScale",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = source,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick,
+        )
+}
+
+/**
+ * Полноэкранный GPU-кешированный космический фон:
+ * Градиенты создаются ОДИН раз внутри drawWithCache, а движение выполняется исключительно
+ * через hardware-accelerated graphicsLayer (zero allocations per frame).
  */
 @Composable
 fun CosmicAmbientBackground(
-    parallaxOffset: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalUnicColors.current
@@ -67,115 +98,139 @@ fun CosmicAmbientBackground(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
+            animation = tween(durationMillis = 18000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "drift",
     )
     val pulse by inf.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
+        initialValue = 0.94f,
+        targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 7500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "pulse",
     )
 
-    Canvas(
+    val orbAlpha = if (c.isLight) 0.24f else 0.34f
+    val planeFill = c.accentStrong.copy(alpha = if (c.isLight) 0.055f else 0.042f)
+    val planeStroke = c.borderStrong.copy(alpha = if (c.isLight) 0.16f else 0.12f)
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(c.bg)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
     ) {
-        val w = size.width
-        val h = size.height
-        val orbAlpha = if (c.isLight) 0.22f else 0.34f
-
-        // Orb 1 — top-right accent glow
-        val o1Center = Offset(
-            x = w * 0.84f + cos(drift) * w * 0.05f,
-            y = h * 0.14f + sin(drift) * h * 0.03f + parallaxOffset * 0.12f,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.accent.copy(alpha = orbAlpha), Color.Transparent),
-                center = o1Center,
-                radius = w * 0.72f * pulse,
-            ),
-            radius = w * 0.72f * pulse,
-            center = o1Center,
-        )
-
-        // Orb 2 — mid-left teal/strong accent
-        val o2Center = Offset(
-            x = w * 0.12f + sin(drift * 0.8f) * w * 0.04f,
-            y = h * 0.48f + cos(drift * 0.8f) * h * 0.04f - parallaxOffset * 0.08f,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.teal.copy(alpha = orbAlpha * 0.72f), Color.Transparent),
-                center = o2Center,
-                radius = w * 0.62f,
-            ),
-            radius = w * 0.62f,
-            center = o2Center,
+        // Cached Orb 1 — top-right accent glow
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val w = size.width
+                    val h = size.height
+                    translationX = cos(drift) * w * 0.045f
+                    translationY = sin(drift) * h * 0.028f
+                    scaleX = pulse
+                    scaleY = pulse
+                }
+                .drawWithCache {
+                    val center = Offset(size.width * 0.84f, size.height * 0.14f)
+                    val radius = size.width * 0.72f
+                    val brush = Brush.radialGradient(
+                        colors = listOf(c.accent.copy(alpha = orbAlpha), Color.Transparent),
+                        center = center,
+                        radius = radius,
+                    )
+                    onDrawBehind {
+                        drawCircle(brush = brush, radius = radius, center = center)
+                    }
+                }
         )
 
-        // Orb 3 — lower-right gold warmth
-        val o3Center = Offset(
-            x = w * 0.76f + cos(drift * 1.1f) * w * 0.03f,
-            y = h * 0.84f + sin(drift * 1.1f) * h * 0.03f,
+        // Cached Orb 2 — mid-left teal accent glow
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val w = size.width
+                    val h = size.height
+                    translationX = sin(drift * 0.8f) * w * 0.038f
+                    translationY = cos(drift * 0.8f) * h * 0.035f
+                }
+                .drawWithCache {
+                    val center = Offset(size.width * 0.12f, size.height * 0.48f)
+                    val radius = size.width * 0.62f
+                    val brush = Brush.radialGradient(
+                        colors = listOf(c.teal.copy(alpha = orbAlpha * 0.72f), Color.Transparent),
+                        center = center,
+                        radius = radius,
+                    )
+                    onDrawBehind {
+                        drawCircle(brush = brush, radius = radius, center = center)
+                    }
+                }
         )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.gold.copy(alpha = orbAlpha * 0.45f), Color.Transparent),
-                center = o3Center,
-                radius = w * 0.56f,
-            ),
-            radius = w * 0.56f,
-            center = o3Center,
+
+        // Cached Orb 3 — lower-right gold warmth
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val w = size.width
+                    val h = size.height
+                    translationX = cos(drift * 1.1f) * w * 0.028f
+                    translationY = sin(drift * 1.1f) * h * 0.025f
+                }
+                .drawWithCache {
+                    val center = Offset(size.width * 0.76f, size.height * 0.84f)
+                    val radius = size.width * 0.56f
+                    val brush = Brush.radialGradient(
+                        colors = listOf(c.gold.copy(alpha = orbAlpha * 0.45f), Color.Transparent),
+                        center = center,
+                        radius = radius,
+                    )
+                    onDrawBehind {
+                        drawCircle(brush = brush, radius = radius, center = center)
+                    }
+                }
         )
 
-        // Floating Spatial Glass Planes
-        val planeFill = c.accentStrong.copy(alpha = if (c.isLight) 0.06f else 0.045f)
-        val planeStroke = c.borderStrong.copy(alpha = if (c.isLight) 0.18f else 0.12f)
+        // Floating Spatial Glass Plane 1 (top-right)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 84.dp, y = 132.dp)
+                .size(width = 190.dp, height = 280.dp)
+                .graphicsLayer {
+                    rotationZ = 16f + sin(drift) * 2.2f
+                }
+                .clip(RoundedCornerShape(42.dp))
+                .background(planeFill)
+                .border(1.dp, planeStroke, RoundedCornerShape(42.dp)),
+        )
 
-        rotate(degrees = 16f + sin(drift) * 2f, pivot = Offset(w * 0.96f, h * 0.28f)) {
-            val topLeft = Offset(w * 0.78f, h * 0.18f)
-            val rectSize = Size(w * 0.52f, w * 0.76f)
-            drawRoundRect(
-                color = planeFill,
-                topLeft = topLeft,
-                size = rectSize,
-                cornerRadius = CornerRadius(42.dp.toPx(), 42.dp.toPx()),
-            )
-            drawRoundRect(
-                color = planeStroke,
-                topLeft = topLeft,
-                size = rectSize,
-                cornerRadius = CornerRadius(42.dp.toPx(), 42.dp.toPx()),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
-            )
-        }
-
-        rotate(degrees = -14f + cos(drift) * 2f, pivot = Offset(w * 0.04f, h * 0.78f)) {
-            val topLeft = Offset(-w * 0.22f, h * 0.66f)
-            val rectSize = Size(w * 0.46f, w * 0.62f)
-            drawRoundRect(
-                color = planeFill,
-                topLeft = topLeft,
-                size = rectSize,
-                cornerRadius = CornerRadius(38.dp.toPx(), 38.dp.toPx()),
-            )
-        }
+        // Floating Spatial Glass Plane 2 (bottom-left)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = (-78).dp, y = 64.dp)
+                .size(width = 172.dp, height = 230.dp)
+                .graphicsLayer {
+                    rotationZ = -14f + cos(drift) * 2.0f
+                }
+                .clip(RoundedCornerShape(38.dp))
+                .background(planeFill),
+        )
     }
 }
 
 /**
- * Интерактивный 3D-рендер с нативной физикой:
+ * Интерактивный 3D-рендер без создания корутин во время перетаскивания пальцем:
  * • Плавная левитация в воздухе
- * • 3D-наклон (perspective rotationX / rotationY) при перетаскивании пальцем с упругим возвратом spring()
- * • Рефракционная волна и тактильная отдача при нажатии
+ * • Мгновенный аппаратный 3D-наклон при драге с пружинным возвратом на отпускании
+ * • Рефракционная волна и тактильный отклик при нажатии
  */
 @Composable
 fun SpatialHeroArt(
@@ -210,8 +265,13 @@ fun SpatialHeroArt(
         label = "microTilt",
     )
 
-    val rotX = remember { Animatable(0f) }
-    val rotY = remember { Animatable(0f) }
+    // Plain float states avoid launching coroutine jobs on every drag pixel
+    var isDragging by remember { mutableStateOf(false) }
+    var dragRotX by remember { mutableFloatStateOf(0f) }
+    var dragRotY by remember { mutableFloatStateOf(0f) }
+
+    val animRotX = remember { Animatable(0f) }
+    val animRotY = remember { Animatable(0f) }
     val scaleImpulse = remember { Animatable(1f) }
     val waveRadius = remember { Animatable(0f) }
     val waveAlpha = remember { Animatable(0f) }
@@ -226,24 +286,37 @@ fun SpatialHeroArt(
                     Modifier
                         .pointerInput(Unit) {
                             detectDragGestures(
+                                onDragStart = {
+                                    isDragging = true
+                                    dragRotX = animRotX.value
+                                    dragRotY = animRotY.value
+                                },
                                 onDragEnd = {
+                                    isDragging = false
                                     scope.launch {
-                                        rotX.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 240f))
+                                        animRotX.snapTo(dragRotX)
+                                        animRotX.animateTo(0f, spring(dampingRatio = 0.44f, stiffness = 240f))
                                     }
                                     scope.launch {
-                                        rotY.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 240f))
+                                        animRotY.snapTo(dragRotY)
+                                        animRotY.animateTo(0f, spring(dampingRatio = 0.44f, stiffness = 240f))
                                     }
                                 },
                                 onDragCancel = {
-                                    scope.launch { rotX.animateTo(0f, spring(0.5f, 300f)) }
-                                    scope.launch { rotY.animateTo(0f, spring(0.5f, 300f)) }
+                                    isDragging = false
+                                    scope.launch {
+                                        animRotX.snapTo(dragRotX)
+                                        animRotX.animateTo(0f, spring(0.5f, 280f))
+                                    }
+                                    scope.launch {
+                                        animRotY.snapTo(dragRotY)
+                                        animRotY.animateTo(0f, spring(0.5f, 280f))
+                                    }
                                 },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    scope.launch {
-                                        rotY.snapTo((rotY.value + dragAmount.x * 0.28f).coerceIn(-26f, 26f))
-                                        rotX.snapTo((rotX.value - dragAmount.y * 0.28f).coerceIn(-26f, 26f))
-                                    }
+                                    dragRotY = (dragRotY + dragAmount.x * 0.28f).coerceIn(-26f, 26f)
+                                    dragRotX = (dragRotX - dragAmount.y * 0.28f).coerceIn(-26f, 26f)
                                 },
                             )
                         }
@@ -254,31 +327,30 @@ fun SpatialHeroArt(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onTap?.invoke()
                             scope.launch {
-                                scaleImpulse.snapTo(1.10f)
+                                scaleImpulse.snapTo(1.11f)
                                 scaleImpulse.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 280f))
                             }
                             scope.launch {
-                                rotY.snapTo(16f)
-                                rotY.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 220f))
+                                animRotY.snapTo(18f)
+                                animRotY.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 220f))
                             }
                             scope.launch {
                                 waveRadius.snapTo(0.42f)
                                 waveAlpha.snapTo(0.75f)
-                                launch { waveRadius.animateTo(1.38f, tween(650, easing = FastOutSlowInEasing)) }
+                                launch { waveRadius.animateTo(1.42f, tween(650, easing = FastOutSlowInEasing)) }
                                 launch { waveAlpha.animateTo(0f, tween(650)) }
                             }
                         }
                 } else Modifier
             )
     ) {
-        // Soft refractive wave rings on tap
         if (waveAlpha.value > 0.01f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val r = (size.minDimension * 0.48f) * waveRadius.value
                 drawCircle(
                     color = c.accentStrong.copy(alpha = waveAlpha.value),
                     radius = r,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx()),
                 )
             }
         }
@@ -293,8 +365,8 @@ fun SpatialHeroArt(
                 .graphicsLayer {
                     translationY = with(density) { floatAmplitude.toPx() * floatY }
                     rotationZ = microTilt
-                    rotationX = rotX.value
-                    rotationY = rotY.value
+                    rotationX = if (isDragging) dragRotX else animRotX.value
+                    rotationY = if (isDragging) dragRotY else animRotY.value
                     scaleX = scaleImpulse.value
                     scaleY = scaleImpulse.value
                     cameraDistance = 12f * density.density
@@ -304,26 +376,42 @@ fun SpatialHeroArt(
 }
 
 /**
- * Стеклянная карточка с тонким верхним бликом и тонкой границей.
+ * 3-уровневый Liquid Glass (Clear / Frosted / Thin) с верхним спекулярным бликом и пружинным нажатием.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 24.dp,
+    tier: GlassTier = GlassTier.FROSTED,
     highlightBorder: Boolean = false,
+    goldBorder: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalUnicColors.current
     val shape = RoundedCornerShape(cornerRadius)
-    val borderColor = if (highlightBorder) c.accentBorder else c.border
+    val bgColor = when (tier) {
+        GlassTier.CLEAR -> c.surfaceGlass
+        GlassTier.FROSTED -> c.surfaceFrosted
+        GlassTier.THIN -> c.surfaceThin
+    }
+    val borderBrush = when {
+        highlightBorder -> Brush.verticalGradient(listOf(c.accentStrong.copy(alpha = 0.55f), c.accentBorder))
+        goldBorder -> Brush.verticalGradient(listOf(c.gold.copy(alpha = 0.65f), c.goldBorder))
+        else -> Brush.verticalGradient(listOf(c.specularTop, c.border))
+    }
+
+    val interactiveMod = if (onClick != null) {
+        Modifier.bounceClick(pressedScale = 0.975f, onClick = onClick)
+    } else Modifier
 
     Surface(
         modifier = modifier
-            .then(if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier),
+            .then(interactiveMod)
+            .clip(shape)
+            .border(1.dp, borderBrush, shape),
         shape = shape,
-        color = c.surfaceGlass,
-        border = BorderStroke(1.dp, borderColor),
+        color = bgColor,
         tonalElevation = 0.dp,
     ) {
         Column(content = content)
@@ -331,7 +419,130 @@ fun GlassCard(
 }
 
 /**
- * Плавающая нижняя стеклянная панель навигации с пружинным индикатором-пилюлей.
+ * Пульсирующая зелёная/золотая живая точка с расходящимся ореолом.
+ */
+@Composable
+fun LivePulseDot(
+    color: Color,
+    size: Dp = 8.dp,
+    modifier: Modifier = Modifier,
+) {
+    val inf = rememberInfiniteTransition(label = "pulseDot")
+    val haloScale by inf.animateFloat(
+        initialValue = 1f,
+        targetValue = 2.4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "haloScale",
+    )
+    val haloAlpha by inf.animateFloat(
+        initialValue = 0.62f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "haloAlpha",
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(size * 2.2f),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .graphicsLayer {
+                    scaleX = haloScale
+                    scaleY = haloScale
+                    alpha = haloAlpha
+                }
+                .clip(CircleShape)
+                .background(color),
+        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(color),
+        )
+    }
+}
+
+/**
+ * Живая шкала прогресса со световым бликом (shimmer sweep) поверх заполненной части.
+ */
+@Composable
+fun ShimmerProgressBar(
+    progress: Float,
+    fillColor: Color,
+    trackColor: Color,
+    height: Dp = 6.dp,
+    shimmer: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
+        label = "shimmerProgress",
+    )
+    val inf = rememberInfiniteTransition(label = "barShimmer")
+    val sheenPos by inf.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sheenPos",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(999.dp))
+            .background(trackColor),
+    ) {
+        if (animatedProgress > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animatedProgress)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(fillColor)
+                    .then(
+                        if (shimmer) {
+                            Modifier.drawWithCache {
+                                onDrawWithContent {
+                                    drawContent()
+                                    val w = size.width
+                                    val x = sheenPos * w
+                                    val sheenW = (w * 0.42f).coerceAtLeast(18f)
+                                    drawRect(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                Color.White.copy(alpha = 0.48f),
+                                                Color.Transparent,
+                                            ),
+                                            startX = x - sheenW * 0.5f,
+                                            endX = x + sheenW * 0.5f,
+                                        ),
+                                    )
+                                }
+                            }
+                        } else Modifier
+                    ),
+            )
+        }
+    }
+}
+
+/**
+ * Плавающая нижняя стеклянная панель навигации с аппаратным пружинным бегунком (translationX).
  */
 @Composable
 fun FloatingGlassTabBar(
@@ -341,6 +552,7 @@ fun FloatingGlassTabBar(
 ) {
     val c = LocalUnicColors.current
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val tabs = MainTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
 
@@ -366,23 +578,22 @@ fun FloatingGlassTabBar(
                     )
                 )
             )
-            .border(1.dp, c.borderStrong, RoundedCornerShape(32.dp))
+            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), RoundedCornerShape(32.dp))
             .padding(5.dp),
     ) {
         val itemWidth = maxWidth / tabs.size
-        val pillOffset by animateDpAsState(
-            targetValue = itemWidth * selectedIndex,
+        val pillOffsetPx by animateFloatAsState(
+            targetValue = with(density) { (itemWidth * selectedIndex).toPx() },
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium,
+                dampingRatio = 0.70f,
+                stiffness = 390f,
             ),
-            label = "tabGlider",
+            label = "tabGliderPx",
         )
 
-        // Sliding pill indicator
         Box(
             modifier = Modifier
-                .offset(x = pillOffset)
+                .graphicsLayer { translationX = pillOffsetPx }
                 .width(itemWidth)
                 .height(54.dp)
                 .clip(RoundedCornerShape(26.dp))
@@ -399,7 +610,7 @@ fun FloatingGlassTabBar(
                 val isSelected = tab == selectedTab
                 val iconScale by animateFloatAsState(
                     targetValue = if (isSelected) 1.12f else 1f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                    animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
                     label = "tabIconScale",
                 )
                 val contentColor = if (isSelected) Color.White else c.muted
@@ -416,10 +627,7 @@ fun FloatingGlassTabBar(
                         .weight(1f)
                         .height(54.dp)
                         .clip(RoundedCornerShape(26.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
+                        .bounceClick(pressedScale = 0.94f) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(tab)
                         },
@@ -451,7 +659,7 @@ fun FloatingGlassTabBar(
 }
 
 /**
- * Упругий сегментированный переключатель с пружинным бегунком.
+ * Упругий сегментированный переключатель с аппаратным сдвигом бегунка (zero relayout on slide).
  */
 @Composable
 fun GlassSegmentedControl(
@@ -462,6 +670,8 @@ fun GlassSegmentedControl(
 ) {
     val c = LocalUnicColors.current
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+
     BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
@@ -470,14 +680,14 @@ fun GlassSegmentedControl(
             .padding(3.dp),
     ) {
         val segWidth = maxWidth / options.size.coerceAtLeast(1)
-        val thumbOffset by animateDpAsState(
-            targetValue = segWidth * selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
+        val thumbOffsetPx by animateFloatAsState(
+            targetValue = with(density) { (segWidth * selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))).toPx() },
             animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
-            label = "segThumb",
+            label = "segThumbPx",
         )
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
+                .graphicsLayer { translationX = thumbOffsetPx }
                 .width(segWidth)
                 .height(34.dp)
                 .clip(RoundedCornerShape(999.dp))
@@ -514,6 +724,14 @@ fun GlassSegmentedControl(
     }
 }
 
+private val SNOW_SEEDS = List(16) { i ->
+    Triple(
+        0.04f + (i * 0.06f) % 0.92f,
+        1f + (i % 3) * 0.35f,
+        1.7f + (i % 3) * 1.0f,
+    )
+}
+
 /**
  * Нативный снегопад на Canvas для зимнего баннера.
  */
@@ -527,13 +745,13 @@ fun HolidaySnowCanvas(modifier: Modifier = Modifier) {
         label = "snowTick",
     )
     Canvas(modifier = modifier.fillMaxSize()) {
-        for (i in 0 until 14) {
-            val speed = 1f + (i % 3) * 0.35f
-            val xRatio = (0.04f + i * 0.068f) + sin((progress * 2 * PI + i).toDouble()).toFloat() * 0.02f
-            val yRatio = ((progress * speed + i * 0.13f) % 1.1f) - 0.05f
-            val radius = (1.8f + (i % 3) * 1.1f).dp.toPx()
+        for (i in SNOW_SEEDS.indices) {
+            val (baseX, speed, dpSize) = SNOW_SEEDS[i]
+            val xRatio = baseX + sin((progress * 2 * PI + i).toDouble()).toFloat() * 0.022f
+            val yRatio = ((progress * speed + i * 0.13f) % 1.12f) - 0.06f
+            val radius = dpSize.dp.toPx()
             drawCircle(
-                color = Color.White.copy(alpha = 0.55f - (i % 3) * 0.12f),
+                color = Color.White.copy(alpha = 0.56f - (i % 3) * 0.12f),
                 radius = radius,
                 center = Offset(size.width * xRatio, size.height * yRatio),
             )
@@ -542,11 +760,13 @@ fun HolidaySnowCanvas(modifier: Modifier = Modifier) {
 }
 
 /**
- * Взрыв 16 частиц Юника в точке экрана при открытии пасхалки.
+ * Взрыв 16 частиц + звёздное кольцо Юника прямо в координатах касания!
  */
 @Composable
 fun UnicBurstOverlay(
     burstKey: Long,
+    originXRatio: Float = 0.5f,
+    originYRatio: Float = 0.24f,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalUnicColors.current
@@ -555,18 +775,27 @@ fun UnicBurstOverlay(
     val progress = remember(burstKey) { Animatable(0f) }
     LaunchedEffect(burstKey) {
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
+        progress.animateTo(1f, tween(980, easing = FastOutSlowInEasing))
     }
 
     val p = progress.value
     if (p >= 0.99f) return
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        val origin = Offset(size.width * 0.5f, size.height * 0.24f)
-        val maxR = 128.dp.toPx()
+        val origin = Offset(size.width * originXRatio, size.height * originYRatio)
+        val maxR = 136.dp.toPx()
+
+        // Expanding golden halo ring
+        drawCircle(
+            color = c.gold.copy(alpha = (0.72f * (1f - p)).coerceIn(0f, 1f)),
+            radius = maxR * 0.72f * p,
+            center = origin,
+            style = Stroke(width = (3f - 2f * p).dp.toPx()),
+        )
+
         for (i in 0 until 16) {
             val angle = (2 * PI * i / 16) - PI / 2
-            val dist = maxR * (0.2f + 0.8f * p) * (1f + (i % 3) * 0.18f)
+            val dist = maxR * (0.18f + 0.82f * p) * (1f + (i % 3) * 0.18f)
             val pos = Offset(
                 x = origin.x + (cos(angle) * dist).toFloat(),
                 y = origin.y + (sin(angle) * dist).toFloat(),
@@ -578,7 +807,7 @@ fun UnicBurstOverlay(
             }
             drawCircle(
                 color = dotColor.copy(alpha = (1f - p).coerceIn(0f, 1f)),
-                radius = (4.5f - 2.5f * p).dp.toPx(),
+                radius = (4.8f - 2.6f * p).dp.toPx(),
                 center = pos,
             )
         }

@@ -1,16 +1,17 @@
 package by.bteu.unic.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import by.bteu.unic.R
 import by.bteu.unic.domain.ScheduleEngine
+import by.bteu.unic.model.DesignMode
+import by.bteu.unic.model.ExamItem
 import by.bteu.unic.model.HolidayMode
 import by.bteu.unic.model.SessionFilter
 import by.bteu.unic.model.SpatialKind
@@ -33,6 +36,7 @@ import by.bteu.unic.ui.components.SpatialEmptyCard
 import by.bteu.unic.ui.components.TonePill
 import by.bteu.unic.ui.motion.GlassCard
 import by.bteu.unic.ui.motion.GlassSegmentedControl
+import by.bteu.unic.ui.motion.GlassTier
 import by.bteu.unic.ui.theme.LocalUnicColors
 
 @Composable
@@ -44,68 +48,59 @@ fun SessionScreen(
     onSnowflakeTap: () -> Unit,
 ) {
     val c = LocalUnicColors.current
-    val scroll = rememberScrollState()
     val groupName = state.prefs.groupName
     val groupData = groupName?.let { state.data.groups[it] }
     val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(state.now) else null
+    val isClassic = state.prefs.designMode == DesignMode.CLASSIC
 
     val todayIso = ScheduleEngine.toIso(state.today)
     val allEvents = groupData?.exams.orEmpty()
     val filtered = remember(allEvents, state.sessionFilter) {
         ScheduleEngine.filterSessionEvents(allEvents, state.sessionFilter)
     }
-    val byMonth = remember(filtered) {
-        filtered.groupBy { item ->
-            val d = ScheduleEngine.fromIso(item.date)
-            ScheduleEngine.formatMonthTitle(d.year, d.monthValue)
-        }
+    val nextUpcomingIndex = remember(filtered, todayIso) {
+        filtered.indexOfFirst { it.date >= todayIso }
     }
 
-    Column(
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scroll)
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .padding(bottom = 96.dp),
+            .statusBarsPadding(),
     ) {
         if (holiday != null) {
-            HolidayBannerCard(
-                greeting = holiday,
-                collapsed = state.prefs.holidayCollapsedDay == holiday.key,
-                onToggleCollapse = { onToggleHoliday(holiday.key, state.prefs.holidayCollapsedDay != holiday.key) },
-                onSnowflakeTap = onSnowflakeTap,
-            )
-            Spacer(Modifier.height(12.dp))
+            item(key = "session_holiday") {
+                HolidayBannerCard(
+                    greeting = holiday,
+                    collapsed = state.prefs.holidayCollapsedDay == holiday.key,
+                    onToggleCollapse = { onToggleHoliday(holiday.key, state.prefs.holidayCollapsedDay != holiday.key) },
+                    onSnowflakeTap = onSnowflakeTap,
+                )
+            }
         }
 
-        ScreenHeroStage(
-            kicker = "БЛИЖАЙШАЯ СЕССИЯ",
-            kickerGold = true,
-            title = "Сессия и зачёты",
-            subtitle = "${groupName ?: "Группа не выбрана"} · ${ScheduleEngine.eventsLabel(filtered.size)}",
-            artRes = R.drawable.art_crystal,
-        )
+        item(key = "session_hero") {
+            ScreenHeroStage(
+                kicker = "БЛИЖАЙШАЯ СЕССИЯ",
+                kickerGold = true,
+                title = "Сессия и зачёты",
+                subtitle = "${groupName ?: "Группа не выбрана"} · ${ScheduleEngine.eventsLabel(filtered.size)}",
+                artRes = R.drawable.art_crystal,
+            )
+        }
 
-        Spacer(Modifier.height(14.dp))
+        item(key = "session_filter") {
+            GlassSegmentedControl(
+                options = SessionFilter.entries.map { it.label },
+                selectedIndex = SessionFilter.entries.indexOf(state.sessionFilter),
+                onSelect = { idx -> onSetFilter(SessionFilter.entries[idx]) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
-        GlassSegmentedControl(
-            options = SessionFilter.entries.map { it.label },
-            selectedIndex = SessionFilter.entries.indexOf(state.sessionFilter),
-            onSelect = { idx -> onSetFilter(SessionFilter.entries[idx]) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(14.dp))
-
-        AnimatedContent(
-            targetState = state.sessionFilter,
-            transitionSpec = {
-                (slideInVertically { it / 16 } + fadeIn()).togetherWith(fadeOut())
-            },
-            label = "sessionFilterBody",
-        ) { _ ->
-            if (filtered.isEmpty()) {
+        if (filtered.isEmpty()) {
+            item(key = "session_empty") {
                 SpatialEmptyCard(
                     kind = SpatialKind.EXAMS,
                     title = "Событий пока нет",
@@ -115,114 +110,266 @@ fun SessionScreen(
                         SessionFilter.EXAMS -> "Экзаменов для этой группы не найдено."
                     },
                 )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    byMonth.forEach { (monthTitle, items) ->
+            }
+        } else {
+            itemsIndexed(
+                filtered,
+                key = { idx, item -> "ex_${item.date}_${item.subject}_$idx" },
+            ) { idx, item ->
+                val prevMonth = filtered.getOrNull(idx - 1)?.let {
+                    val pd = ScheduleEngine.fromIso(it.date)
+                    ScheduleEngine.formatMonthTitle(pd.year, pd.monthValue)
+                }
+                val d = ScheduleEngine.fromIso(item.date)
+                val currentMonth = ScheduleEngine.formatMonthTitle(d.year, d.monthValue)
+                val showMonthHeader = currentMonth != prevMonth
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (showMonthHeader) {
                         Text(
-                            text = monthTitle,
+                            text = currentMonth,
                             color = c.muted,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                         )
+                    }
+                    if (isClassic) {
+                        ClassicExamCard(item = item, todayIso = todayIso, onTeacherClick = onTeacherClick)
+                    } else {
+                        V2ExamRowCard(
+                            item = item,
+                            todayIso = todayIso,
+                            isNext = idx == nextUpcomingIndex,
+                            onTeacherClick = onTeacherClick,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
-                        items.forEach { item ->
-                            val d = ScheduleEngine.fromIso(item.date)
-                            val diff = ScheduleEngine.daysBetween(todayIso, item.date)
-                            val isPast = diff < 0
-                            val isToday = diff == 0
-                            val typeText = item.type ?: "Зачёт"
-                            val isExam = "экзамен" in typeText.lowercase()
+@Composable
+private fun V2ExamRowCard(
+    item: ExamItem,
+    todayIso: String,
+    isNext: Boolean,
+    onTeacherClick: (String, String) -> Unit,
+) {
+    val c = LocalUnicColors.current
+    val d = ScheduleEngine.fromIso(item.date)
+    val diff = ScheduleEngine.daysBetween(todayIso, item.date)
+    val isPast = diff < 0
+    val typeText = item.type ?: "Зачёт"
+    val isExam = "экзамен" in typeText.lowercase()
+    val until = ScheduleEngine.untilLabel(item.date, todayIso)
 
-                            GlassCard(
-                                cornerRadius = 22.dp,
-                                highlightBorder = isToday || isExam,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .alpha(if (isPast) 0.56f else 1f),
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            TonePill(
-                                                text = typeText.uppercase(),
-                                                toneColor = if (isExam) c.exam else c.accentStrong,
-                                                softColor = if (isExam) c.examSoft else c.accentSoft,
-                                            )
-                                            if (isToday) {
-                                                TonePill("СЕГОДНЯ", c.gold, c.goldSoft)
-                                            }
-                                        }
-                                        Text(
-                                            text = ScheduleEngine.untilLabel(item.date, todayIso),
-                                            color = if (isToday) c.gold else c.muted,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
+    GlassCard(
+        cornerRadius = 22.dp,
+        tier = GlassTier.FROSTED,
+        goldBorder = isNext,
+        highlightBorder = !isNext && isExam,
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isPast) 0.54f else 1f),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+        ) {
+            // Left vertical date badge column (.x2-date)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.width(52.dp),
+            ) {
+                Text(
+                    text = d.dayOfMonth.toString(),
+                    color = if (isNext) c.gold else c.text,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp,
+                )
+                Text(
+                    text = ScheduleEngine.formatMonthShort(d),
+                    color = c.muted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = ScheduleEngine.DAY_SHORT[ScheduleEngine.isoWeekday(d)] ?: "",
+                    color = if (isNext) c.gold else c.accentStrong,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
 
-                                    Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .width(1.dp)
+                    .height(64.dp)
+                    .background(c.borderStrong),
+            )
 
-                                    Text(
-                                        text = item.subject,
-                                        color = c.text,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = 22.sp,
-                                    )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TonePill(
+                        text = typeText.uppercase(),
+                        toneColor = if (isExam) c.exam else c.accentStrong,
+                        softColor = if (isExam) c.examSoft else c.accentSoft,
+                    )
+                    if (isNext) {
+                        TonePill(until, c.gold, c.goldSoft)
+                    } else {
+                        Text(until, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
 
-                                    Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = item.subject,
+                    color = c.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 20.sp,
+                )
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    ) {
-                                        Text(
-                                            text = "${ScheduleEngine.formatDateLong(d)} (${ScheduleEngine.DAY_SHORT[ScheduleEngine.isoWeekday(d)]})",
-                                            color = c.text,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        if (item.start.isNotBlank()) {
-                                            Text(item.start, color = c.gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                        if (!item.room.isNullOrBlank()) {
-                                            Text("Ауд. ${item.room}", color = c.accentStrong, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    if (item.start.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = c.gold, modifier = Modifier.size(14.dp))
+                            Text(item.start, color = c.gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (!item.room.isNullOrBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(14.dp))
+                            Text("Ауд. ${item.room}", color = c.accentStrong, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
 
-                                    val parts = remember(item.teacher) { ScheduleEngine.teacherParts(item.teacher) }
-                                    if (parts.isNotEmpty()) {
-                                        Spacer(Modifier.height(6.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                        ) {
-                                            parts.forEach { p ->
-                                                if (p.key != null) {
-                                                    Text(
-                                                        text = p.text,
-                                                        color = c.accentStrong,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(8.dp))
-                                                            .clickable { onTeacherClick(p.key, p.text) }
-                                                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                                                    )
-                                                } else if (p.text.isNotBlank()) {
-                                                    Text(p.text.trim(), color = c.muted, fontSize = 13.sp)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                val parts = remember(item.teacher) { ScheduleEngine.teacherParts(item.teacher) }
+                if (parts.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
+                        parts.forEach { p ->
+                            if (p.key != null) {
+                                Text(
+                                    text = p.text,
+                                    color = c.accentStrong,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onTeacherClick(p.key, p.text) }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                )
+                            } else if (p.text.isNotBlank()) {
+                                Text(p.text.trim(), color = c.muted, fontSize = 12.sp)
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassicExamCard(
+    item: ExamItem,
+    todayIso: String,
+    onTeacherClick: (String, String) -> Unit,
+) {
+    val c = LocalUnicColors.current
+    val d = ScheduleEngine.fromIso(item.date)
+    val diff = ScheduleEngine.daysBetween(todayIso, item.date)
+    val isPast = diff < 0
+    val isToday = diff == 0
+    val typeText = item.type ?: "Зачёт"
+    val isExam = "экзамен" in typeText.lowercase()
+
+    GlassCard(
+        cornerRadius = 20.dp,
+        tier = GlassTier.FROSTED,
+        highlightBorder = isToday || isExam,
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isPast) 0.56f else 1f),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TonePill(
+                        text = typeText.uppercase(),
+                        toneColor = if (isExam) c.exam else c.accentStrong,
+                        softColor = if (isExam) c.examSoft else c.accentSoft,
+                    )
+                    if (isToday) TonePill("СЕГОДНЯ", c.gold, c.goldSoft)
+                }
+                Text(
+                    text = ScheduleEngine.untilLabel(item.date, todayIso),
+                    color = if (isToday) c.gold else c.muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(item.subject, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = "${ScheduleEngine.formatDateLong(d)} (${ScheduleEngine.DAY_SHORT[ScheduleEngine.isoWeekday(d)]})",
+                    color = c.text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (item.start.isNotBlank()) Text(item.start, color = c.gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (!item.room.isNullOrBlank()) Text("Ауд. ${item.room}", color = c.accentStrong, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            val parts = remember(item.teacher) { ScheduleEngine.teacherParts(item.teacher) }
+            if (parts.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    parts.forEach { p ->
+                        if (p.key != null) {
+                            Text(
+                                text = p.text,
+                                color = c.accentStrong,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onTeacherClick(p.key, p.text) }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        } else if (p.text.isNotBlank()) {
+                            Text(p.text.trim(), color = c.muted, fontSize = 13.sp)
                         }
                     }
                 }

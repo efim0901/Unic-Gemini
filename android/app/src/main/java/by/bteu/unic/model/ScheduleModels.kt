@@ -1,7 +1,9 @@
 package by.bteu.unic.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class ScheduleData(
     val meta: ScheduleMeta = ScheduleMeta(),
@@ -12,6 +14,7 @@ data class ScheduleData(
     val groups: Map<String, GroupData> = emptyMap(),
 )
 
+@Immutable
 @Serializable
 data class ScheduleMeta(
     val version: String = "3.1",
@@ -25,6 +28,7 @@ data class ScheduleMeta(
     val total_groups: Int = 0,
 )
 
+@Immutable
 @Serializable
 data class CallSlot(
     val pair: Int,
@@ -33,6 +37,7 @@ data class CallSlot(
     val `break`: String = "",
 )
 
+@Immutable
 @Serializable
 data class Faculty(
     val code: String,
@@ -44,6 +49,7 @@ data class Faculty(
     val displayShort: String get() = short.ifBlank { code }
 }
 
+@Immutable
 @Serializable
 data class GroupData(
     val faculty: String = "",
@@ -56,6 +62,7 @@ data class GroupData(
     val curriculum: List<CurriculumItem> = emptyList(),
 )
 
+@Immutable
 @Serializable
 data class RawLesson(
     val pair: Int? = null,
@@ -70,6 +77,7 @@ data class RawLesson(
     val subgroup: String? = null,
 )
 
+@Immutable
 @Serializable
 data class ExamItem(
     val date: String = "",
@@ -80,6 +88,7 @@ data class ExamItem(
     val teacher: String? = null,
 )
 
+@Immutable
 @Serializable
 data class SessionItem(
     val date: String = "",
@@ -91,6 +100,7 @@ data class SessionItem(
     val teacher: String? = null,
 )
 
+@Immutable
 @Serializable
 data class CurriculumItem(
     val date: String = "",
@@ -104,6 +114,7 @@ data class CurriculumItem(
     val subgroup: String? = null,
 )
 
+@Immutable
 data class LessonItem(
     val pair: Int? = null,
     val start: String = "",
@@ -115,6 +126,7 @@ data class LessonItem(
     val from: String? = null,
     val lang: String? = null,
     val subgroup: String? = null,
+    val variantCount: Int = 1,
     val exam: Boolean = false,
     val session: Boolean = false,
     val curriculum: Boolean = false,
@@ -130,9 +142,10 @@ enum class OverrideKind { EDIT, HIDE, ADD }
 enum class OverrideScope(val priority: Int, val label: String) {
     DATE(3, "Только в этот день"),
     SERIES(2, "По таким же неделям"),
-    WEEKDAY(1, "Каждый этот день недели"),
+    WEEKDAY(1, "На обеих неделях"),
 }
 
+@Immutable
 @Serializable
 data class OverrideFields(
     val pair: Int? = null,
@@ -144,6 +157,7 @@ data class OverrideFields(
     val end: String? = null,
 )
 
+@Immutable
 @Serializable
 data class PersonalOverride(
     val id: String,
@@ -182,6 +196,7 @@ enum class ThemePaletteId(val id: String, val label: String, val subtitle: Strin
     CUSTOM("custom", "Своя", "Личная"),
 }
 
+@Immutable
 @Serializable
 data class CustomThemeColors(
     val background: String = "#080E1B",
@@ -192,8 +207,8 @@ data class CustomThemeColors(
 )
 
 enum class DesignMode(val id: String, val title: String, val subtitle: String) {
-    V2("v2", "Новое", "Лента дня, неделя списком, цвета БТЭУ"),
-    CLASSIC("classic", "Классическое", "Карточки пар, как раньше"),
+    V2("v2", "Новое", "Лента дня, неделя на шкале, цвета БТЭУ"),
+    CLASSIC("classic", "Классическое", "Шкала дня и карточки пар, как раньше"),
 }
 
 enum class HolidayMode(val id: String, val title: String, val subtitle: String) {
@@ -220,6 +235,7 @@ enum class ScheduleViewMode(val label: String) {
 
 enum class SpatialKind { SIGNAL, SEARCH, CHILL, EXAMS, CALLS }
 
+@Immutable
 data class AcademicHourSegment(
     val n: Int,
     val of: Int,
@@ -229,6 +245,7 @@ data class AcademicHourSegment(
     val toMinutes: Int,
 )
 
+@Immutable
 data class TimelineSegment(
     val kind: String, // "hour", "short", "gap"
     val pair: Int? = null,
@@ -240,6 +257,7 @@ data class TimelineSegment(
     val toMinutes: Int = 0,
 )
 
+@Immutable
 data class TimelineNowState(
     val minutes: Int,
     val current: TimelineSegment?,
@@ -250,12 +268,14 @@ data class TimelineNowState(
     val leftMinutes: Int,
 )
 
+@Immutable
 data class LessonSlot(
     val start: String,
     val end: String,
     val items: List<LessonItem>,
 )
 
+@Immutable
 data class DayScheduleResult(
     val weekType: String?,
     val lessons: List<LessonItem>,
@@ -263,11 +283,19 @@ data class DayScheduleResult(
     val isWeekend: Boolean,
 )
 
+@Immutable
+data class CalendarDayMark(
+    val pairCount: Int,
+    val hasExam: Boolean,
+)
+
+@Immutable
 data class TeacherTextPart(
     val text: String,
     val key: String? = null,
 )
 
+@Immutable
 data class TeacherItem(
     val start: String,
     val end: String?,
@@ -280,11 +308,13 @@ data class TeacherItem(
     val groups: List<String>,
 )
 
+@Immutable
 data class TeacherDaySchedule(
     val iso: String,
     val items: List<TeacherItem>,
 )
 
+@Immutable
 data class HolidayGreetingState(
     val key: String,
     val title: String,
@@ -295,6 +325,7 @@ data class HolidayGreetingState(
     val variant: String, // snow, gold, festive, ny-eve, ny-day, calm
 )
 
+@Immutable
 data class EasterEggDef(
     val id: String,
     val label: String,

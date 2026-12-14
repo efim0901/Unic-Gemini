@@ -1,17 +1,14 @@
 package by.bteu.unic.ui.theme
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -32,8 +29,11 @@ data class UnicColors(
     val bg: Color,
     val surface: Color,
     val surfaceGlass: Color,
+    val surfaceFrosted: Color,
+    val surfaceThin: Color,
     val surfaceSoft: Color,
     val surfaceStrong: Color,
+    val specularTop: Color,
     val border: Color,
     val borderStrong: Color,
     val text: Color,
@@ -98,6 +98,11 @@ fun parseHexColor(hex: String, fallback: Color): Color = runCatching {
     Color(value.toInt())
 }.getOrDefault(fallback)
 
+fun isValidHexColor(hex: String): Boolean {
+    val clean = hex.trim().removePrefix("#")
+    return clean.length in setOf(3, 6) && clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+}
+
 fun colorToHex(color: Color): String {
     val r = (color.red * 255).toInt().coerceIn(0, 255)
     val g = (color.green * 255).toInt().coerceIn(0, 255)
@@ -133,7 +138,7 @@ val LocalUnicColors = compositionLocalOf {
     buildUnicColors(isLight = false, palette = ThemePaletteId.BTEU, custom = CustomThemeColors())
 }
 
-private fun buildUnicColors(
+fun buildUnicColors(
     isLight: Boolean,
     palette: ThemePaletteId,
     custom: CustomThemeColors,
@@ -178,11 +183,14 @@ private fun buildUnicColors(
         isLight = isLight,
         bg = preset.bg,
         surface = preset.surface,
-        surfaceGlass = preset.surface.copy(alpha = if (isLight) 0.84f else 0.72f),
+        surfaceGlass = preset.surface.copy(alpha = if (isLight) 0.86f else 0.72f),
+        surfaceFrosted = preset.surface.copy(alpha = if (isLight) 0.92f else 0.82f),
+        surfaceThin = preset.surface.copy(alpha = if (isLight) 0.76f else 0.62f),
         surfaceSoft = lerp(preset.surface, preset.bg, if (isLight) 0.32f else 0.38f),
         surfaceStrong = lerp(preset.surface, preset.text, if (isLight) 0.04f else 0.08f),
-        border = borderBase.copy(alpha = if (isLight) 0.13f else 0.12f),
-        borderStrong = borderBase.copy(alpha = if (isLight) 0.22f else 0.21f),
+        specularTop = Color.White.copy(alpha = if (isLight) 0.72f else 0.16f),
+        border = borderBase.copy(alpha = if (isLight) 0.12f else 0.13f),
+        borderStrong = borderBase.copy(alpha = if (isLight) 0.22f else 0.22f),
         text = preset.text,
         muted = preset.muted,
         dim = dim,
@@ -203,6 +211,44 @@ private fun buildUnicColors(
         examSoft = exam.copy(alpha = 0.14f),
         hueDegrees = hueDeg,
         hueSat = hueSat,
+    )
+}
+
+private fun lerpUnicColors(a: UnicColors, b: UnicColors, fraction: Float): UnicColors {
+    if (fraction >= 0.999f) return b
+    if (fraction <= 0.001f) return a
+    return UnicColors(
+        isLight = b.isLight,
+        bg = lerp(a.bg, b.bg, fraction),
+        surface = lerp(a.surface, b.surface, fraction),
+        surfaceGlass = lerp(a.surfaceGlass, b.surfaceGlass, fraction),
+        surfaceFrosted = lerp(a.surfaceFrosted, b.surfaceFrosted, fraction),
+        surfaceThin = lerp(a.surfaceThin, b.surfaceThin, fraction),
+        surfaceSoft = lerp(a.surfaceSoft, b.surfaceSoft, fraction),
+        surfaceStrong = lerp(a.surfaceStrong, b.surfaceStrong, fraction),
+        specularTop = lerp(a.specularTop, b.specularTop, fraction),
+        border = lerp(a.border, b.border, fraction),
+        borderStrong = lerp(a.borderStrong, b.borderStrong, fraction),
+        text = lerp(a.text, b.text, fraction),
+        muted = lerp(a.muted, b.muted, fraction),
+        dim = lerp(a.dim, b.dim, fraction),
+        accent = lerp(a.accent, b.accent, fraction),
+        accentStrong = lerp(a.accentStrong, b.accentStrong, fraction),
+        accentSoft = lerp(a.accentSoft, b.accentSoft, fraction),
+        accentBorder = lerp(a.accentBorder, b.accentBorder, fraction),
+        deep = lerp(a.deep, b.deep, fraction),
+        gold = lerp(a.gold, b.gold, fraction),
+        goldSoft = lerp(a.goldSoft, b.goldSoft, fraction),
+        goldBorder = lerp(a.goldBorder, b.goldBorder, fraction),
+        teal = lerp(a.teal, b.teal, fraction),
+        tealSoft = lerp(a.tealSoft, b.tealSoft, fraction),
+        live = lerp(a.live, b.live, fraction),
+        liveSoft = lerp(a.liveSoft, b.liveSoft, fraction),
+        liveBorder = lerp(a.liveBorder, b.liveBorder, fraction),
+        exam = lerp(a.exam, b.exam, fraction),
+        examSoft = lerp(a.examSoft, b.examSoft, fraction),
+        hueDegrees = b.hueDegrees,
+        hueSat = b.hueSat,
     )
 }
 
@@ -227,78 +273,70 @@ fun UnicTheme(
         AppearanceMode.SYSTEM -> !systemDark
     }
 
-    val target = buildUnicColors(isLight = isLight, palette = paletteId, custom = customColors)
-    val animSpec = spring<Color>(stiffness = Spring.StiffnessLow)
+    val target = remember(isLight, paletteId, customColors) {
+        buildUnicColors(isLight = isLight, palette = paletteId, custom = customColors)
+    }
 
-    val animated = UnicColors(
-        isLight = target.isLight,
-        bg = animateColorAsState(target.bg, animSpec, label = "bg").value,
-        surface = animateColorAsState(target.surface, animSpec, label = "surface").value,
-        surfaceGlass = animateColorAsState(target.surfaceGlass, animSpec, label = "glass").value,
-        surfaceSoft = animateColorAsState(target.surfaceSoft, animSpec, label = "soft").value,
-        surfaceStrong = animateColorAsState(target.surfaceStrong, animSpec, label = "strong").value,
-        border = animateColorAsState(target.border, animSpec, label = "border").value,
-        borderStrong = animateColorAsState(target.borderStrong, animSpec, label = "borderStrong").value,
-        text = animateColorAsState(target.text, animSpec, label = "text").value,
-        muted = animateColorAsState(target.muted, animSpec, label = "muted").value,
-        dim = animateColorAsState(target.dim, animSpec, label = "dim").value,
-        accent = animateColorAsState(target.accent, animSpec, label = "accent").value,
-        accentStrong = animateColorAsState(target.accentStrong, animSpec, label = "accentStrong").value,
-        accentSoft = animateColorAsState(target.accentSoft, animSpec, label = "accentSoft").value,
-        accentBorder = animateColorAsState(target.accentBorder, animSpec, label = "accentBorder").value,
-        deep = animateColorAsState(target.deep, animSpec, label = "deep").value,
-        gold = animateColorAsState(target.gold, animSpec, label = "gold").value,
-        goldSoft = animateColorAsState(target.goldSoft, animSpec, label = "goldSoft").value,
-        goldBorder = animateColorAsState(target.goldBorder, animSpec, label = "goldBorder").value,
-        teal = animateColorAsState(target.teal, animSpec, label = "teal").value,
-        tealSoft = animateColorAsState(target.tealSoft, animSpec, label = "tealSoft").value,
-        live = animateColorAsState(target.live, animSpec, label = "live").value,
-        liveSoft = animateColorAsState(target.liveSoft, animSpec, label = "liveSoft").value,
-        liveBorder = animateColorAsState(target.liveBorder, animSpec, label = "liveBorder").value,
-        exam = animateColorAsState(target.exam, animSpec, label = "exam").value,
-        examSoft = animateColorAsState(target.examSoft, animSpec, label = "examSoft").value,
-        hueDegrees = target.hueDegrees,
-        hueSat = target.hueSat,
-    )
+    // Single fraction animatable replaces 25 parallel color observers -> zero recomposition cost during normal scrolling
+    var fromColors by remember { mutableStateOf(target) }
+    var currentTarget by remember { mutableStateOf(target) }
+    val blend = remember { Animatable(1f) }
 
-    val m3Scheme = if (isLight) {
-        lightColorScheme(
-            primary = animated.accent,
-            onPrimary = Color.White,
-            background = animated.bg,
-            onBackground = animated.text,
-            surface = animated.surface,
-            onSurface = animated.text,
-            surfaceVariant = animated.surfaceSoft,
-            onSurfaceVariant = animated.muted,
-            outline = animated.borderStrong,
-        )
-    } else {
-        darkColorScheme(
-            primary = animated.accent,
-            onPrimary = Color.White,
-            background = animated.bg,
-            onBackground = animated.text,
-            surface = animated.surface,
-            onSurface = animated.text,
-            surfaceVariant = animated.surfaceSoft,
-            onSurfaceVariant = animated.muted,
-            outline = animated.borderStrong,
+    LaunchedEffect(target) {
+        if (target != currentTarget) {
+            fromColors = lerpUnicColors(fromColors, currentTarget, blend.value)
+            currentTarget = target
+            blend.snapTo(0f)
+            blend.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+        }
+    }
+
+    val resolved = remember(fromColors, currentTarget, blend.value) {
+        lerpUnicColors(fromColors, currentTarget, blend.value)
+    }
+
+    val m3Scheme = remember(resolved.isLight, resolved.accent, resolved.bg, resolved.surface, resolved.text) {
+        if (resolved.isLight) {
+            lightColorScheme(
+                primary = resolved.accent,
+                onPrimary = Color.White,
+                background = resolved.bg,
+                onBackground = resolved.text,
+                surface = resolved.surface,
+                onSurface = resolved.text,
+                surfaceVariant = resolved.surfaceSoft,
+                onSurfaceVariant = resolved.muted,
+                outline = resolved.borderStrong,
+            )
+        } else {
+            darkColorScheme(
+                primary = resolved.accent,
+                onPrimary = Color.White,
+                background = resolved.bg,
+                onBackground = resolved.text,
+                surface = resolved.surface,
+                onSurface = resolved.text,
+                surfaceVariant = resolved.surfaceSoft,
+                onSurfaceVariant = resolved.muted,
+                outline = resolved.borderStrong,
+            )
+        }
+    }
+
+    val typography = remember {
+        Typography(
+            headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
+            headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+            titleLarge = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+            titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+            bodyLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 21.sp),
+            bodyMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
+            labelLarge = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
         )
     }
 
-    val typography = Typography(
-        headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
-        headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-        titleLarge = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-        titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-        bodyLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 21.sp),
-        bodyMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
-        labelLarge = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-        labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
-    )
-
-    CompositionLocalProvider(LocalUnicColors provides animated) {
+    CompositionLocalProvider(LocalUnicColors provides resolved) {
         MaterialTheme(
             colorScheme = m3Scheme,
             typography = typography,

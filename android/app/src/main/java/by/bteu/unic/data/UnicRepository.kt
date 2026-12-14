@@ -1,6 +1,7 @@
 package by.bteu.unic.data
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -17,6 +18,7 @@ import java.net.URL
 
 private val Context.dataStore by preferencesDataStore(name = "unic_prefs")
 
+@Immutable
 data class UserPrefsSnapshot(
     val facultyCode: String? = null,
     val groupName: String? = null,
@@ -70,7 +72,7 @@ class UnicRepository(private val context: Context) {
         UserPrefsSnapshot(
             facultyCode = prefs[Keys.FACULTY],
             groupName = prefs[Keys.GROUP],
-            langCode = prefs[Keys.LANG],
+            langCode = prefs[Keys.LANG]?.ifBlank { null },
             appearanceMode = appearance,
             paletteId = palette,
             customColors = custom,
@@ -91,13 +93,13 @@ class UnicRepository(private val context: Context) {
         context.dataStore.edit { p ->
             p[Keys.FACULTY] = facultyCode
             p[Keys.GROUP] = groupName
-            if (langCode != null) p[Keys.LANG] = langCode else p.remove(Keys.LANG)
+            if (!langCode.isNullOrBlank()) p[Keys.LANG] = langCode else p.remove(Keys.LANG)
         }
     }
 
     suspend fun setLanguage(langCode: String?) {
         context.dataStore.edit { p ->
-            if (langCode != null) p[Keys.LANG] = langCode else p.remove(Keys.LANG)
+            if (!langCode.isNullOrBlank()) p[Keys.LANG] = langCode else p.remove(Keys.LANG)
         }
     }
 

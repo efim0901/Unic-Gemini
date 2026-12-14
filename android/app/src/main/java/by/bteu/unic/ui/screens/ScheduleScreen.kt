@@ -2,10 +2,15 @@ package by.bteu.unic.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,9 +19,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,13 +34,12 @@ import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.*
 import by.bteu.unic.ui.UnicUiState
 import by.bteu.unic.ui.components.*
-import by.bteu.unic.ui.motion.GlassCard
-import by.bteu.unic.ui.motion.GlassSegmentedControl
-import by.bteu.unic.ui.motion.SpatialHeroArt
+import by.bteu.unic.ui.motion.*
 import by.bteu.unic.ui.theme.LocalUnicColors
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
-import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.max
 
 @Composable
 fun ScheduleScreen(
@@ -48,199 +54,558 @@ fun ScheduleScreen(
     onTeacherClick: (String, String) -> Unit,
     onEditLesson: (LessonItem) -> Unit,
     onAddCustomLesson: () -> Unit,
+    onHighlightSlot: (String) -> Unit,
     onToggleHoliday: (String, Boolean) -> Unit,
     onSnowflakeTap: () -> Unit,
     onBrandTap: () -> Unit,
 ) {
     val c = LocalUnicColors.current
-    val scroll = rememberScrollState()
     val groupName = state.prefs.groupName
-    val faculty = state.data.faculties.firstOrNull { groupName in it.groups }
-    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(state.now) else null
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scroll)
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .padding(bottom = 96.dp),
-    ) {
-        if (holiday != null) {
-            HolidayBannerCard(
-                greeting = holiday,
-                collapsed = state.prefs.holidayCollapsedDay == holiday.key,
-                onToggleCollapse = { onToggleHoliday(holiday.key, state.prefs.holidayCollapsedDay != holiday.key) },
-                onSnowflakeTap = onSnowflakeTap,
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-
-        // Top Bar: Brand + Group Pill + Day/Week Switch
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            UnicBrandPill(onClick = onBrandTap)
-
-            Surface(
-                onClick = onOpenPicker,
-                shape = RoundedCornerShape(999.dp),
-                color = c.surfaceGlass,
-                border = BorderStroke(1.dp, c.borderStrong),
-                modifier = Modifier.weight(1f),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                ) {
-                    if (faculty != null) {
-                        Text(
-                            text = faculty.displayShort,
-                            color = c.accentStrong,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                        )
-                        Spacer(Modifier.width(5.dp))
-                    }
-                    Text(
-                        text = groupName ?: "Выбрать",
-                        color = c.text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(2.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Сменить группу",
-                        tint = c.muted,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-
-            GlassSegmentedControl(
-                options = ScheduleViewMode.entries.map { it.label },
-                selectedIndex = ScheduleViewMode.entries.indexOf(state.viewMode),
-                onSelect = { idx -> onSetViewMode(ScheduleViewMode.entries[idx]) },
-                modifier = Modifier.width(138.dp),
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        AnimatedContent(
-            targetState = state.viewMode,
-            transitionSpec = {
-                val forward = targetState == ScheduleViewMode.WEEK
-                (slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)) { if (forward) it / 4 else -it / 4 } + fadeIn())
-                    .togetherWith(slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
-            },
-            label = "viewModeContent",
-        ) { mode ->
-            when (mode) {
-                ScheduleViewMode.DAY -> DayScheduleBody(
-                    state = state,
-                    onShiftDay = onShiftDay,
-                    onJumpToday = onJumpToday,
-                    onJumpTomorrow = onJumpTomorrow,
-                    onOpenCalendar = onOpenCalendar,
-                    onTeacherClick = onTeacherClick,
-                    onEditLesson = onEditLesson,
-                    onAddCustomLesson = onAddCustomLesson,
-                )
-                ScheduleViewMode.WEEK -> WeekScheduleBody(
-                    state = state,
-                    onShiftWeek = onShiftDay,
-                    onOpenDayFromWeek = onOpenDayFromWeek,
-                )
-            }
-        }
+    val faculty = remember(state.data.faculties, groupName) {
+        state.data.faculties.firstOrNull { groupName in it.groups }
     }
-}
+    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(state.now) else null
+    val isClassic = state.prefs.designMode == DesignMode.CLASSIC
 
-@Composable
-private fun DayScheduleBody(
-    state: UnicUiState,
-    onShiftDay: (Long) -> Unit,
-    onJumpToday: () -> Unit,
-    onJumpTomorrow: () -> Unit,
-    onOpenCalendar: () -> Unit,
-    onTeacherClick: (String, String) -> Unit,
-    onEditLesson: (LessonItem) -> Unit,
-    onAddCustomLesson: () -> Unit,
-) {
-    val c = LocalUnicColors.current
-    val groupName = state.prefs.groupName
-    val langCode = state.prefs.langCode
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
     val selectedDate = ScheduleEngine.fromIso(state.selectedDate)
     val todayIso = ScheduleEngine.toIso(state.today)
     val tomorrowIso = ScheduleEngine.toIso(state.today.plusDays(1))
     val isToday = state.selectedDate == todayIso
     val nowMinutes = state.now.hour * 60 + state.now.minute
 
-    val dayResult = remember(state.data, groupName, state.selectedDate, langCode, state.prefs.overrides) {
-        val base = ScheduleEngine.scheduleFor(state.data, groupName, state.selectedDate, langCode)
+    val dayResult = remember(state.data, groupName, state.selectedDate, state.prefs.langCode, state.prefs.overrides) {
+        val base = ScheduleEngine.scheduleFor(state.data, groupName, state.selectedDate, state.prefs.langCode)
         val merged = ScheduleEngine.applyOverrides(base.lessons, state.selectedDate, base.weekType, state.prefs.overrides, groupName)
         base.copy(lessons = merged)
     }
+    val slots = remember(dayResult.lessons) { ScheduleEngine.groupSlots(dayResult.lessons) }
 
+    // Week precomputed days
+    val monday = remember(selectedDate) { selectedDate.with(DayOfWeek.MONDAY) }
+    val saturday = remember(monday) { monday.plusDays(5) }
+    val weekDays = remember(state.data, groupName, monday, state.prefs.langCode, state.prefs.overrides) {
+        (0..6).map { offset ->
+            val d = monday.plusDays(offset.toLong())
+            val iso = ScheduleEngine.toIso(d)
+            val base = ScheduleEngine.scheduleFor(state.data, groupName, iso, state.prefs.langCode)
+            val merged = ScheduleEngine.applyOverrides(base.lessons, iso, base.weekType, state.prefs.overrides, groupName)
+            Triple(d, iso, base.copy(lessons = merged))
+        }.filterIndexed { idx, (_, _, res) ->
+            idx < 6 || res.lessons.isNotEmpty() || res.exams.isNotEmpty()
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        if (holiday != null) {
+            item(key = "holiday_banner") {
+                HolidayBannerCard(
+                    greeting = holiday,
+                    collapsed = state.prefs.holidayCollapsedDay == holiday.key,
+                    onToggleCollapse = { onToggleHoliday(holiday.key, state.prefs.holidayCollapsedDay != holiday.key) },
+                    onSnowflakeTap = onSnowflakeTap,
+                )
+            }
+        }
+
+        // Top Bar: Brand mark (V2) / Brand pill (Classic) + Group Pill + Day/Week Switch
+        item(key = "topbar") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (isClassic) {
+                    UnicBrandPill(onClick = onBrandTap)
+                } else {
+                    UnicTopbarMark(onClick = onBrandTap)
+                }
+
+                val pillShape = RoundedCornerShape(999.dp)
+                Surface(
+                    shape = pillShape,
+                    color = c.surfaceGlass,
+                    border = BorderStroke(1.dp, c.borderStrong),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(pillShape)
+                        .bounceClick(onClick = onOpenPicker),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    ) {
+                        if (faculty != null) {
+                            Text(
+                                text = faculty.displayShort,
+                                color = c.accentStrong,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                            )
+                            Text(" / ", color = c.muted, fontSize = 11.sp)
+                        }
+                        Text(
+                            text = groupName ?: "Выбрать",
+                            color = c.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Сменить группу",
+                            tint = c.muted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+
+                GlassSegmentedControl(
+                    options = ScheduleViewMode.entries.map { it.label },
+                    selectedIndex = ScheduleViewMode.entries.indexOf(state.viewMode),
+                    onSelect = { idx -> onSetViewMode(ScheduleViewMode.entries[idx]) },
+                    modifier = Modifier.width(136.dp),
+                )
+            }
+        }
+
+        if (state.viewMode == ScheduleViewMode.DAY) {
+            // 1. Date Hero Stage with live finger-follow horizontal swipe
+            item(key = "day_hero") {
+                DateHeroCard(
+                    state = state,
+                    dayResult = dayResult,
+                    todayIso = todayIso,
+                    tomorrowIso = tomorrowIso,
+                    isClassic = isClassic,
+                    onShiftDay = onShiftDay,
+                    onOpenCalendar = onOpenCalendar,
+                )
+            }
+
+            // 2. Quick Day Nav Row
+            item(key = "day_nav") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    FilledTonalIconButton(
+                        onClick = { onShiftDay(-1) },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий день", tint = c.text)
+                    }
+
+                    DayNavChip(
+                        text = "Сегодня",
+                        active = state.selectedDate == todayIso,
+                        onClick = onJumpToday,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DayNavChip(
+                        text = "Завтра",
+                        active = state.selectedDate == tomorrowIso,
+                        onClick = onJumpTomorrow,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = c.surfaceGlass,
+                        border = BorderStroke(1.dp, c.border),
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .bounceClick(onClick = onOpenCalendar),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        ) {
+                            Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь", tint = c.accentStrong, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Дата", color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    FilledTonalIconButton(
+                        onClick = { onShiftDay(1) },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий день", tint = c.text)
+                    }
+                }
+            }
+
+            // 3. Live Day Spotlight Card OR Classic Timeline Bar
+            if (isToday && (dayResult.lessons.isNotEmpty() || state.data.calls.isNotEmpty())) {
+                if (isClassic) {
+                    item(key = "classic_timeline") {
+                        ClassicDayTimelineCard(
+                            calls = state.data.calls,
+                            now = state.now,
+                        )
+                    }
+                } else {
+                    item(key = "v2_spotlight") {
+                        DaySpotlightCard(
+                            now = state.now,
+                            nowMinutes = nowMinutes,
+                            lessons = dayResult.lessons,
+                            onEditLesson = onEditLesson,
+                            onJumpToSlot = { startTime ->
+                                onHighlightSlot(startTime)
+                                val slotIdx = slots.indexOfFirst { it.start == startTime }
+                                if (slotIdx >= 0) {
+                                    // Offset past header items so LazyColumn glides directly to slot
+                                    val headerOffset = (if (holiday != null) 1 else 0) + 3 + (if (dayResult.exams.isNotEmpty()) dayResult.exams.size else 0)
+                                    scope.launch { listState.animateScrollToItem((headerOffset + slotIdx).coerceAtLeast(0)) }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
+            // 4. Quick-Jump Steps Row (v21-day-steps) in V2
+            if (!isClassic && slots.size > 1) {
+                item(key = "day_steps") {
+                    DayStepsRow(
+                        slots = slots,
+                        isToday = isToday,
+                        nowMinutes = nowMinutes,
+                        onJumpToSlot = { startTime ->
+                            onHighlightSlot(startTime)
+                            val slotIdx = slots.indexOfFirst { it.start == startTime }
+                            if (slotIdx >= 0) {
+                                val headerOffset = (if (holiday != null) 1 else 0) + 4 + (if (dayResult.exams.isNotEmpty()) dayResult.exams.size else 0)
+                                scope.launch { listState.animateScrollToItem((headerOffset + slotIdx).coerceAtLeast(0)) }
+                            }
+                        },
+                    )
+                }
+            }
+
+            // 5. Session / Exam Events on Selected Day
+            if (dayResult.exams.isNotEmpty()) {
+                itemsIndexed(dayResult.exams, key = { idx, ex -> "ex_${ex.subject}_$idx" }) { _, exam ->
+                    ExamInlineCard(exam = exam, onTeacherClick = onTeacherClick)
+                }
+            }
+
+            // 6. Lessons Body or Empty Day
+            if (slots.isEmpty()) {
+                item(key = "day_empty") {
+                    SpatialEmptyCard(
+                        kind = SpatialKind.CHILL,
+                        title = if (dayResult.isWeekend) "Воскресенье — выходной" else "Пар в этот день нет",
+                        subtitle = if (dayResult.isWeekend) {
+                            "Отдохните перед новой неделей или переключитесь на понедельник."
+                        } else {
+                            "По стабильному расписанию занятия на выбранную дату отсутствуют."
+                        },
+                        primaryActionText = "Следующий день",
+                        onPrimaryAction = { onShiftDay(1) },
+                        secondaryActionText = "+ Своя пара",
+                        onSecondaryAction = onAddCustomLesson,
+                    )
+                }
+            } else if (isClassic) {
+                itemsIndexed(
+                    dayResult.lessons,
+                    key = { idx, l -> "cl_${state.selectedDate}_${l.start}_${l.subject}_$idx" },
+                ) { _, item ->
+                    ClassicLessonCard(
+                        data = state.data,
+                        item = item,
+                        onTeacherClick = onTeacherClick,
+                        onEditClick = onEditLesson,
+                    )
+                }
+            } else {
+                // Before-first-pair hint if today and before start
+                val firstStartMin = slots.firstOrNull()?.start?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) }
+                if (isToday && firstStartMin != null && nowMinutes < firstStartMin) {
+                    item(key = "day_before_hint") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 64.dp),
+                        ) {
+                            LivePulseDot(color = c.accentStrong, size = 6.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "До первой пары · через ${ScheduleEngine.formatMinutes(firstStartMin - nowMinutes)}",
+                                color = c.accentStrong,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+
+                itemsIndexed(
+                    slots,
+                    key = { idx, slot -> "slot_${state.selectedDate}_${slot.start}_$idx" },
+                ) { idx, slot ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LessonSlotRow(
+                            data = state.data,
+                            slot = slot,
+                            isToday = isToday,
+                            nowMinutes = nowMinutes,
+                            highlighted = state.highlightedSlotStart == slot.start,
+                            onTeacherClick = onTeacherClick,
+                            onEditClick = onEditLesson,
+                        )
+                        val nextSlot = slots.getOrNull(idx + 1)
+                        if (nextSlot != null && slot.end.isNotBlank() && nextSlot.start.isNotBlank()) {
+                            val endM = ScheduleEngine.minutesOf(slot.end)
+                            val nextM = ScheduleEngine.minutesOf(nextSlot.start)
+                            val gap = nextM - endM
+                            if (gap > 0) {
+                                DayGapIndicator(
+                                    gapMinutes = gap,
+                                    fromTime = slot.end,
+                                    toTime = nextSlot.start,
+                                    isLiveGap = isToday && nowMinutes in endM until nextM,
+                                    nowMinutes = nowMinutes,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isToday) {
+                    val lastEnd = slots.lastOrNull()?.end
+                    val lastEndMin = lastEnd?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) }
+                    if (lastEndMin != null && !lastEnd.isNullOrBlank()) {
+                        item(key = "day_done_rail") {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = 64.dp, top = 2.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(c.gold),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (nowMinutes >= lastEndMin) "На сегодня всё · хорошего вечера" else "Свободны с $lastEnd",
+                                    color = if (nowMinutes >= lastEndMin) c.gold else c.muted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (slots.isNotEmpty()) {
+                item(key = "add_custom_lesson") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = onAddCustomLesson,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, c.borderStrong),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Добавить свою пару", color = c.text, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text(
+                            text = "Личные изменения видны только вам",
+                            color = c.muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                    }
+                }
+            }
+        } else {
+            // WEEK VIEW
+            val totalPairs = weekDays.sumOf { it.third.lessons.size }
+            val totalSession = weekDays.sumOf { it.third.exams.size }
+            val weekType = weekDays.firstOrNull()?.third?.weekType
+            val (weekMinStart, weekMaxEnd) = ScheduleEngine.weekTimeBounds(weekDays.map { it.third })
+
+            item(key = "week_hero") {
+                val weekTitle = when (weekType) {
+                    "над чертой" -> "Неделя над чертой"
+                    "под чертой" -> "Неделя под чертой"
+                    else -> ScheduleEngine.formatWeekRange(monday, saturday)
+                }
+                val weekSubtitle = buildString {
+                    append(ScheduleEngine.pairsLabel(totalPairs))
+                    if (totalSession > 0) append(" · ${ScheduleEngine.eventsLabel(totalSession)} сессии")
+                    if (!isClassic) append(" · шкала времени по дням")
+                }
+                ScreenHeroStage(
+                    kicker = if (isClassic) weekType?.uppercase() else "НЕДЕЛЯ НА ШКАЛЕ",
+                    kickerGold = weekType == "под чертой",
+                    title = weekTitle,
+                    subtitle = weekSubtitle,
+                    artRes = R.drawable.art_flow,
+                )
+            }
+
+            // < Date Range > Header + Legend
+            item(key = "week_range_bar") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassCard(cornerRadius = 18.dp, tier = GlassTier.THIN, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                        ) {
+                            IconButton(onClick = { onShiftDay(-1) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущая неделя", tint = c.text)
+                            }
+                            Text(
+                                text = ScheduleEngine.formatWeekRange(monday, saturday),
+                                color = c.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            IconButton(onClick = { onShiftDay(1) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующая неделя", tint = c.text)
+                            }
+                        }
+                    }
+
+                    // Legend (Лекция / Практика / Инфочас / Зачёт)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                    ) {
+                        LegendDot(c.gold, "Лекция")
+                        LegendDot(c.accentStrong, "Практика")
+                        LegendDot(c.teal, "Инфочас")
+                        LegendDot(c.exam, "Зачёт")
+                    }
+                }
+            }
+
+            itemsIndexed(weekDays, key = { _, (_, iso, _) -> "wk_$iso" }) { _, (date, iso, res) ->
+                if (isClassic) {
+                    ClassicWeekDayCard(
+                        date = date,
+                        iso = iso,
+                        res = res,
+                        isToday = iso == todayIso,
+                        onOpenDay = { onOpenDayFromWeek(iso) },
+                    )
+                } else {
+                    V2WeekDayCard(
+                        date = date,
+                        iso = iso,
+                        res = res,
+                        isToday = iso == todayIso,
+                        nowMinutes = nowMinutes,
+                        weekMinStart = weekMinStart,
+                        weekMaxEnd = weekMaxEnd,
+                        onOpenDay = { onOpenDayFromWeek(iso) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateHeroCard(
+    state: UnicUiState,
+    dayResult: DayScheduleResult,
+    todayIso: String,
+    tomorrowIso: String,
+    isClassic: Boolean,
+    onShiftDay: (Long) -> Unit,
+    onOpenCalendar: () -> Unit,
+) {
+    val c = LocalUnicColors.current
     var dragAccum by remember { mutableFloatStateOf(0f) }
+    val dragX = remember(dragAccum) { (dragAccum * 0.25f).coerceIn(-44f, 44f) }
+    val langLabel = ScheduleEngine.langLabel(state.data, state.prefs.langCode)
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Layered Date Hero Card (SpatialHeroArt floats cleanly above glass surface on top-right)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                translationX = dragX
+                rotationZ = dragX * 0.04f
+            }
+            .pointerInput(state.selectedDate) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragAccum = 0f },
+                    onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                    onDragEnd = {
+                        if (abs(dragAccum) > 72f) {
+                            onShiftDay(if (dragAccum < 0) 1L else -1L)
+                        }
+                        dragAccum = 0f
+                    },
+                    onDragCancel = { dragAccum = 0f },
+                )
+            },
+    ) {
+        val shape = RoundedCornerShape(28.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .pointerInput(state.selectedDate) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragAccum = 0f },
-                        onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
-                        onDragEnd = {
-                            if (abs(dragAccum) > 72f) {
-                                onShiftDay(if (dragAccum < 0) 1L else -1L)
-                            }
-                            dragAccum = 0f
-                        },
-                    )
-                },
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 18.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                c.accent.copy(alpha = if (c.isLight) 0.14f else 0.25f),
-                                c.surfaceGlass,
-                            )
+                .padding(top = 18.dp)
+                .clip(shape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            c.accent.copy(alpha = if (c.isLight) 0.14f else 0.25f),
+                            c.surfaceGlass,
                         )
                     )
-                    .border(1.dp, c.borderStrong, RoundedCornerShape(28.dp))
-                    .clickable(onClick = onOpenCalendar)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-            ) {
-                AnimatedContent(
-                    targetState = state.selectedDate,
-                    transitionSpec = {
-                        val forward = targetState > initialState
-                        (slideInHorizontally(spring(dampingRatio = 0.8f, stiffness = 420f)) { if (forward) it / 4 else -it / 4 } + fadeIn())
-                            .togetherWith(slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
-                    },
-                    label = "dateHeroFlip",
-                ) { iso ->
-                    val d = ScheduleEngine.fromIso(iso)
-                    val rel = ScheduleEngine.relativeDayLabel(iso, state.today)
-                    val weekdayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(d)] ?: ""
+                )
+                .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), shape)
+                .bounceClick(pressedScale = 0.985f, onClick = onOpenCalendar)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            AnimatedContent(
+                targetState = state.selectedDate,
+                transitionSpec = {
+                    val forward = state.dateDirection >= 0
+                    (slideInHorizontally(spring(dampingRatio = 0.80f, stiffness = 420f)) { if (forward) it / 4 else -it / 4 } + fadeIn())
+                        .togetherWith(slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
+                },
+                label = "dateHeroFlip",
+            ) { iso ->
+                val d = ScheduleEngine.fromIso(iso)
+                val rel = ScheduleEngine.relativeDayLabel(iso, state.today)
+                val weekdayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(d)] ?: ""
 
-                    Column(modifier = Modifier.fillMaxWidth(0.70f)) {
+                Column(modifier = Modifier.fillMaxWidth(0.72f)) {
+                    if (isClassic) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (dayResult.weekType != null) {
                                 TonePill(
@@ -257,325 +622,611 @@ private fun DayScheduleBody(
                                 )
                             }
                         }
-
                         Spacer(Modifier.height(10.dp))
-
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                text = d.dayOfMonth.toString(),
-                                color = c.text,
-                                fontSize = 36.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-1).sp,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.padding(bottom = 3.dp)) {
-                                Text(
-                                    text = ScheduleEngine.formatDateLong(d).substringAfter(' '),
-                                    color = c.text,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = weekdayName,
-                                    color = c.muted,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        val summary = buildString {
-                            if (dayResult.lessons.isEmpty() && dayResult.exams.isEmpty()) {
-                                append("Свободный день")
-                            } else {
-                                if (dayResult.lessons.isNotEmpty()) {
-                                    append(ScheduleEngine.pairsLabel(dayResult.lessons.size))
-                                    val firstStart = dayResult.lessons.firstOrNull()?.start
-                                    val lastEnd = dayResult.lessons.lastOrNull()?.end
-                                    if (!firstStart.isNullOrBlank() && !lastEnd.isNullOrBlank()) {
-                                        append(" · $firstStart – $lastEnd")
-                                    }
-                                }
-                                if (dayResult.exams.isNotEmpty()) {
-                                    if (isNotEmpty()) append(" · ")
-                                    append(ScheduleEngine.eventsLabel(dayResult.exams.size))
-                                }
-                            }
-                        }
-                        Text(summary, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    } else if (iso == todayIso || iso == tomorrowIso) {
+                        TonePill(
+                            text = rel.uppercase(),
+                            toneColor = if (iso == todayIso) c.live else c.teal,
+                            softColor = if (iso == todayIso) c.liveSoft else c.tealSoft,
+                        )
+                        Spacer(Modifier.height(6.dp))
                     }
-                }
-            }
 
-            // Interactive 3D orbital art floating cleanly over upper-right corner
-            SpatialHeroArt(
-                resId = R.drawable.art_orbit,
-                floatAmplitude = 7.dp,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 10.dp)
-                    .size(116.dp),
-            )
-        }
+                    // Huge editorial stacked date number (like v2 date-title)
+                    Text(
+                        text = d.dayOfMonth.toString(),
+                        color = c.text,
+                        fontSize = 48.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.6).sp,
+                        lineHeight = 48.sp,
+                    )
+                    Text(
+                        text = ScheduleEngine.formatMonthGenitiveCap(d),
+                        color = c.text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
 
-        Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(6.dp))
 
-        // Quick Day Navigation Strip
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            FilledTonalIconButton(
-                onClick = { onShiftDay(-1) },
-                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
-                modifier = Modifier.size(38.dp),
-            ) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий день", tint = c.text)
-            }
-
-            DayNavChip(
-                text = "Сегодня",
-                active = state.selectedDate == todayIso,
-                onClick = onJumpToday,
-                modifier = Modifier.weight(1f),
-            )
-            DayNavChip(
-                text = "Завтра",
-                active = state.selectedDate == tomorrowIso,
-                onClick = onJumpTomorrow,
-                modifier = Modifier.weight(1f),
-            )
-            Surface(
-                onClick = onOpenCalendar,
-                shape = RoundedCornerShape(14.dp),
-                color = c.surfaceGlass,
-                border = BorderStroke(1.dp, c.border),
-                modifier = Modifier.height(38.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                ) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь", tint = c.accentStrong, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Дата", color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            FilledTonalIconButton(
-                onClick = { onShiftDay(1) },
-                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
-                modifier = Modifier.size(38.dp),
-            ) {
-                Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий день", tint = c.text)
-            }
-        }
-
-        // Live Day Spotlight Card when today has scheduled calls or lessons
-        if (isToday && (dayResult.lessons.isNotEmpty() || state.data.calls.isNotEmpty())) {
-            val segments = remember(state.data.calls) { ScheduleEngine.dayTimeline(state.data.calls) }
-            val tNow = remember(segments, state.now) { ScheduleEngine.timelineNow(segments, state.now) }
-            val liveStatus = remember(tNow) { ScheduleEngine.timelineStatus(tNow) }
-            val currentLesson = dayResult.lessons.firstOrNull { l ->
-                !l.exam && !l.end.isNullOrBlank() &&
-                    nowMinutes >= ScheduleEngine.minutesOf(l.start) &&
-                    nowMinutes < ScheduleEngine.minutesOf(l.end)
-            }
-            val nextLesson = dayResult.lessons.firstOrNull { l ->
-                !l.exam && ScheduleEngine.minutesOf(l.start) > nowMinutes
-            }
-
-            if (liveStatus != null || nextLesson != null) {
-                Spacer(Modifier.height(12.dp))
-                GlassCard(
-                    cornerRadius = 20.dp,
-                    highlightBorder = currentLesson != null,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = liveStatus ?: if (nextLesson != null) "Ближайшая пара в ${nextLesson.start}" else "На сегодня всё",
-                                color = if (currentLesson != null) c.live else c.accentStrong,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
+                        Text(weekdayName, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        if (dayResult.weekType != null) {
+                            Text("·", color = c.muted, fontSize = 13.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (dayResult.weekType == "над чертой") c.accentStrong else c.gold),
                             )
                             Text(
-                                text = "%02d:%02d".format(state.now.hour, state.now.minute),
+                                text = dayResult.weekType,
+                                color = if (dayResult.weekType == "над чертой") c.accentStrong else c.gold,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (!langLabel.isNullOrBlank()) {
+                            Text("· $langLabel", color = c.muted, fontSize = 13.sp)
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    val summary = buildString {
+                        if (dayResult.lessons.isEmpty() && dayResult.exams.isEmpty()) {
+                            append("Свободный день")
+                        } else {
+                            if (dayResult.lessons.isNotEmpty()) {
+                                append(ScheduleEngine.pairsLabel(dayResult.lessons.size))
+                                val firstStart = dayResult.lessons.firstOrNull()?.start
+                                val lastEnd = dayResult.lessons.lastOrNull()?.end
+                                if (!firstStart.isNullOrBlank() && !lastEnd.isNullOrBlank()) {
+                                    append(" · $firstStart – $lastEnd")
+                                }
+                            }
+                            if (dayResult.exams.isNotEmpty()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(ScheduleEngine.eventsLabel(dayResult.exams.size))
+                            }
+                        }
+                    }
+                    Text(summary, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        SpatialHeroArt(
+            resId = R.drawable.art_orbit,
+            floatAmplitude = 7.dp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 10.dp)
+                .size(116.dp),
+        )
+    }
+}
+
+@Composable
+private fun DaySpotlightCard(
+    now: java.time.LocalDateTime,
+    nowMinutes: Int,
+    lessons: List<LessonItem>,
+    onEditLesson: (LessonItem) -> Unit,
+    onJumpToSlot: (String) -> Unit,
+) {
+    val c = LocalUnicColors.current
+    val clockStr = "%02d:%02d".format(now.hour, now.minute)
+    val pairs = remember(lessons) { lessons.filter { !it.exam && it.start.isNotBlank() } }
+    if (pairs.isEmpty()) return
+
+    val currentLesson = pairs.firstOrNull { l ->
+        val s = ScheduleEngine.minutesOf(l.start)
+        val e = l.end?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) } ?: (s + 95)
+        nowMinutes in s until e
+    }
+    val nextLesson = pairs.firstOrNull { l -> ScheduleEngine.minutesOf(l.start) > nowMinutes }
+    val prevLesson = pairs.lastOrNull { l ->
+        val e = l.end?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) } ?: (ScheduleEngine.minutesOf(l.start) + 95)
+        e <= nowMinutes
+    }
+
+    when {
+        // 1. Live active lesson ("is-now")
+        currentLesson != null -> {
+            val startM = ScheduleEngine.minutesOf(currentLesson.start)
+            val endStr = currentLesson.end?.takeIf { it.isNotBlank() } ?: ""
+            val endM = if (endStr.isNotBlank()) ScheduleEngine.minutesOf(endStr) else startM + 95
+            val hours = remember(currentLesson.start, endStr) {
+                if (endStr.isNotBlank()) ScheduleEngine.pairHours(currentLesson.start, endStr) else emptyList()
+            }
+            val currentHour = hours.firstOrNull { nowMinutes >= it.fromMinutes && nowMinutes < it.toMinutes }
+            val progress = ((nowMinutes - startM).toFloat() / max(1, endM - startM)).coerceIn(0f, 1f)
+            val leftLabel = when {
+                currentHour != null && currentHour.of == 2 ->
+                    "${currentHour.n}-й час · ещё ${ScheduleEngine.formatMinutes(currentHour.toMinutes - nowMinutes)}"
+                currentHour != null ->
+                    "Ещё ${ScheduleEngine.formatMinutes(currentHour.toMinutes - nowMinutes)}"
+                else -> "Идёт · ещё ${ScheduleEngine.formatMinutes(endM - nowMinutes)}"
+            }
+
+            GlassCard(
+                cornerRadius = 22.dp,
+                tier = GlassTier.CLEAR,
+                highlightBorder = true,
+                onClick = { onJumpToSlot(currentLesson.start) },
+                modifier = Modifier.fillMaxWidth().border(1.dp, c.liveBorder, RoundedCornerShape(22.dp)),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LivePulseDot(color = c.live, size = 7.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = buildString {
+                                    append("СЕЙЧАС ИДЁТ")
+                                    currentLesson.pair?.let { append(" · $it-Я ПАРА") }
+                                },
+                                color = c.live,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.6.sp,
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${currentLesson.start}${if (endStr.isNotBlank()) " – $endStr" else ""}",
                                 color = c.muted,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
+                            if (currentLesson.ovKey != null) {
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Изменить",
+                                    tint = c.muted,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clickable { onEditLesson(currentLesson) },
+                                )
+                            }
                         }
-                        if (currentLesson != null) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "${currentLesson.subject}${currentLesson.room?.let { " · ауд. $it" } ?: ""}",
-                                color = c.text,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        } else if (nextLesson != null) {
-                            Spacer(Modifier.height(4.dp))
-                            val left = ScheduleEngine.minutesOf(nextLesson.start) - nowMinutes
-                            Text(
-                                text = "Далее: ${nextLesson.subject} · через ${ScheduleEngine.formatMinutes(left)}",
-                                color = c.text,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = currentLesson.subject,
+                        color = c.text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!currentLesson.room.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text("Ауд. ${currentLesson.room}", color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    ShimmerProgressBar(
+                        progress = progress,
+                        fillColor = c.live,
+                        trackColor = c.borderStrong,
+                        height = 6.dp,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(leftLabel, color = c.live, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        if (endStr.isNotBlank()) Text("до $endStr", color = c.muted, fontSize = 12.sp)
+                    }
+
+                    if (nextLesson != null) {
+                        HorizontalDivider(color = c.border, modifier = Modifier.padding(vertical = 8.dp))
+                        Text(
+                            text = "Далее в ${nextLesson.start}: ${nextLesson.subject}${nextLesson.room?.let { " · ауд. $it" } ?: ""}",
+                            color = c.muted,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
         }
 
-        // Session / Exam Events on Selected Day
-        if (dayResult.exams.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            dayResult.exams.forEach { exam ->
+        // 2. Break between classes ("is-break")
+        prevLesson != null && nextLesson != null -> {
+            val prevEndStr = prevLesson.end?.takeIf { it.isNotBlank() } ?: prevLesson.start
+            val breakStart = ScheduleEngine.minutesOf(prevEndStr)
+            val breakEnd = ScheduleEngine.minutesOf(nextLesson.start)
+            val gapLen = max(1, breakEnd - breakStart)
+            val left = (breakEnd - nowMinutes).coerceAtLeast(1)
+            val progress = ((nowMinutes - breakStart).toFloat() / gapLen).coerceIn(0f, 1f)
+
+            GlassCard(
+                cornerRadius = 22.dp,
+                tier = GlassTier.CLEAR,
+                highlightBorder = true,
+                onClick = { onJumpToSlot(nextLesson.start) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "${ScheduleEngine.classifyGapLabel(gapLen).uppercase()} · ЧЕРЕЗ ${ScheduleEngine.formatMinutes(left).uppercase()}",
+                            color = c.accentStrong,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.5.sp,
+                        )
+                        Text(clockStr, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Далее в ${nextLesson.start}: ${nextLesson.subject}",
+                        color = c.text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!nextLesson.room.isNullOrBlank()) {
+                        Text("Ауд. ${nextLesson.room}", color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    ShimmerProgressBar(
+                        progress = progress,
+                        fillColor = c.accentStrong,
+                        trackColor = c.borderStrong,
+                        height = 5.dp,
+                    )
+                }
+            }
+        }
+
+        // 3. Before first pair ("is-soon", within 180 min)
+        nextLesson != null -> {
+            val left = ScheduleEngine.minutesOf(nextLesson.start) - nowMinutes
+            if (left <= 180) {
                 GlassCard(
-                    cornerRadius = 20.dp,
+                    cornerRadius = 22.dp,
+                    tier = GlassTier.CLEAR,
                     highlightBorder = true,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    onClick = { onJumpToSlot(nextLesson.start) },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            TonePill(
-                                text = (exam.type ?: "Сессия").uppercase(),
-                                toneColor = c.exam,
-                                softColor = c.examSoft,
+                            Text(
+                                text = "ДО ПЕРВОЙ ПАРЫ · ЧЕРЕЗ ${ScheduleEngine.formatMinutes(left).uppercase()}",
+                                color = c.accentStrong,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
                             )
-                            if (exam.start.isNotBlank()) {
-                                Text(exam.start, color = c.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            }
+                            Text(nextLesson.start, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(exam.subject, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        val parts = remember(exam.teacher) { ScheduleEngine.teacherParts(exam.teacher) }
-                        if (!exam.room.isNullOrBlank() || parts.isNotEmpty()) {
-                            Spacer(Modifier.height(6.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            ) {
-                                if (!exam.room.isNullOrBlank()) {
-                                    Text("Ауд. ${exam.room}", color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                                parts.forEach { p ->
-                                    if (p.key != null) {
-                                        Text(
-                                            text = p.text,
-                                            color = c.accentStrong,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable { onTeacherClick(p.key, p.text) }
-                                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                                        )
-                                    } else if (p.text.isNotBlank()) {
-                                        Text(p.text.trim(), color = c.muted, fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "${nextLesson.subject}${nextLesson.room?.let { " · ауд. $it" } ?: ""}",
+                            color = c.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-
-        // Lessons Body or Empty Day
-        val slots = remember(dayResult.lessons) { ScheduleEngine.groupSlots(dayResult.lessons) }
-        if (slots.isEmpty()) {
-            SpatialEmptyCard(
-                kind = SpatialKind.CHILL,
-                title = if (dayResult.isWeekend) "Воскресенье — выходной" else "Пар в этот день нет",
-                subtitle = if (dayResult.isWeekend) {
-                    "Отдохните перед новой неделей или переключитесь на понедельник."
-                } else {
-                    "По стабильному расписанию занятия на выбранную дату отсутствуют."
-                },
-                primaryActionText = "Следующий день",
-                onPrimaryAction = { onShiftDay(1) },
-                secondaryActionText = "+ Своя пара",
-                onSecondaryAction = onAddCustomLesson,
-            )
-        } else {
-            if (state.prefs.designMode == DesignMode.CLASSIC) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    dayResult.lessons.forEach { item ->
-                        ClassicLessonCard(
-                            item = item,
-                            onTeacherClick = onTeacherClick,
-                            onEditClick = onEditLesson,
+        // 4. All classes finished for today ("is-done")
+        else -> {
+            val last = pairs.last()
+            val lastEnd = last.end?.takeIf { it.isNotBlank() } ?: last.start
+            GlassCard(
+                cornerRadius = 20.dp,
+                tier = GlassTier.CLEAR,
+                goldBorder = true,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Column {
+                        Text(
+                            text = "ПАРЫ ЗАКОНЧИЛИСЬ",
+                            color = c.gold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.6.sp,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "На сегодня всё · ${ScheduleEngine.pairsLabel(pairs.size)} позади",
+                            color = c.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
+                    TonePill("с $lastEnd", c.gold, c.goldSoft)
                 }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    slots.forEachIndexed { idx, slot ->
-                        LessonSlotRow(
-                            slot = slot,
-                            isToday = isToday,
-                            nowMinutes = nowMinutes,
-                            onTeacherClick = onTeacherClick,
-                            onEditClick = onEditLesson,
-                        )
-                        val nextSlot = slots.getOrNull(idx + 1)
-                        if (nextSlot != null && slot.end.isNotBlank() && nextSlot.start.isNotBlank()) {
-                            val gap = ScheduleEngine.minutesOf(nextSlot.start) - ScheduleEngine.minutesOf(slot.end)
-                            if (gap > 0) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(start = 64.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(c.borderStrong),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = "Перерыв ${ScheduleEngine.formatMinutes(gap)} · ${slot.end} – ${nextSlot.start}",
-                                        color = c.muted,
-                                        fontSize = 11.sp,
-                                    )
-                                }
-                            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayStepsRow(
+    slots: List<LessonSlot>,
+    isToday: Boolean,
+    nowMinutes: Int,
+    onJumpToSlot: (String) -> Unit,
+) {
+    val c = LocalUnicColors.current
+    val nextStart = if (isToday) {
+        slots.firstOrNull { ScheduleEngine.minutesOf(it.start) > nowMinutes }?.start
+    } else null
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+    ) {
+        slots.forEachIndexed { idx, slot ->
+            val from = ScheduleEngine.minutesOf(slot.start)
+            val to = if (slot.end.isNotBlank()) ScheduleEngine.minutesOf(slot.end) else from
+            val isNow = isToday && nowMinutes in from until to
+            val isDone = isToday && nowMinutes >= to
+            val isNext = isToday && slot.start == nextStart
+            val pairNum = slot.items.firstOrNull()?.pair ?: (idx + 1)
+
+            val bg = when {
+                isNow -> c.liveSoft
+                isNext -> c.accentSoft
+                else -> c.surfaceThin
+            }
+            val borderCol = when {
+                isNow -> c.liveBorder
+                isNext -> c.accentBorder
+                else -> c.border
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = bg,
+                border = BorderStroke(1.dp, borderCol),
+                modifier = Modifier
+                    .alpha(if (isDone) 0.56f else 1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .bounceClick(pressedScale = 0.94f) { onJumpToSlot(slot.start) },
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = pairNum.toString(),
+                        color = if (isNow) c.live else c.accentStrong,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = slot.start,
+                        color = c.text,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayGapIndicator(
+    gapMinutes: Int,
+    fromTime: String,
+    toTime: String,
+    isLiveGap: Boolean,
+    nowMinutes: Int,
+) {
+    val c = LocalUnicColors.current
+    val isBig = gapMinutes >= 25
+    val startM = ScheduleEngine.minutesOf(fromTime)
+    val endM = ScheduleEngine.minutesOf(toTime)
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(start = 64.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (isBig) c.goldSoft else c.surfaceThin,
+            border = BorderStroke(1.dp, if (isBig) c.goldBorder else c.border),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (isLiveGap) c.accentStrong else if (isBig) c.gold else c.muted),
+                )
+                Text(
+                    text = "${ScheduleEngine.classifyGapLabel(gapMinutes)} · $fromTime – $toTime",
+                    color = if (isBig) c.gold else c.muted,
+                    fontSize = 11.sp,
+                    fontWeight = if (isBig) FontWeight.Bold else FontWeight.Medium,
+                )
+                if (isLiveGap) {
+                    Text(
+                        text = "· через ${ScheduleEngine.formatMinutes(endM - nowMinutes)}",
+                        color = c.accentStrong,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+        if (isLiveGap) {
+            val p = ((nowMinutes - startM).toFloat() / max(1, endM - startM)).coerceIn(0f, 1f)
+            ShimmerProgressBar(
+                progress = p,
+                fillColor = c.accentStrong,
+                trackColor = c.border,
+                height = 4.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClassicDayTimelineCard(
+    calls: List<CallSlot>,
+    now: java.time.LocalDateTime,
+) {
+    val c = LocalUnicColors.current
+    val segments = remember(calls) { ScheduleEngine.dayTimeline(calls) }
+    val tNow = remember(segments, now) { ScheduleEngine.timelineNow(segments, now) }
+    val liveStatus = remember(tNow) { ScheduleEngine.timelineStatus(tNow) }
+    val firstStart = segments.firstOrNull()?.start ?: "08:30"
+    val lastEnd = segments.lastOrNull()?.end ?: "20:55"
+    val totalSpan = max(1, ScheduleEngine.minutesOf(lastEnd) - ScheduleEngine.minutesOf(firstStart))
+
+    GlassCard(cornerRadius = 20.dp, tier = GlassTier.FROSTED, highlightBorder = tNow.current != null, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = liveStatus ?: if (tNow.beforeStart) "До первой пары ($firstStart)" else "Занятия окончены",
+                    color = if (tNow.current != null) c.live else c.accentStrong,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text("%02d:%02d".format(now.hour, now.minute), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(10.dp))
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(c.surfaceSoft),
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    segments.forEach { seg ->
+                        val weight = ((seg.toMinutes - seg.fromMinutes).toFloat() / totalSpan).coerceAtLeast(0.01f)
+                        val color = when (seg.kind) {
+                            "hour" -> c.accentStrong
+                            "short" -> c.gold.copy(alpha = 0.55f)
+                            else -> Color.Transparent
+                        }
+                        Box(modifier = Modifier.weight(weight).fillMaxHeight().background(color))
+                    }
+                }
+                if (!tNow.beforeStart && !tNow.afterEnd) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = maxWidth * tNow.progress - 3.dp)
+                            .width(6.dp)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(Color.White),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text(firstStart, color = c.muted, fontSize = 11.sp)
+                Text(lastEnd, color = c.muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExamInlineCard(
+    exam: LessonItem,
+    onTeacherClick: (String, String) -> Unit,
+) {
+    val c = LocalUnicColors.current
+    GlassCard(
+        cornerRadius = 20.dp,
+        tier = GlassTier.FROSTED,
+        goldBorder = true,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TonePill(
+                    text = (exam.type ?: "Сессия").uppercase(),
+                    toneColor = c.exam,
+                    softColor = c.examSoft,
+                )
+                if (exam.start.isNotBlank()) {
+                    Text(exam.start, color = c.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(exam.subject, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            val parts = remember(exam.teacher) { ScheduleEngine.teacherParts(exam.teacher) }
+            if (!exam.room.isNullOrBlank() || parts.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    if (!exam.room.isNullOrBlank()) {
+                        Text("Ауд. ${exam.room}", color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    parts.forEach { p ->
+                        if (p.key != null) {
+                            Text(
+                                text = p.text,
+                                color = c.accentStrong,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onTeacherClick(p.key, p.text) }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        } else if (p.text.isNotBlank()) {
+                            Text(p.text.trim(), color = c.muted, fontSize = 12.sp)
                         }
                     }
                 }
-            }
-
-            Spacer(Modifier.height(14.dp))
-            OutlinedButton(
-                onClick = onAddCustomLesson,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, c.borderStrong),
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Добавить свою пару", color = c.text, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -589,12 +1240,15 @@ private fun DayNavChip(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalUnicColors.current
+    val shape = RoundedCornerShape(14.dp)
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = shape,
         color = if (active) c.accentSoft else c.surfaceGlass,
         border = BorderStroke(1.dp, if (active) c.accentBorder else c.border),
-        modifier = modifier.height(38.dp),
+        modifier = modifier
+            .height(38.dp)
+            .clip(shape)
+            .bounceClick(pressedScale = 0.95f, onClick = onClick),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -610,13 +1264,21 @@ private fun DayNavChip(
 
 @Composable
 private fun ClassicLessonCard(
+    data: ScheduleData,
     item: LessonItem,
     onTeacherClick: (String, String) -> Unit,
     onEditClick: (LessonItem) -> Unit,
 ) {
     val c = LocalUnicColors.current
     val toneColor = toneColorFor(if (item.exam) LessonTone.EXAM else ScheduleEngine.typeTone(item.type))
-    GlassCard(cornerRadius = 18.dp, highlightBorder = item.edited, modifier = Modifier.fillMaxWidth()) {
+    val notes = buildList {
+        if (item.variantCount > 1 && !item.from.isNullOrBlank()) add("с ${ScheduleEngine.formatShortDate(item.from)}")
+        ScheduleEngine.langLabel(data, item.lang)?.let { add(it) }
+        if (item.curriculum) add("по учебному плану")
+        if (item.custom) add("моя пара") else if (item.edited) add("изменено вами")
+    }.joinToString(" · ")
+
+    GlassCard(cornerRadius = 18.dp, tier = GlassTier.FROSTED, highlightBorder = item.edited, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -672,199 +1334,226 @@ private fun ClassicLessonCard(
                     }
                 }
             }
+            if (notes.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(notes, color = c.gold, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }
 
 @Composable
-private fun WeekScheduleBody(
-    state: UnicUiState,
-    onShiftWeek: (Long) -> Unit,
-    onOpenDayFromWeek: (String) -> Unit,
+private fun LegendDot(color: Color, label: String) {
+    val c = LocalUnicColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
+        Text(label, color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun V2WeekDayCard(
+    date: java.time.LocalDate,
+    iso: String,
+    res: DayScheduleResult,
+    isToday: Boolean,
+    nowMinutes: Int,
+    weekMinStart: Int,
+    weekMaxEnd: Int,
+    onOpenDay: () -> Unit,
 ) {
     val c = LocalUnicColors.current
-    val anchor = ScheduleEngine.fromIso(state.selectedDate)
-    val monday = anchor.with(DayOfWeek.MONDAY)
-    val saturday = monday.plusDays(5)
-    val groupName = state.prefs.groupName
-    val langCode = state.prefs.langCode
-    val todayIso = ScheduleEngine.toIso(state.today)
+    val dayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(date)] ?: ""
+    val span = if (res.lessons.isNotEmpty()) {
+        val first = res.lessons.first().start
+        val last = res.lessons.last().end ?: res.lessons.last().start
+        "$first – $last"
+    } else ""
+    val commonSpan = max(1, weekMaxEnd - weekMinStart)
 
-    val days = remember(state.data, groupName, monday, langCode, state.prefs.overrides) {
-        (0..6).map { offset ->
-            val d = monday.plusDays(offset.toLong())
-            val iso = ScheduleEngine.toIso(d)
-            val base = ScheduleEngine.scheduleFor(state.data, groupName, iso, langCode)
-            val merged = ScheduleEngine.applyOverrides(base.lessons, iso, base.weekType, state.prefs.overrides, groupName)
-            Triple(d, iso, base.copy(lessons = merged))
-        }.filterIndexed { idx, (_, _, res) ->
-            idx < 6 || res.lessons.isNotEmpty() || res.exams.isNotEmpty()
-        }
-    }
-
-    val totalPairs = days.sumOf { it.third.lessons.size }
-    val totalSession = days.sumOf { it.third.exams.size }
-    val weekType = days.firstOrNull()?.third?.weekType
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeroStage(
-            kicker = weekType?.uppercase() ?: "НЕДЕЛЯ",
-            kickerGold = weekType == "под чертой",
-            title = "${ScheduleEngine.formatDateLong(monday)} — ${ScheduleEngine.formatDateLong(saturday)}",
-            subtitle = buildString {
-                append(ScheduleEngine.pairsLabel(totalPairs))
-                if (totalSession > 0) append(" · ${ScheduleEngine.eventsLabel(totalSession)} сессии")
-            },
-            artRes = R.drawable.art_flow,
-        )
-
-        // Week switcher & Legend
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            OutlinedButton(
-                onClick = { onShiftWeek(-1) },
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, c.borderStrong),
-                modifier = Modifier.height(38.dp),
-            ) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = c.text, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Пред. неделя", color = c.text, fontSize = 12.sp)
-            }
-            OutlinedButton(
-                onClick = { onShiftWeek(1) },
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, c.borderStrong),
-                modifier = Modifier.height(38.dp),
-            ) {
-                Text("След. неделя", color = c.text, fontSize = 12.sp)
-                Spacer(Modifier.width(4.dp))
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.text, modifier = Modifier.size(18.dp))
-            }
-        }
-
-        // Day cards
-        days.forEach { (date, iso, res) ->
-            val isToday = iso == todayIso
-            val dayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(date)] ?: ""
-            val span = if (res.lessons.isNotEmpty()) {
-                val first = res.lessons.first().start
-                val last = res.lessons.last().end ?: res.lessons.last().start
-                "$first – $last"
-            } else ""
-
-            GlassCard(
-                cornerRadius = 22.dp,
-                highlightBorder = isToday,
-                onClick = { onOpenDayFromWeek(iso) },
+    GlassCard(
+        cornerRadius = 22.dp,
+        tier = GlassTier.FROSTED,
+        highlightBorder = isToday,
+        onClick = onOpenDay,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = dayName,
-                                color = if (isToday) c.accentStrong else c.text,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = ScheduleEngine.formatDateLong(date),
-                                color = c.muted,
-                                fontSize = 13.sp,
-                            )
-                            if (isToday) {
-                                TonePill("СЕГОДНЯ", c.live, c.liveSoft)
-                            }
-                        }
-                        if (span.isNotBlank()) {
-                            Text(span, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = dayName,
+                        color = if (isToday) c.accentStrong else c.text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(ScheduleEngine.formatDateLong(date), color = c.muted, fontSize = 13.sp)
+                    if (isToday) TonePill("СЕГОДНЯ", c.live, c.liveSoft)
+                }
+                if (span.isNotBlank()) {
+                    Text(span, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
 
-                    if (res.lessons.isEmpty() && res.exams.isEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("Свободный день", color = c.muted, fontSize = 13.sp)
-                    } else {
-                        Spacer(Modifier.height(10.dp))
-                        // Mini color bar for pairs of the day
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                            res.lessons.forEach { l ->
+            if (res.lessons.isEmpty() && res.exams.isEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text("Свободный день", color = c.muted, fontSize = 13.sp)
+            } else {
+                if (res.lessons.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    // Proportional common-span bar (w2-bar) with vertical live cursor
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(c.surfaceSoft),
+                    ) {
+                        val barW = maxWidth
+                        res.lessons.forEach { l ->
+                            if (l.start.isNotBlank()) {
+                                val s = ScheduleEngine.minutesOf(l.start)
+                                val e = l.end?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) } ?: (s + 95)
+                                val leftFrac = ((s - weekMinStart).toFloat() / commonSpan).coerceIn(0f, 1f)
+                                val widthFrac = ((e - s).toFloat() / commonSpan).coerceIn(0.03f, 1f - leftFrac)
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .height(4.dp)
+                                        .offset(x = barW * leftFrac)
+                                        .width(barW * widthFrac)
+                                        .fillMaxHeight()
+                                        .padding(horizontal = 1.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(toneColorFor(ScheduleEngine.typeTone(l.type))),
                                 )
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        res.lessons.forEach { l ->
-                            val toneColor = toneColorFor(ScheduleEngine.typeTone(l.type))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = l.start,
-                                    color = c.muted,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.width(44.dp),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(toneColor),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = l.subject,
-                                    color = c.text,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (!l.room.isNullOrBlank()) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(l.room, color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                        if (isToday && nowMinutes in weekMinStart..weekMaxEnd) {
+                            val nowFrac = ((nowMinutes - weekMinStart).toFloat() / commonSpan).coerceIn(0f, 1f)
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = barW * nowFrac - 1.5.dp)
+                                    .width(3.dp)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(c.live),
+                            )
                         }
-                        res.exams.forEach { ex ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = ex.start.ifBlank { "—" },
-                                    color = c.exam,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.width(44.dp),
-                                )
-                                TonePill(ex.type ?: "Сессия", c.exam, c.examSoft)
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = ex.subject,
-                                    color = c.text,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                res.lessons.forEachIndexed { idx, l ->
+                    val toneColor = toneColorFor(ScheduleEngine.typeTone(l.type))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = (l.pair ?: (idx + 1)).toString(),
+                            color = toneColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.width(16.dp),
+                        )
+                        Text(
+                            text = l.start,
+                            color = c.muted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(44.dp),
+                        )
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(toneColor))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = l.subject,
+                            color = c.text,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!l.room.isNullOrBlank()) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(l.room, color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
+                    }
+                }
+                res.exams.forEach { ex ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = ex.start.ifBlank { "—" },
+                            color = c.exam,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(60.dp),
+                        )
+                        TonePill(ex.type ?: "Сессия", c.exam, c.examSoft)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = ex.subject,
+                            color = c.text,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassicWeekDayCard(
+    date: java.time.LocalDate,
+    iso: String,
+    res: DayScheduleResult,
+    isToday: Boolean,
+    onOpenDay: () -> Unit,
+) {
+    val c = LocalUnicColors.current
+    val dayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(date)] ?: ""
+    GlassCard(
+        cornerRadius = 20.dp,
+        tier = GlassTier.FROSTED,
+        highlightBorder = isToday,
+        onClick = onOpenDay,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "$dayName · ${ScheduleEngine.formatDateLong(date)}",
+                    color = if (isToday) c.accentStrong else c.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (isToday) TonePill("СЕГОДНЯ", c.live, c.liveSoft)
+            }
+            Spacer(Modifier.height(8.dp))
+            if (res.lessons.isEmpty() && res.exams.isEmpty()) {
+                Text("Нет пар", color = c.muted, fontSize = 13.sp)
+            } else {
+                res.lessons.forEach { l ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    ) {
+                        Text(l.start, color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp))
+                        Text(l.subject, color = c.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (!l.room.isNullOrBlank()) Text(l.room, color = c.muted, fontSize = 12.sp)
                     }
                 }
             }

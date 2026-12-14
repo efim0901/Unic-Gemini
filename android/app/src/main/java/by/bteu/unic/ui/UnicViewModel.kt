@@ -1,19 +1,25 @@
 package by.bteu.unic.ui
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import by.bteu.unic.data.UnicRepository
 import by.bteu.unic.data.UserPrefsSnapshot
 import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.UUID
 
+@Immutable
 data class UnicUiState(
     val loading: Boolean = true,
     val data: ScheduleData = ScheduleData(),
@@ -21,6 +27,7 @@ data class UnicUiState(
     val today: LocalDate = ScheduleEngine.minskNow().toLocalDate(),
     val now: LocalDateTime = ScheduleEngine.minskNow(),
     val selectedDate: String = ScheduleEngine.toIso(ScheduleEngine.minskNow().toLocalDate()),
+    val dateDirection: Int = 1,
     val viewMode: ScheduleViewMode = ScheduleViewMode.DAY,
     val activeTab: MainTab = MainTab.SCHEDULE,
     val subScreen: SubScreen? = null,
@@ -30,26 +37,54 @@ data class UnicUiState(
     val pickerLangCandidate: String? = null,
     val pickerQuery: String = "",
     val toastMessage: String? = null,
+    val toastIsUnic: Boolean = false,
     val burstKey: Long = 0L,
+    val burstXRatio: Float = 0.5f,
+    val burstYRatio: Float = 0.24f,
     val teacherSheetKey: String? = null,
     val teacherSheetLabel: String? = null,
+    val teacherDays: List<TeacherDaySchedule> = emptyList(),
+    val teacherLoading: Boolean = false,
     val editSheetLesson: LessonItem? = null,
     val editSheetNewMode: Boolean = false,
     val showOverridesListSheet: Boolean = false,
     val showCalendarSheet: Boolean = false,
+    val calendarMonth: YearMonth = YearMonth.now(),
+    val calendarMarks: Map<String, CalendarDayMark> = emptyMap(),
     val showShortcutSheet: Boolean = false,
     val showCustomPaletteSheet: Boolean = false,
+    val highlightedSlotStart: String? = null,
 )
 
 class UnicViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = UnicRepository(application)
 
-    private val _state = MutableStateFlow(UnicUiState())
+    private val _state = MutableStateFlow(
+        ScheduleEngine.minskNow().let { now ->
+            val d = now.toLocalDate()
+            UnicUiState(
+                today = d,
+                now = now,
+                selectedDate = ScheduleEngine.toIso(d),
+                calendarMonth = YearMonth.of(d.year, d.monthValue),
+            )
+        }
+    )
     val uiState: StateFlow<UnicUiState> = _state.asStateFlow()
 
     private val routeSequence = listOf("profile", "calls", "schedule", "exams", "profile")
     private var routeIndex = 0
     private var lastRouteAt = 0L
+
+    private var crystalTapCount = 0
+    private var lastCrystalTapAt = 0L
+    private var lastTapXRatio = 0.5f
+    private var lastTapYRatio = 0.24f
+
+    private var teacherJob: Job? = null
+    private var calendarJob: Job? = null
+    private var toastJob: Job? = null
+    private var highlightJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -62,6 +97,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
                     pickerFacultyCode = it.prefs.facultyCode ?: defaultFac,
                 )
             }
+            refreshCalendarMarks()
         }
 
         viewModelScope.launch {
@@ -77,16 +113,46 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
                         pickerLangCandidate = s.pickerLangCandidate ?: prefs.langCode,
                     )
                 }
+                if (_state.value.showCalendarSheet) refreshCalendarMarks()
             }
         }
 
-        // Minute ticker for live academic hour progress bar
+        // Minute-gated clock ticker: never triggers recomposition when minute hasn't changed
         viewModelScope.launch {
             while (true) {
-                delay(20_000L)
-                val now = ScheduleEngine.minskNow()
-                _state.update { it.copy(now = now, today = now.toLocalDate()) }
+                delay(15_000L)
+                refreshClock()
             }
+        }
+    }
+
+    fun refreshClock() {
+        val now = ScheduleEngine.minskNow()
+        val cur = _state.value.now
+        if (now.minute != cur.minute || now.hour != cur.hour || now.toLocalDate() != _state.value.today) {
+            _state.update { it.copy(now = now, today = now.toLocalDate()) }
+        }
+    }
+
+    fun recordTapRatio(xRatio: Float, yRatio: Float) {
+        lastTapXRatio = xRatio.coerceIn(0.08f, 0.92f)
+        lastTapYRatio = yRatio.coerceIn(0.08f, 0.88f)
+    }
+
+    fun showToast(message: String, isUnic: Boolean = false) {
+        toastJob?.cancel()
+        toastJob = viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    toastMessage = message,
+                    toastIsUnic = isUnic,
+                    burstKey = if (isUnic) System.currentTimeMillis() else it.burstKey,
+                    burstXRatio = lastTapXRatio,
+                    burstYRatio = lastTapYRatio,
+                )
+            }
+            delay(2800)
+            _state.update { if (it.toastMessage == message) it.copy(toastMessage = null, toastIsUnic = false) else it }
         }
     }
 
@@ -125,27 +191,50 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectDate(iso: String) {
-        _state.update { it.copy(selectedDate = iso) }
+        _state.update { s ->
+            val dir = if (iso >= s.selectedDate) 1 else -1
+            s.copy(selectedDate = iso, dateDirection = dir)
+        }
     }
 
     fun shiftDay(delta: Long) {
         _state.update { s ->
             val current = ScheduleEngine.fromIso(s.selectedDate)
             val target = if (s.viewMode == ScheduleViewMode.WEEK) current.plusWeeks(delta) else current.plusDays(delta)
-            s.copy(selectedDate = ScheduleEngine.toIso(target))
+            s.copy(
+                selectedDate = ScheduleEngine.toIso(target),
+                dateDirection = if (delta >= 0) 1 else -1,
+            )
         }
     }
 
     fun jumpToday() {
-        _state.update { s -> s.copy(selectedDate = ScheduleEngine.toIso(s.today)) }
+        _state.update { s ->
+            val targetIso = ScheduleEngine.toIso(s.today)
+            val dir = if (targetIso >= s.selectedDate) 1 else -1
+            s.copy(selectedDate = targetIso, dateDirection = dir)
+        }
     }
 
     fun jumpTomorrow() {
-        _state.update { s -> s.copy(selectedDate = ScheduleEngine.toIso(s.today.plusDays(1))) }
+        _state.update { s ->
+            val targetIso = ScheduleEngine.toIso(s.today.plusDays(1))
+            val dir = if (targetIso >= s.selectedDate) 1 else -1
+            s.copy(selectedDate = targetIso, dateDirection = dir)
+        }
     }
 
     fun openDayFromWeek(iso: String) {
-        _state.update { it.copy(selectedDate = iso, viewMode = ScheduleViewMode.DAY) }
+        _state.update { it.copy(selectedDate = iso, viewMode = ScheduleViewMode.DAY, dateDirection = 1) }
+    }
+
+    fun triggerSlotHighlight(start: String) {
+        highlightJob?.cancel()
+        highlightJob = viewModelScope.launch {
+            _state.update { it.copy(highlightedSlotStart = start) }
+            delay(1300)
+            _state.update { if (it.highlightedSlotStart == start) it.copy(highlightedSlotStart = null) else it }
+        }
     }
 
     fun setSessionFilter(filter: SessionFilter) {
@@ -167,12 +256,16 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
             confirmPicker(groupName, null)
         } else {
             val currentLang = _state.value.pickerLangCandidate?.takeIf { code -> langs.any { it.first == code } }
-                ?: langs.first().first
-            _state.update { it.copy(pickerGroupCandidate = groupName, pickerLangCandidate = currentLang) }
+            _state.update {
+                it.copy(
+                    pickerGroupCandidate = groupName,
+                    pickerLangCandidate = currentLang,
+                )
+            }
         }
     }
 
-    fun selectPickerLang(code: String) {
+    fun selectPickerLang(code: String?) {
         _state.update { it.copy(pickerLangCandidate = code) }
     }
 
@@ -181,14 +274,18 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
         val group = groupOverride ?: s.pickerGroupCandidate ?: return
         val fac = s.data.faculties.firstOrNull { group in it.groups }?.code ?: s.pickerFacultyCode
         val langs = ScheduleEngine.languagesOf(s.data, group)
-        val lang = langOverride ?: if (langs.isEmpty()) null else s.pickerLangCandidate ?: langs.first().first
+        val lang = when {
+            groupOverride != null -> langOverride
+            langs.isEmpty() -> null
+            else -> s.pickerLangCandidate?.takeIf { code -> langs.any { it.first == code } }
+        }
         viewModelScope.launch {
             repo.setGroup(fac, group, lang)
             _state.update { it.copy(subScreen = null, activeTab = MainTab.SCHEDULE) }
         }
     }
 
-    fun setLanguage(langCode: String) {
+    fun setLanguage(langCode: String?) {
         viewModelScope.launch { repo.setLanguage(langCode) }
     }
 
@@ -223,10 +320,76 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Sheets ---
-    fun openCalendar(open: Boolean) = _state.update { it.copy(showCalendarSheet = open) }
-    fun openTeacher(key: String, label: String) = _state.update { it.copy(teacherSheetKey = key, teacherSheetLabel = label) }
-    fun closeTeacher() = _state.update { it.copy(teacherSheetKey = null, teacherSheetLabel = null) }
+    // --- Calendar Sheet (Async Precomputation) ---
+    fun openCalendar(open: Boolean) {
+        if (open) {
+            val selected = ScheduleEngine.fromIso(_state.value.selectedDate)
+            _state.update {
+                it.copy(
+                    showCalendarSheet = true,
+                    calendarMonth = YearMonth.of(selected.year, selected.monthValue),
+                )
+            }
+            refreshCalendarMarks()
+        } else {
+            _state.update { it.copy(showCalendarSheet = false) }
+        }
+    }
+
+    fun shiftCalendarMonth(delta: Long) {
+        _state.update { s -> s.copy(calendarMonth = s.calendarMonth.plusMonths(delta)) }
+        refreshCalendarMarks()
+    }
+
+    fun resetCalendarToToday() {
+        val t = _state.value.today
+        _state.update { it.copy(calendarMonth = YearMonth.of(t.year, t.monthValue)) }
+        refreshCalendarMarks()
+    }
+
+    private fun refreshCalendarMarks() {
+        calendarJob?.cancel()
+        val s = _state.value
+        val month = s.calendarMonth
+        val group = s.prefs.groupName
+        val lang = s.prefs.langCode
+        val overrides = s.prefs.overrides
+        val data = s.data
+        if (data.groups.isEmpty() || group == null) return
+        calendarJob = viewModelScope.launch {
+            val marks = withContext(Dispatchers.Default) {
+                ScheduleEngine.computeMonthMarks(data, group, lang, overrides, month)
+            }
+            _state.update { it.copy(calendarMarks = marks) }
+        }
+    }
+
+    // --- Teacher Sheet (Async Lookup) ---
+    fun openTeacher(key: String, label: String) {
+        teacherJob?.cancel()
+        val data = _state.value.data
+        val todayIso = ScheduleEngine.toIso(_state.value.today)
+        _state.update {
+            it.copy(
+                teacherSheetKey = key,
+                teacherSheetLabel = label,
+                teacherLoading = true,
+                teacherDays = emptyList(),
+            )
+        }
+        teacherJob = viewModelScope.launch {
+            val days = withContext(Dispatchers.Default) {
+                ScheduleEngine.teacherRange(data, key, todayIso, days = 7).filter { it.items.isNotEmpty() }
+            }
+            _state.update { it.copy(teacherDays = days, teacherLoading = false) }
+        }
+    }
+
+    fun closeTeacher() {
+        teacherJob?.cancel()
+        _state.update { it.copy(teacherSheetKey = null, teacherSheetLabel = null, teacherLoading = false, teacherDays = emptyList()) }
+    }
+
     fun openOverridesList(open: Boolean) = _state.update { it.copy(showOverridesListSheet = open) }
     fun openShortcutSheet(open: Boolean) = _state.update { it.copy(showShortcutSheet = open) }
     fun openCustomPaletteSheet(open: Boolean) = _state.update { it.copy(showCustomPaletteSheet = open) }
@@ -313,6 +476,11 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
         closeEditLesson()
     }
 
+    fun resetLessonOverride(ovId: String) {
+        removeOverride(ovId)
+        closeEditLesson()
+    }
+
     private fun upsertOverride(item: PersonalOverride) {
         val list = _state.value.prefs.overrides.filterNot { other ->
             if (item.kind == "add") other.id == item.id
@@ -346,16 +514,26 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- Easter Eggs ("Юники") ---
+    fun handleWinterCrystalTap() {
+        val nowMs = System.currentTimeMillis()
+        crystalTapCount = if (nowMs - lastCrystalTapAt <= 1500L) crystalTapCount + 1 else 1
+        lastCrystalTapAt = nowMs
+
+        if ("winter-snowflake" !in _state.value.prefs.foundUnics) {
+            discoverUnic("winter-snowflake", "Юник «Зимняя снежинка» найден! Пусть зима будет уютной.")
+        }
+        if (crystalTapCount >= 3) {
+            crystalTapCount = 0
+            discoverUnic("winter-supernova", "Юник «Сверхновая снежинка» вспыхнул над расписанием!")
+        }
+    }
+
     fun discoverUnic(id: String, toastText: String) {
         val current = _state.value.prefs.foundUnics
         if (id in current) return
         val updated = current + id
-        viewModelScope.launch {
-            repo.saveFoundUnics(updated)
-            _state.update { it.copy(toastMessage = toastText, burstKey = System.currentTimeMillis()) }
-            delay(2800)
-            _state.update { if (it.toastMessage == toastText) it.copy(toastMessage = null) else it }
-        }
+        viewModelScope.launch { repo.saveFoundUnics(updated) }
+        showToast(toastText, isUnic = true)
     }
 
     private fun advanceExplorerRoute(name: String) {

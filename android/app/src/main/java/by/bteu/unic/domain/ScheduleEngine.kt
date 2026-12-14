@@ -1,16 +1,14 @@
 package by.bteu.unic.domain
 
 import by.bteu.unic.model.*
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 object ScheduleEngine {
     const val HOUR_MINUTES = 45
@@ -27,11 +25,21 @@ object ScheduleEngine {
         7 to "Воскресенье",
     )
 
+    val DAY_NAMES_ACCUSATIVE = mapOf(
+        1 to "понедельникам",
+        2 to "вторникам",
+        3 to "средам",
+        4 to "четвергам",
+        5 to "пятницам",
+        6 to "субботам",
+        7 to "воскресеньям",
+    )
+
     val DAY_SHORT = mapOf(
         1 to "Пн", 2 to "Вт", 3 to "Ср", 4 to "Чт", 5 to "Пт", 6 to "Сб", 7 to "Вс",
     )
 
-    private val MONTH_NAMES_GEN = listOf(
+    val MONTH_NAMES_GEN = listOf(
         "января", "февраля", "марта", "апреля", "мая", "июня",
         "июля", "августа", "сентября", "октября", "ноября", "декабря",
     )
@@ -41,8 +49,13 @@ object ScheduleEngine {
         "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
     )
 
+    private val MONTH_NAMES_SHORT = listOf(
+        "янв", "фев", "мар", "апр", "май", "июн",
+        "июл", "авг", "сен", "окт", "ноя", "дек",
+    )
+
     private val EXAM_TYPES = setOf("Экзамен", "Зачёт", "Диф. зачёт", "Защита курсовой", "Консультация")
-    val OVERRIDE_TYPES = listOf("Лекция", "Практика", "Лабораторная", "Семинар", "Информационный час", "Консультация")
+    val OVERRIDE_TYPES = listOf("", "Лекция", "Практика", "Лабораторная", "Семинар", "Информационный час", "Консультация")
     val FEEDBACK_TOPICS = listOf(
         "schedule" to "Ошибка в расписании",
         "app" to "Ошибка в приложении",
@@ -159,7 +172,7 @@ object ScheduleEngine {
 
     fun pickVariant(variants: List<LessonItem>, iso: String): LessonItem? {
         if (variants.isEmpty()) return null
-        if (variants.size == 1) return variants.first()
+        if (variants.size == 1) return variants.first().copy(variantCount = 1)
 
         val comparator = Comparator<LessonItem> { a, b ->
             val af = a.from ?: ""
@@ -168,13 +181,15 @@ object ScheduleEngine {
             else (if (a.curriculum) 1 else 0).compareTo(if (b.curriculum) 1 else 0)
         }
 
+        val count = variants.size
         val started = variants.filter { !it.from.isNullOrBlank() && it.from <= iso }.sortedWith(comparator)
-        if (started.isNotEmpty()) return started.last()
+        if (started.isNotEmpty()) return started.last().copy(variantCount = count)
 
         val undated = variants.firstOrNull { it.from.isNullOrBlank() }
-        if (undated != null) return undated
+        if (undated != null) return undated.copy(variantCount = count)
 
-        return variants.filter { !it.from.isNullOrBlank() }.minWithOrNull(comparator) ?: variants.first()
+        return (variants.filter { !it.from.isNullOrBlank() }.minWithOrNull(comparator) ?: variants.first())
+            .copy(variantCount = count)
     }
 
     fun resolveLessons(lessons: List<LessonItem>, iso: String): List<LessonItem> {
@@ -189,11 +204,16 @@ object ScheduleEngine {
     }
 
     fun filterByLanguage(lessons: List<LessonItem>, lang: String?): List<LessonItem> =
-        lessons.filter { it.lang.isNullOrBlank() || it.lang == lang }
+        lessons.filter { it.lang.isNullOrBlank() || (!lang.isNullOrBlank() && it.lang == lang) }
 
     fun languagesOf(data: ScheduleData, groupName: String?): List<Pair<String, String>> {
         val codes = data.groups[groupName]?.languages.orEmpty()
         return codes.map { code -> code to (data.languages[code] ?: code) }
+    }
+
+    fun langLabel(data: ScheduleData, code: String?): String? {
+        if (code.isNullOrBlank()) return null
+        return data.languages[code] ?: code
     }
 
     fun sessionLessons(group: GroupData, iso: String): List<LessonItem> =
@@ -282,6 +302,34 @@ object ScheduleEngine {
         )
     }
 
+    /**
+     * Computes day dot counts and exam flags for every visible cell of a 6-row month calendar grid.
+     */
+    fun computeMonthMarks(
+        data: ScheduleData,
+        groupName: String?,
+        langCode: String?,
+        overrides: List<PersonalOverride>,
+        month: YearMonth,
+    ): Map<String, CalendarDayMark> {
+        if (groupName == null) return emptyMap()
+        val first = month.atDay(1)
+        val lead = first.dayOfWeek.value - 1
+        val gridStart = first.minusDays(lead.toLong())
+        val map = LinkedHashMap<String, CalendarDayMark>(42)
+        for (i in 0 until 42) {
+            val d = gridStart.plusDays(i.toLong())
+            val iso = toIso(d)
+            val base = scheduleFor(data, groupName, iso, langCode)
+            val merged = applyOverrides(base.lessons, iso, base.weekType, overrides, groupName)
+            map[iso] = CalendarDayMark(
+                pairCount = merged.size,
+                hasExam = base.exams.isNotEmpty(),
+            )
+        }
+        return map
+    }
+
     // --- Personal Overrides ---
     private fun norm(v: String?): String = (v ?: "").trim().lowercase().replace(Regex("\\s+"), " ")
 
@@ -298,6 +346,25 @@ object ScheduleEngine {
         "date" -> 3
         "series" -> 2
         else -> 1
+    }
+
+    fun overrideScopeLabel(scope: OverrideScope, iso: String, weekType: String?): String {
+        val d = fromIso(iso)
+        val weekdayAcc = DAY_NAMES_ACCUSATIVE[isoWeekday(d)] ?: "этим дням"
+        return when (scope) {
+            OverrideScope.DATE -> "Только ${formatShortDate(iso)}"
+            OverrideScope.SERIES -> if (!weekType.isNullOrBlank()) "По $weekdayAcc на неделе «$weekType»" else "По $weekdayAcc этой серии"
+            OverrideScope.WEEKDAY -> "По $weekdayAcc, на обеих неделях"
+        }
+    }
+
+    fun overrideScopeText(item: PersonalOverride): String {
+        val weekdayAcc = DAY_NAMES_ACCUSATIVE[item.weekday] ?: "выбранным дням"
+        return when (item.scope) {
+            "date" -> item.date?.let { "Только ${formatShortDate(it)}" } ?: "Только один день"
+            "series" -> if (!item.weekType.isNullOrBlank()) "По $weekdayAcc («${item.weekType}»)" else "По $weekdayAcc"
+            else -> "По $weekdayAcc (обе недели)"
+        }
     }
 
     private fun matchScope(item: PersonalOverride, iso: String, weekday: Int, weekType: String?): Boolean =
@@ -500,10 +567,10 @@ object ScheduleEngine {
         return when (c.kind) {
             "hour" -> {
                 val name = if (c.of == 2) "${c.n}-й академический час" else "Пара"
-                "$name идёт · осталось ${formatMinutes(now.leftMinutes)}"
+                "$name · осталось ${formatMinutes(now.leftMinutes)}"
             }
-            "short" -> "Перемена $SHORT_BREAK_MINUTES мин · осталось ${formatMinutes(now.leftMinutes)}"
-            else -> "Перерыв · до следующей пары ${formatMinutes(now.leftMinutes)}"
+            "short" -> "Перемена $SHORT_BREAK_MINUTES мин · ещё ${formatMinutes(now.leftMinutes)}"
+            else -> "Перерыв · до пары ${formatMinutes(now.leftMinutes)}"
         }
     }
 
@@ -520,6 +587,31 @@ object ScheduleEngine {
             }
         }
         return slots
+    }
+
+    fun classifyGapLabel(gapMinutes: Int): String = when {
+        gapMinutes >= 60 -> "Окно ${formatMinutes(gapMinutes)}"
+        gapMinutes >= 25 -> "Большой перерыв ${formatMinutes(gapMinutes)}"
+        else -> "Перерыв ${formatMinutes(gapMinutes)}"
+    }
+
+    fun weekTimeBounds(days: List<DayScheduleResult>): Pair<Int, Int> {
+        var minStart = Int.MAX_VALUE
+        var maxEnd = Int.MIN_VALUE
+        for (day in days) {
+            for (l in day.lessons) {
+                if (l.start.isBlank()) continue
+                val s = minutesOf(l.start)
+                val e = if (!l.end.isNullOrBlank()) minutesOf(l.end) else s + 95
+                if (s < minStart) minStart = s
+                if (e > maxEnd) maxEnd = e
+            }
+        }
+        return if (minStart < maxEnd) {
+            minStart to maxEnd
+        } else {
+            minutesOf("08:30") to minutesOf("15:40")
+        }
     }
 
     // --- Teachers ---
@@ -648,8 +740,23 @@ object ScheduleEngine {
     fun eventsLabel(count: Int): String = "$count ${pluralize(count, "событие", "события", "событий")}"
     fun groupsLabel(count: Int): String = "$count ${pluralize(count, "группа", "группы", "групп")}"
 
+    fun formatShortDate(iso: String): String {
+        val parts = iso.split("-")
+        return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0].takeLast(2)}" else iso
+    }
+
     fun formatDateLong(date: LocalDate): String = "${date.dayOfMonth} ${MONTH_NAMES_GEN[date.monthValue - 1]}"
+    fun formatMonthGenitiveCap(date: LocalDate): String =
+        MONTH_NAMES_GEN[date.monthValue - 1].replaceFirstChar { it.titlecase(RU_LOCALE) }
+    fun formatMonthShort(date: LocalDate): String = MONTH_NAMES_SHORT[date.monthValue - 1]
     fun formatMonthTitle(year: Int, month: Int): String = "${MONTH_NAMES_NOM[month - 1]} $year"
+
+    fun formatWeekRange(monday: LocalDate, saturday: LocalDate): String =
+        if (monday.monthValue == saturday.monthValue) {
+            "${monday.dayOfMonth} — ${saturday.dayOfMonth} ${MONTH_NAMES_GEN[saturday.monthValue - 1]}"
+        } else {
+            "${formatDateLong(monday)} — ${formatDateLong(saturday)}"
+        }
 
     fun relativeDayLabel(iso: String, today: LocalDate): String = when (iso) {
         toIso(today) -> "Сегодня"
@@ -664,6 +771,7 @@ object ScheduleEngine {
             diff < 0 -> "Прошло"
             diff == 0 -> "Сегодня"
             diff == 1 -> "Завтра"
+            diff == 2 -> "Послезавтра"
             else -> "Через $diff ${pluralize(diff, "день", "дня", "дней")}"
         }
     }
