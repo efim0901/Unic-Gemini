@@ -314,8 +314,8 @@ html[data-design="v2"] .gate {
   background: var(--glass-clear-bg) !important;
   border: 1px solid var(--glass-clear-border) !important;
   box-shadow: var(--glass-clear-shadow) !important;
-  backdrop-filter: blur(12px) saturate(135%);
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"] .date-title::before,
@@ -491,8 +491,8 @@ html[data-design="v2"] .call:not(.is-now) {
   border: 1px solid var(--glass-frosted-border) !important;
   box-shadow: var(--glass-frosted-shadow) !important;
   color: var(--text) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"] .v21-spot::before,
@@ -603,8 +603,8 @@ html[data-design="v2"] .live-card {
   ) !important;
   border: 1px solid var(--live-border) !important;
   box-shadow: var(--glass-frosted-shadow) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"][data-effective-appearance="light"] .live-card {
@@ -1928,8 +1928,8 @@ html[data-design="v2"] .holiday-banner {
     ) !important;
   box-shadow: var(--glass-frosted-shadow) !important;
   color: #fff !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"] .holiday-banner .holiday-copy strong {
@@ -1967,8 +1967,8 @@ html[data-design="v2"] .easter-egg-toast {
   box-shadow:
     inset 0 1px 0 var(--glass-spec-line),
     0 20px 44px -18px rgba(0, 4, 18, 0.85) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"][data-effective-appearance="light"] .easter-egg-toast {
@@ -2008,8 +2008,8 @@ html[data-design="v2"] .tabbar {
   box-shadow:
     inset 0 1px 0 rgba(var(--theme-text-rgb, 241, 245, 255), 0.26),
     0 20px 44px -18px rgba(0, 5, 22, 0.92) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"][data-effective-appearance="light"] .tabbar {
@@ -2090,8 +2090,8 @@ html[data-design="classic"] .cal-month-nav {
 html[data-design="v2"] .calendar-backdrop,
 html[data-design="v2"] .sheet-backdrop {
   background: rgba(var(--theme-bg-rgb, 6, 11, 23), 0.68);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"][data-effective-appearance="light"] .calendar-backdrop,
@@ -3611,8 +3611,8 @@ html[data-design="v2"] .picker-hero-stage,
 html[data-design="v2"] .gate,
 html[data-design="v2"] .v21-spot.is-now,
 html[data-design="v2"] .live-card {
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-design="v2"] .tabbar {

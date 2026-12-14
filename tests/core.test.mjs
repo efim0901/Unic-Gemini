@@ -361,7 +361,10 @@ test('звонки: текущая и следующая пара', () => {
     const [hours, minutes] = hhmm.split(':').map(Number);
     return new Date(2026, 9, 8, hours, minutes);
   };
+  assert.equal(currentPair(data.calls, at('09:00')).pair, 1);
   assert.equal(currentPair(data.calls, at('09:30')).pair, 1);
+  assert.equal(currentPair(data.calls, at('10:34')).pair, 1);
+  assert.equal(currentPair(data.calls, at('10:35')), null, 'в момент окончания пары текущая уже завершилась');
   assert.equal(currentPair(data.calls, at('12:40')), null, 'между парами перерыв');
   assert.equal(upcomingPair(data.calls, at('12:40')).pair, 3);
   assert.equal(currentPair(data.calls, at('19:00')).pair, 6);

@@ -319,7 +319,7 @@ export function currentPair(calls, now = new Date()) {
   const minutes = now.getHours() * 60 + now.getMinutes();
   return (
     (calls || []).find(
-      (item) => minutes >= minutesOf(item.start) && minutes <= minutesOf(item.end),
+      (item) => minutes >= minutesOf(item.start) && minutes < minutesOf(item.end),
     ) || null
   );
 }
