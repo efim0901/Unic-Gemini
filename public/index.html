@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-08-5">
-<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-09-2">
+<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-9">
 <link rel="stylesheet" href="/overrides.css?v=0.7.0-2">
 <script src="/theme-system-v1.js?v=2026-12-08-4"></script>
 <style>
@@ -132,7 +132,6 @@
     <div class="cosmic-orb cosmic-orb-3"></div>
     <div class="spatial-plane spatial-plane-a"></div>
     <div class="spatial-plane spatial-plane-b"></div>
-    <img class="cosmic-fg" src="/assets/hero-sphere.webp" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">
   </div>
   <div class="data-warning" id="dataWarning" role="status" aria-live="polite" hidden></div>
 
@@ -173,9 +172,7 @@
     <div class="picker" id="pickerContainer">
       <div class="picker-top-nav">
         <div class="unic-brand-pill" aria-label="UNIC">
-          <span class="unic-brand-3d-slot" aria-hidden="true">
-            <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
-          </span>
+          <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
           <span class="unic-brand-word">UNIC</span>
         </div>
         <button class="icon-button picker-back-btn" id="pickerBack" type="button" aria-label="Вернуться к расписанию" hidden>
@@ -268,8 +265,7 @@
 
     <div class="datebar" id="dateNav">
       <div class="hero-stage hero-stage-back" aria-hidden="true">
-        <img class="hero-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display='none'">
-        <img class="hero-sphere" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <img class="hero-sphere" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
       </div>
       <button class="date-title" id="dateTitle" type="button" aria-label="Выбрать дату в календаре">
         <span class="hero-day-num" id="heroDayNum">—</span>
@@ -277,9 +273,6 @@
         <span class="date-main" id="dateMain">—</span>
         <span class="date-sub" id="dateSub">—</span>
       </button>
-      <div class="hero-stage hero-stage-front" aria-hidden="true">
-        <img class="hero-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      </div>
     </div>
 
     <div class="quick-row" id="quickRow">
@@ -322,7 +315,7 @@
         <p class="screen-sub">Пары и перерывы БТЭУ&nbsp;ПК</p>
       </div>
       <div class="screen-hero-art calls-hero-art" aria-hidden="true">
-        <img class="screen-hero-3d" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <img class="screen-hero-3d" src="/assets/3d/calls.webp" alt="" decoding="async" onerror="this.style.display='none'">
       </div>
     </div>
     <div class="tl" id="callsTimeline"></div>
@@ -609,7 +602,7 @@
         </div>
       </div>
       <div class="screen-hero-art feedback-hero-art" aria-hidden="true">
-        <img class="screen-hero-3d" src="/assets/3d/flow.webp" alt="" decoding="async" onerror="this.style.display='none'">
+        <img class="screen-hero-3d" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
       </div>
     </div>
 
@@ -707,7 +700,6 @@
   <section class="calendar-sheet" role="dialog" aria-modal="true" aria-labelledby="datePickerTitle">
     <span class="cal-sheet-handle" aria-hidden="true"></span>
     <div class="cal-hero-stage" aria-hidden="true">
-      <img class="cal-hero-sphere" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
       <img class="cal-hero-orbit" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
     </div>
     <div class="calendar-heading">
@@ -783,7 +775,7 @@
    2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
    3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
 (function () {
-  var BUNDLE = '/app.bundle-7a7abe5a.js?v=7a7abe5a';
+  var BUNDLE = '/app.bundle-6842bc3e.js?v=6842bc3e';
   var byId = function (id) { return document.getElementById(id); };
   var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
 
@@ -856,7 +848,6 @@
 })();
 </script>
 <script src="/newyear-v7.js?v=2026-12-01-2"></script>
-<script src="/unic-3d.bundle.js?v=71b3ab9d" defer></script>
 <!-- Unic 0.6.1 offline shell asset marker -->
 </body>
 </html>

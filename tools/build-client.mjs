@@ -2,7 +2,6 @@
 /**
  * Собирает клиентские исходники в классические ES2017-скрипты для старых Android:
  * - public/app.bundle.js и public/app.bundle-<hash>.js
- * - public/unic-3d.bundle.js (Three.js 3D-движок и процедурные модели)
  */
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -54,27 +53,9 @@ for (const name of await readdir(publicDir)) {
 }
 await writeFile(new URL(`public/${bundleFile}`, root), code);
 
-const sceneEntry = fileURLToPath(new URL('public/unic-3d.js', root));
-const sceneResult = await build({
-  entryPoints: [sceneEntry],
-  bundle: true,
-  write: false,
-  format: 'iife',
-  target: [TARGET],
-  minify: true,
-  charset: 'utf8',
-  legalComments: 'none',
-});
-const sceneCode = sceneResult.outputFiles[0].text;
-const sceneVersion = createHash('sha256').update(sceneCode).digest('hex').slice(0, 8);
-await writeFile(new URL('public/unic-3d.bundle.js', root), sceneCode);
-
 let html = await read('public/index.html');
 const bundlePattern = /\/app\.bundle(?:-[0-9a-f]{8})?\.js\?v=[0-9a-f]+/;
 if (!bundlePattern.test(html)) throw new Error('в index.html нет ссылки на версионированный app.bundle');
 html = html.replace(bundlePattern, `/${bundleFile}?v=${version}`);
-if (/\/unic-3d\.bundle\.js\?v=[0-9a-f]+/.test(html)) {
-  html = html.replace(/\/unic-3d\.bundle\.js\?v=[0-9a-f]+/, `/unic-3d.bundle.js?v=${sceneVersion}`);
-}
 await writeFile(new URL('public/index.html', root), html);
-console.log(`app.bundle.js: ${(code.length / 1024).toFixed(1)} КБ, файл ${bundleFile}; unic-3d.bundle.js: ${(sceneCode.length / 1024).toFixed(1)} КБ, версия ${sceneVersion}, цель ${TARGET}`);
+console.log(`app.bundle.js: ${(code.length / 1024).toFixed(1)} КБ, файл ${bundleFile}, цель ${TARGET}`);

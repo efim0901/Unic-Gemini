@@ -18,38 +18,16 @@ export function normalizeDesign(value) {
 const SPATIAL_FORM_KINDS = ['signal', 'search', 'chill', 'exams', 'calls'];
 
 function formRig(kind) {
-  if (kind === 'signal') {
-    return `<span class="sf-rig sf-rig-signal" aria-hidden="true">
-        <span class="sf-core-glass sf-core-ring"></span>
-        <img class="sf-model sf-model-back" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
-        <img class="sf-model sf-model-main" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      </span>`;
-  }
-  if (kind === 'search') {
-    return `<span class="sf-rig sf-rig-search" aria-hidden="true">
-        <span class="sf-core-glass sf-core-orb"></span>
-        <img class="sf-model sf-model-main" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
-        <img class="sf-model sf-model-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display='none'">
-        <span class="sf-orb-satellite"></span>
-      </span>`;
-  }
-  if (kind === 'chill') {
-    return `<span class="sf-rig sf-rig-chill" aria-hidden="true">
-        <span class="sf-core-glass sf-core-flow"></span>
-        <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
-        <img class="sf-model sf-model-main" src="/assets/3d/flow.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      </span>`;
-  }
-  if (kind === 'exams') {
-    return `<span class="sf-rig sf-rig-exams" aria-hidden="true">
-        <span class="sf-core-glass sf-core-crystal"></span>
-        <img class="sf-model sf-model-main" src="/assets/3d/crystal.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      </span>`;
-  }
-  return `<span class="sf-rig sf-rig-calls" aria-hidden="true">
-      <span class="sf-core-glass sf-core-orb"></span>
-      <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      <img class="sf-model sf-model-main" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+  const srcByKind = {
+    signal: '/assets/3d/ribbon.webp',
+    search: '/assets/3d/search.webp',
+    chill: '/assets/3d/flow.webp',
+    exams: '/assets/3d/crystal.webp',
+    calls: '/assets/3d/calls.webp',
+  };
+  const src = srcByKind[kind] || srcByKind.calls;
+  return `<span class="sf-rig sf-rig-${kind}" aria-hidden="true">
+      <img class="sf-model sf-model-main" src="${src}" alt="" decoding="async" onerror="this.style.display='none'">
     </span>`;
 }
 
@@ -59,9 +37,7 @@ export function spatialForm(kind = 'signal', { compact = false } = {}) {
   return `<div class="sf-wrap${compact ? ' is-compact' : ''}">
       <button class="sf-stage-btn" type="button" data-spatial-form data-form-kind="${safeKind}" aria-label="Анимированная 3D-форма">
         <span class="sf-ambient" aria-hidden="true"></span>
-        <span class="sf-orbit sf-orbit-back" aria-hidden="true"><i class="sf-orbit-ring"></i></span>
         ${formRig(safeKind)}
-        <span class="sf-orbit sf-orbit-front" aria-hidden="true"><i class="sf-orbit-ring"></i><i class="sf-orbit-node"></i></span>
         <span class="sf-wave" aria-hidden="true"><i></i><i></i></span>
       </button>
     </div>`;

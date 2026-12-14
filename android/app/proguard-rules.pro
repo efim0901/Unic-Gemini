@@ -1,0 +1,2 @@
+-keep class by.bteu.unic.model.** { *; }
+-keepclassmembers class by.bteu.unic.model.** { *; }

@@ -24,14 +24,14 @@ test('поиск группы прощает латиницу, дефис и р�
   assert.match(emptyHtml, /data-clear-group-search/);
 });
 
-test('3D-формы поддерживают все состояния, орбиту и не используют мультяшные маскоты', () => {
+test('3D-формы поддерживают все состояния, используют одиночные студийные модели и не содержат старых наложений', () => {
   for (const kind of ['signal', 'search', 'chill', 'exams', 'calls']) {
     const html = spatialForm(kind);
     assert.match(html, new RegExp(`data-form-kind="${kind}"`));
-    assert.match(html, /sf-orbit-front/);
     assert.match(html, /sf-rig/);
     assert.match(html, /sf-wave/);
-    assert.doesNotMatch(html, /tg-s-eyes|tg-sticker/);
+    assert.equal((html.match(/<img\b/g) || []).length, 1);
+    assert.doesNotMatch(html, /sf-orbit|sf-core-glass|sf-orb-satellite|sf-model-back|hero-sphere|hero-ring|tg-s-eyes|tg-sticker/);
   }
   assert.match(spatialForm('unknown', { compact: true }), /is-compact[\s\S]*data-form-kind="signal"/);
 });

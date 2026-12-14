@@ -277,21 +277,6 @@ html[data-design="v2"] .spatial-plane-b {
   transform: rotate(-14deg);
 }
 
-html[data-design="v2"] .cosmic-fg {
-  position: fixed;
-  left: -58px;
-  bottom: -30px;
-  width: 146px;
-  z-index: 1;
-  filter: blur(3px);
-  opacity: 0.34;
-  pointer-events: none;
-}
-
-html[data-design="v2"][data-effective-appearance="light"] .cosmic-fg {
-  opacity: 0.26;
-}
-
 html[data-design="v2"] .screen {
   position: relative;
   z-index: 6;
@@ -830,10 +815,10 @@ html[data-design="v2"] .datebar {
 html[data-design="v2"] .hero-stage {
   display: block;
   position: absolute;
-  width: 168px;
-  height: 168px;
-  right: 4px;
-  top: 18px;
+  width: 196px;
+  height: 142px;
+  right: 6px;
+  top: 52px;
   pointer-events: none;
   animation: spatialOrbFloat 6s ease-in-out infinite;
 }
@@ -854,28 +839,8 @@ html[data-design="v2"] .hero-sphere {
   filter: var(--cosmic-3d-hue) var(--cosmic-3d-shadow);
 }
 
-html[data-design="v2"] .hero-ring {
-  width: 135%;
-  left: -17.5%;
-  top: -2%;
-  transform: rotate(-4deg);
-  filter: var(--cosmic-3d-hue) drop-shadow(0 0 12px rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.36));
-}
-
 html[data-design="v2"] .hero-stage-back {
-  z-index: 2;
-}
-
-html[data-design="v2"] .hero-stage-back .hero-ring {
-  clip-path: inset(0 0 50% 0);
-}
-
-html[data-design="v2"] .hero-stage-front {
-  z-index: 8;
-}
-
-html[data-design="v2"] .hero-stage-front .hero-ring {
-  clip-path: inset(50% 0 0 0);
+  z-index: 6;
 }
 
 html[data-design="v2"] .date-title {
@@ -2202,7 +2167,6 @@ html[data-design="v2"][data-effective-appearance="light"] .cal-hero-stage {
   opacity: 0.34;
 }
 
-html[data-design="v2"] .cal-hero-sphere,
 html[data-design="v2"] .cal-hero-orbit {
   position: absolute;
   top: 0;
@@ -2211,14 +2175,6 @@ html[data-design="v2"] .cal-hero-orbit {
   height: 100%;
   object-fit: contain;
   display: block;
-}
-
-html[data-design="v2"] .cal-hero-sphere {
-  transform: scale(0.86);
-  opacity: 0.85;
-}
-
-html[data-design="v2"] .cal-hero-orbit {
   animation: sfHeroRingDrift 8s ease-in-out infinite;
 }
 
@@ -2672,10 +2628,10 @@ html[data-design="v2"] .teacher-day h3 b {
     height: 204px;
   }
   html[data-design="v2"] .hero-stage {
-    width: 148px;
-    height: 148px;
-    right: 0;
-    top: 22px;
+    width: 168px;
+    height: 122px;
+    right: 2px;
+    top: 58px;
   }
   html[data-design="v2"] .date-title {
     top: 80px;
@@ -2738,10 +2694,10 @@ html[data-design="v2"] .teacher-day h3 b {
     padding-right: 32px;
   }
   html[data-design="v2"] .hero-stage {
-    width: 182px;
-    height: 182px;
-    right: 24px;
-    top: 14px;
+    width: 214px;
+    height: 152px;
+    right: 18px;
+    top: 44px;
   }
   html[data-design="v2"] .date-title {
     padding-right: 228px;
@@ -2866,8 +2822,6 @@ html[data-design="v2"] .teacher-day h3 b {
   background: transparent;
   color: var(--accent-strong, #8bb9ff);
   cursor: pointer;
-  perspective: 720px;
-  transform-style: preserve-3d;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
@@ -2899,11 +2853,11 @@ html[data-design="v2"] .teacher-day h3 b {
   border-radius: 50%;
   background: radial-gradient(
     circle at 42% 36%,
-    rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.34),
-    rgba(var(--theme-accent-rgb, 61, 126, 230), 0.14) 55%,
+    rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.28),
+    rgba(var(--theme-accent-rgb, 61, 126, 230), 0.10) 55%,
     transparent 74%
   );
-  filter: blur(12px);
+  filter: blur(14px);
   pointer-events: none;
   animation: sfAmbientPulse 5.2s ease-in-out infinite;
 }
@@ -2915,173 +2869,17 @@ html[data-design="v2"] .teacher-day h3 b {
   height: 100%;
   display: grid;
   place-items: center;
-  transform-style: preserve-3d;
   animation: sfFloat3d 5.4s ease-in-out infinite;
 }
 
 .sf-model {
-  position: absolute;
-  width: 78%;
-  height: 78%;
+  position: relative;
+  width: 86%;
+  height: 86%;
   object-fit: contain;
   display: block;
   pointer-events: none;
   filter: var(--cosmic-3d-hue, hue-rotate(0deg)) var(--cosmic-3d-shadow, drop-shadow(0 16px 26px rgba(14, 48, 128, 0.52)));
-}
-
-.sf-model-back {
-  width: 72%;
-  height: 72%;
-  opacity: 0.72;
-  transform: translate3d(-14px, -8px, -24px) scale3d(0.84, 0.84, 1);
-  animation: sfDriftBack 6.4s ease-in-out infinite;
-}
-
-.sf-rig-signal .sf-model-back {
-  width: 86%;
-  height: 86%;
-  opacity: 0.9;
-  transform: translate3d(0, 2px, -18px) rotate(-14deg);
-}
-
-.sf-rig-signal .sf-model-main {
-  width: 56%;
-  height: 56%;
-  transform: translate3d(0, -2px, 12px);
-}
-
-.sf-rig-calls .sf-model-back {
-  width: 58%;
-  height: 58%;
-  opacity: 0.92;
-  transform: translate3d(0, 0, -14px);
-}
-
-.sf-rig-calls .sf-model-main {
-  width: 82%;
-  height: 82%;
-  transform: translate3d(0, 0, 14px) rotate(12deg);
-}
-
-.sf-rig-search .sf-model-main {
-  width: 68%;
-  height: 68%;
-}
-
-.sf-rig-search .sf-model-ring {
-  width: 92%;
-  height: 92%;
-  transform: rotate(-10deg) translate3d(0, 0, 12px);
-  animation: sfRingTilt 6.2s ease-in-out infinite;
-}
-
-/* Pure CSS 3D volumetric glass core & satellite orb (visible as depth layer + image fallback) */
-.sf-core-glass {
-  position: absolute;
-  width: 52%;
-  height: 52%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 34% 30%,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.42) 32%,
-    rgba(var(--theme-accent-rgb, 61, 126, 230), 0.30) 68%,
-    rgba(var(--theme-deep-rgb, 14, 48, 128), 0.46) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  box-shadow:
-    inset -8px -10px 18px rgba(var(--theme-deep-rgb, 14, 48, 128), 0.55),
-    inset 6px 6px 14px rgba(255, 255, 255, 0.48),
-    0 12px 26px -10px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.45);
-  opacity: 0.72;
-  pointer-events: none;
-}
-
-.sf-core-crystal {
-  border-radius: 26% 74% 38% 62% / 44% 30% 70% 56%;
-  transform: rotate(-18deg);
-}
-
-.sf-core-flow {
-  border-radius: 64% 36% 52% 48% / 40% 60% 40% 60%;
-}
-
-.sf-orb-satellite {
-  position: absolute;
-  right: 12%;
-  top: 16%;
-  width: 24%;
-  height: 24%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 34% 30%,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.78) 42%,
-    rgba(var(--theme-accent-rgb, 61, 126, 230), 0.75) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow:
-    inset -4px -5px 9px rgba(var(--theme-deep-rgb, 14, 48, 128), 0.55),
-    0 8px 18px -4px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.65);
-  animation: sfSatelliteOrbit 4.8s ease-in-out infinite;
-}
-
-/* Front / Back Split 3D Orbital Ring passing behind and in front of the 3D sculpture */
-.sf-orbit {
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  top: 50%;
-  height: 44%;
-  margin-top: -22%;
-  pointer-events: none;
-  transform: rotate(-18deg);
-}
-
-.sf-orbit-back {
-  z-index: 2;
-  clip-path: inset(0 0 50% 0);
-}
-
-.sf-orbit-front {
-  z-index: 6;
-  clip-path: inset(50% 0 0 0);
-}
-
-.sf-orbit-ring {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 50%;
-  border: 2px solid rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.42);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 0 12px rgba(var(--theme-accent-rgb, 61, 126, 230), 0.28);
-}
-
-.sf-orbit-back .sf-orbit-ring {
-  border-color: rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.24);
-}
-
-.sf-orbit-node {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  top: 50%;
-  left: 50%;
-  margin: -4px 0 0 -4px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 12px 2px rgba(var(--theme-accent-strong-rgb, 139, 185, 255), 0.92);
-  animation: sfOrbiterSweep 4.6s linear infinite;
-}
-
-.sf-wrap.is-compact .sf-orbit-node {
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
 }
 
 /* Expanding Glass Refraction Wave on Tap / Click */
@@ -3350,9 +3148,6 @@ html[data-design="v2"] .sheet-close {
   min-height: 44px;
 }
 
-html[data-design="v2"] .hero-ring {
-  animation: sfHeroRingDrift 7.5s ease-in-out infinite;
-}
 
 html[data-design="v2"] .sheet-3d-badge img {
   animation: spatialOrbFloat 5.6s ease-in-out infinite;
@@ -3674,7 +3469,6 @@ html[data-design="v2"] .empty {
 
 @media (prefers-reduced-motion: reduce) {
   html[data-design="v2"] .hero-stage,
-  html[data-design="v2"] .hero-ring,
   html[data-design="v2"] .picker-campus-art,
   html[data-design="v2"] .screen-hero-3d,
   html[data-design="v2"] .spatial-empty-3d,
@@ -3683,10 +3477,6 @@ html[data-design="v2"] .empty {
   html[data-design="v2"] .sheet-3d-badge img,
   .sf-ambient,
   .sf-rig,
-  .sf-model-back,
-  .sf-model-ring,
-  .sf-orb-satellite,
-  .sf-orbit-node,
   .sf-stage-btn.is-spun .sf-rig,
   .sf-stage-btn.is-spun .sf-wave i,
   .data-warning,
@@ -3776,10 +3566,7 @@ html[data-design="v2"] .unic-footer-3d-slot {
 }
 
 .is-3d-live > img,
-.is-3d-live .sf-rig > .sf-model,
-.is-3d-live .sf-rig > .sf-core-glass,
-.sf-stage-btn.is-3d-live .sf-orbit,
-.hero-stage-front.is-3d-hidden {
+.is-3d-live .sf-rig > .sf-model {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 0.28s ease;

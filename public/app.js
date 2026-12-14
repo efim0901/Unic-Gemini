@@ -1291,14 +1291,14 @@ function renderWeekV2() {
   const sub = [
     weekType ? `Неделя ${weekType}` : '',
     total ? pairsWord(total) : 'пар нет',
-    sessionTotal ? eventsLabel(sessionTotal, 'событие сессии', 'события сессии') : '',
+    sessionTotal ? `${eventsLabel(sessionTotal)} сессии` : '',
   ].filter(Boolean).join(' · ');
   const weekHeroTitle = el('weekHeroTitle');
   const weekHeroSub = el('weekHeroSub');
   if (weekHeroTitle) weekHeroTitle.textContent = weekType ? `Неделя ${weekType}` : 'Учебная неделя';
   if (weekHeroSub) weekHeroSub.textContent = [
     total ? pairsWord(total) : 'Занятий нет',
-    sessionTotal ? eventsLabel(sessionTotal, 'событие сессии', 'события сессии') : '',
+    sessionTotal ? `${eventsLabel(sessionTotal)} сессии` : '',
     'шкала времени по дням',
   ].filter(Boolean).join(' · ');
   dom.scheduleBody.innerHTML = weekStrips(days, { minutes: now.getHours() * 60 + now.getMinutes(), title, sub });

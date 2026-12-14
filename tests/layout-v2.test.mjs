@@ -138,7 +138,8 @@ test('звонки лентой: текущий час подсвечен, пе�
   assert.match(html, /Окончание занятий в 14:30/);
   const emptyCalls = callsRail([], [], { minutes: 0, current: null });
   assert.match(emptyCalls, /data-form-kind="calls"/);
-  assert.match(emptyCalls, /sf-orbit-ring/);
+  assert.match(emptyCalls, /\/assets\/3d\/calls\.webp/);
+  assert.doesNotMatch(emptyCalls, /sf-orbit|sf-core-glass|sf-model-back|hero-sphere/);
   assert.match(emptyCalls, /Звонки пока недоступны/);
 
   const app = read('public/app.js');

@@ -1,4 +1,4 @@
-/* build-src-hash: fcd43549aecaf6f6 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
+/* build-src-hash: d912a3a1b74964f6 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
 /* Мелкие полифилы для старых Android WebView (Chrome < 73). Подмешиваются в public/app.bundle.js при сборке. */
 (function () {
   var A = Array.prototype;
@@ -479,23 +479,19 @@
   }
   var SPATIAL_FORM_KINDS = ["signal", "search", "chill", "exams", "calls"];
   function formRig(kind) {
-    if (kind === "signal") {
-      return '<span class="sf-rig sf-rig-signal" aria-hidden="true">\n        <span class="sf-core-glass sf-core-ring"></span>\n        <img class="sf-model sf-model-back" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <img class="sf-model sf-model-main" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      </span>';
-    }
-    if (kind === "search") {
-      return '<span class="sf-rig sf-rig-search" aria-hidden="true">\n        <span class="sf-core-glass sf-core-orb"></span>\n        <img class="sf-model sf-model-main" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <img class="sf-model sf-model-ring" src="/assets/hero-ring.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <span class="sf-orb-satellite"></span>\n      </span>';
-    }
-    if (kind === "chill") {
-      return '<span class="sf-rig sf-rig-chill" aria-hidden="true">\n        <span class="sf-core-glass sf-core-flow"></span>\n        <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n        <img class="sf-model sf-model-main" src="/assets/3d/flow.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      </span>';
-    }
-    if (kind === "exams") {
-      return '<span class="sf-rig sf-rig-exams" aria-hidden="true">\n        <span class="sf-core-glass sf-core-crystal"></span>\n        <img class="sf-model sf-model-main" src="/assets/3d/crystal.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      </span>';
-    }
-    return '<span class="sf-rig sf-rig-calls" aria-hidden="true">\n      <span class="sf-core-glass sf-core-orb"></span>\n      <img class="sf-model sf-model-back" src="/assets/hero-sphere.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n      <img class="sf-model sf-model-main" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display=\'none\'">\n    </span>';
+    const srcByKind = {
+      signal: "/assets/3d/ribbon.webp",
+      search: "/assets/3d/search.webp",
+      chill: "/assets/3d/flow.webp",
+      exams: "/assets/3d/crystal.webp",
+      calls: "/assets/3d/calls.webp"
+    };
+    const src = srcByKind[kind] || srcByKind.calls;
+    return '<span class="sf-rig sf-rig-'.concat(kind, '" aria-hidden="true">\n      <img class="sf-model sf-model-main" src="').concat(src, '" alt="" decoding="async" onerror="this.style.display=\'none\'">\n    </span>');
   }
   function spatialForm(kind = "signal", { compact = false } = {}) {
     const safeKind = SPATIAL_FORM_KINDS.includes(kind) ? kind : "signal";
-    return '<div class="sf-wrap'.concat(compact ? " is-compact" : "", '">\n      <button class="sf-stage-btn" type="button" data-spatial-form data-form-kind="').concat(safeKind, '" aria-label="Анимированная 3D-форма">\n        <span class="sf-ambient" aria-hidden="true"></span>\n        <span class="sf-orbit sf-orbit-back" aria-hidden="true"><i class="sf-orbit-ring"></i></span>\n        ').concat(formRig(safeKind), '\n        <span class="sf-orbit sf-orbit-front" aria-hidden="true"><i class="sf-orbit-ring"></i><i class="sf-orbit-node"></i></span>\n        <span class="sf-wave" aria-hidden="true"><i></i><i></i></span>\n      </button>\n    </div>');
+    return '<div class="sf-wrap'.concat(compact ? " is-compact" : "", '">\n      <button class="sf-stage-btn" type="button" data-spatial-form data-form-kind="').concat(safeKind, '" aria-label="Анимированная 3D-форма">\n        <span class="sf-ambient" aria-hidden="true"></span>\n        ').concat(formRig(safeKind), '\n        <span class="sf-wave" aria-hidden="true"><i></i><i></i></span>\n      </button>\n    </div>');
   }
   function gapKind(minutes2) {
     if (minutes2 >= 60) return "window";
@@ -2484,14 +2480,14 @@
     const sub = [
       weekType ? "Неделя ".concat(weekType) : "",
       total ? pairsWord(total) : "пар нет",
-      sessionTotal ? eventsLabel(sessionTotal, "событие сессии", "события сессии") : ""
+      sessionTotal ? "".concat(eventsLabel(sessionTotal), " сессии") : ""
     ].filter(Boolean).join(" · ");
     const weekHeroTitle = el("weekHeroTitle");
     const weekHeroSub = el("weekHeroSub");
     if (weekHeroTitle) weekHeroTitle.textContent = weekType ? "Неделя ".concat(weekType) : "Учебная неделя";
     if (weekHeroSub) weekHeroSub.textContent = [
       total ? pairsWord(total) : "Занятий нет",
-      sessionTotal ? eventsLabel(sessionTotal, "событие сессии", "события сессии") : "",
+      sessionTotal ? "".concat(eventsLabel(sessionTotal), " сессии") : "",
       "шкала времени по дням"
     ].filter(Boolean).join(" · ");
     dom.scheduleBody.innerHTML = weekStrips(days, { minutes: now.getHours() * 60 + now.getMinutes(), title, sub });
