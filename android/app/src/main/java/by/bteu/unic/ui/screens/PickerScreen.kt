@@ -50,11 +50,7 @@ import by.bteu.unic.ui.theme.LocalUnicColors
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import by.bteu.unic.ui.ClockState
-import by.bteu.unic.ui.UnicUiState
-import by.bteu.unic.ui.components.HolidayBannerCard
-import by.bteu.unic.ui.components.UnicBrandPill
 import by.bteu.unic.ui.motion.*
-import by.bteu.unic.ui.theme.LocalUnicColors
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
