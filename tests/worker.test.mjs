@@ -118,11 +118,11 @@ test('GET /api/groups отдаёт два факультета со списко
   assert.ok(body.faculties.find((f) => f.code === 'FEU').groups.includes('П-31'));
 });
 
-// Расписание и группы доступны без обязательной проверки Telegram
-test('/data/schedule.json отдаётся и без подписи Telegram', async () => {
+// Данные расписания доступны только с валидной подписью Telegram
+test('/data/schedule.json закрыт без подписи Telegram', async () => {
   const response = await get('/data/schedule.json');
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).meta.total_groups, 76);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, 'telegram_only');
 });
 
 test('/data/schedule.json отдаётся с валидной подписью и не кэшируется публично', async () => {
@@ -143,9 +143,19 @@ test('подделанная подпись не пускает к личным 
   assert.equal((await response.json()).reason, 'bad_signature');
 });
 
-test('/api/schedule и /api/groups работают без подписи Telegram', async () => {
-  assert.equal((await get('/api/groups')).status, 200);
-  const open = await get('/api/schedule?group=р-11&date=2026-10-08');
+test('/api/schedule и /api/groups закрыты без подписи Telegram', async () => {
+  assert.equal((await get('/api/groups')).status, 401);
+  assert.equal((await get('/api/schedule?group=р-11&date=2026-10-08')).status, 401);
+});
+
+test('/api/schedule и /api/groups отклоняют поддельную подпись', async () => {
+  const headers = { 'x-telegram-init-data': 'auth_date=1&user=%7B%22id%22%3A1%7D&hash=deadbeef' };
+  assert.equal((await get('/api/groups', makeEnv(), headers)).status, 401);
+  assert.equal((await get('/api/schedule?group=Р-11', makeEnv(), headers)).status, 401);
+});
+
+test('/api/schedule отдаёт данные с валидной подписью Telegram', async () => {
+  const open = await asTelegram('/api/schedule?group=р-11&date=2026-10-08');
   assert.equal(open.status, 200);
   const body = await open.json();
   assert.equal(body.group, 'Р-11');
@@ -349,7 +359,7 @@ test('тема обращения сохраняется, неизвестная
   assert.equal(JSON.parse(written.filter(([key]) => key.startsWith('feedback:')).at(-1)[1]).topic, null);
 });
 
-test('/api/feedback по-прежнему требует подпись, а /api/web/feedback принимает обращения из браузера', async () => {
+test('/api/feedback требует подпись, браузерный endpoint удалён', async () => {
   const response = await worker.fetch(
     new Request('https://bot.example/api/feedback', {
       method: 'POST',
@@ -360,26 +370,15 @@ test('/api/feedback по-прежнему требует подпись, а /api
   );
   assert.equal(response.status, 401);
 
-  const written = [];
-  const env = makeEnv({
-    WEBHOOK_SECRET: '',
-    BOT_KV: {
-      async get() { return null; },
-      async put(key, value) { written.push([key, value]); },
-      async list() { return { keys: [] }; },
-    },
-  });
   const web = await worker.fetch(
     new Request('https://bot.example/api/web/feedback', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text: 'Обращение из браузера без Telegram', group: 'П-31' }),
+      body: JSON.stringify({ text: 'Обращение из обычного браузера' }),
     }),
-    env,
+    makeEnv(),
   );
-  assert.equal(web.status, 200);
-  assert.equal((await web.json()).ok, true);
-  assert.ok(written.some(([key]) => key.startsWith('feedback:')));
+  assert.equal(web.status, 404);
 });
 
 test('лимит обращений в сутки соблюдается', async () => {
