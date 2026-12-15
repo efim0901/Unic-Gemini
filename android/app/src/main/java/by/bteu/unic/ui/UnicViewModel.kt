@@ -388,7 +388,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resetCalendarToToday() {
-        val t = _state.value.today
+        val t = _clockState.value.today
         _state.update { it.copy(calendarMonth = YearMonth.of(t.year, t.monthValue)) }
         refreshCalendarMarks()
     }
@@ -414,7 +414,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     fun openTeacher(key: String, label: String) {
         teacherJob?.cancel()
         val data = _state.value.data
-        val todayIso = ScheduleEngine.toIso(_state.value.today)
+        val todayIso = ScheduleEngine.toIso(_clockState.value.today)
         _state.update {
             it.copy(
                 teacherSheetKey = key,
