@@ -177,7 +177,6 @@ JSON API и вебхук Telegram-бота. Персональный серве�
 | `public/core.js` | общие чистые функции: недели «над/под чертой», выбор варианта пары, звонки |
 | `public/data/schedule.json` | собранное расписание — единственный источник данных |
 | `public/icon.svg` | иконка приложения |
-| `public/miniapp/index.html` | редирект со старого адреса `/miniapp` на `/` |
 | `worker/index.js` | маршруты Worker: статика, API, вебхук |
 | `worker/bot.js` | команды и клавиатуры Telegram-бота |
 | `worker/store.js` | KV: настройки студента и обращения |

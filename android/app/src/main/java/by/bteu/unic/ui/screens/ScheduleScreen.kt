@@ -90,6 +90,19 @@ fun ScheduleScreen(
         base.copy(lessons = merged)
     }
     val slots = remember(dayResult.lessons) { ScheduleEngine.groupSlots(dayResult.lessons) }
+    val hasHolidayBanner = holiday != null
+    val hasDayTimelineCard = isToday && (dayResult.lessons.isNotEmpty() || state.data.calls.isNotEmpty())
+    val hasDaySteps = !isClassic && slots.size > 1
+    val firstStartMin = remember(slots) {
+        slots.firstOrNull()?.start?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) }
+    }
+    val hasBeforeFirstHint = !isClassic && slots.isNotEmpty() && isToday && firstStartMin != null && nowMinutes < firstStartMin
+    val slotStartOffset = (if (hasHolidayBanner) 1 else 0) +
+        3 +
+        (if (hasDayTimelineCard) 1 else 0) +
+        (if (hasDaySteps) 1 else 0) +
+        dayResult.exams.size +
+        (if (hasBeforeFirstHint) 1 else 0)
 
     // Week precomputed days
     val monday = remember(selectedDate) { selectedDate.with(DayOfWeek.MONDAY) }
@@ -268,7 +281,7 @@ fun ScheduleScreen(
             }
 
             // 3. Live Day Spotlight Card OR Classic Timeline Bar
-            if (isToday && (dayResult.lessons.isNotEmpty() || state.data.calls.isNotEmpty())) {
+            if (hasDayTimelineCard) {
                 if (isClassic) {
                     item(key = "classic_timeline") {
                         ClassicDayTimelineCard(
@@ -287,9 +300,7 @@ fun ScheduleScreen(
                                 onHighlightSlot(startTime)
                                 val slotIdx = slots.indexOfFirst { it.start == startTime }
                                 if (slotIdx >= 0) {
-                                    // Offset past header items so LazyColumn glides directly to slot
-                                    val headerOffset = (if (holiday != null) 1 else 0) + 3 + (if (dayResult.exams.isNotEmpty()) dayResult.exams.size else 0)
-                                    scope.launch { listState.animateScrollToItem((headerOffset + slotIdx).coerceAtLeast(0)) }
+                                    scope.launch { listState.animateScrollToItem((slotStartOffset + slotIdx).coerceAtLeast(0)) }
                                 }
                             },
                         )
@@ -298,7 +309,7 @@ fun ScheduleScreen(
             }
 
             // 4. Quick-Jump Steps Row (v21-day-steps) in V2
-            if (!isClassic && slots.size > 1) {
+            if (hasDaySteps) {
                 item(key = "day_steps") {
                     DayStepsRow(
                         slots = slots,
@@ -308,8 +319,7 @@ fun ScheduleScreen(
                             onHighlightSlot(startTime)
                             val slotIdx = slots.indexOfFirst { it.start == startTime }
                             if (slotIdx >= 0) {
-                                val headerOffset = (if (holiday != null) 1 else 0) + 4 + (if (dayResult.exams.isNotEmpty()) dayResult.exams.size else 0)
-                                scope.launch { listState.animateScrollToItem((headerOffset + slotIdx).coerceAtLeast(0)) }
+                                scope.launch { listState.animateScrollToItem((slotStartOffset + slotIdx).coerceAtLeast(0)) }
                             }
                         },
                     )
@@ -354,8 +364,7 @@ fun ScheduleScreen(
                 }
             } else {
                 // Before-first-pair hint if today and before start
-                val firstStartMin = slots.firstOrNull()?.start?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) }
-                if (isToday && firstStartMin != null && nowMinutes < firstStartMin) {
+                if (hasBeforeFirstHint && firstStartMin != null) {
                     item(key = "day_before_hint") {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -602,14 +611,15 @@ private fun DateHeroCard(
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             AnimatedContent(
-                targetState = state.selectedDate,
+                targetState = state.selectedDate to dayResult,
+                contentKey = { it.first },
                 transitionSpec = {
                     val forward = state.dateDirection >= 0
                     (slideInHorizontally(spring(dampingRatio = 0.80f, stiffness = 420f)) { if (forward) it / 4 else -it / 4 } + fadeIn())
                         .togetherWith(slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
                 },
                 label = "dateHeroFlip",
-            ) { iso ->
+            ) { (iso, isoDay) ->
                 val d = ScheduleEngine.fromIso(iso)
                 val rel = ScheduleEngine.relativeDayLabel(iso, today)
                 val weekdayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(d)] ?: ""
@@ -617,11 +627,11 @@ private fun DateHeroCard(
                 Column(modifier = Modifier.fillMaxWidth(0.72f)) {
                     if (isClassic) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (dayResult.weekType != null) {
+                            if (isoDay.weekType != null) {
                                 TonePill(
-                                    text = dayResult.weekType.uppercase(),
-                                    toneColor = if (dayResult.weekType == "над чертой") c.accentStrong else c.gold,
-                                    softColor = if (dayResult.weekType == "над чертой") c.accentSoft else c.goldSoft,
+                                    text = isoDay.weekType.uppercase(),
+                                    toneColor = if (isoDay.weekType == "над чертой") c.accentStrong else c.gold,
+                                    softColor = if (isoDay.weekType == "над чертой") c.accentSoft else c.goldSoft,
                                 )
                             }
                             if (iso == todayIso || iso == tomorrowIso) {
@@ -666,17 +676,17 @@ private fun DateHeroCard(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         Text(weekdayName, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        if (dayResult.weekType != null) {
+                        if (isoDay.weekType != null) {
                             Text("·", color = c.muted, fontSize = 13.sp)
                             Box(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (dayResult.weekType == "над чертой") c.accentStrong else c.gold),
+                                    .background(if (isoDay.weekType == "над чертой") c.accentStrong else c.gold),
                             )
                             Text(
-                                text = dayResult.weekType,
-                                color = if (dayResult.weekType == "над чертой") c.accentStrong else c.gold,
+                                text = isoDay.weekType,
+                                color = if (isoDay.weekType == "над чертой") c.accentStrong else c.gold,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -688,20 +698,20 @@ private fun DateHeroCard(
 
                     Spacer(Modifier.height(6.dp))
                     val summary = buildString {
-                        if (dayResult.lessons.isEmpty() && dayResult.exams.isEmpty()) {
+                        if (isoDay.lessons.isEmpty() && isoDay.exams.isEmpty()) {
                             append("Свободный день")
                         } else {
-                            if (dayResult.lessons.isNotEmpty()) {
-                                append(ScheduleEngine.pairsLabel(dayResult.lessons.size))
-                                val firstStart = dayResult.lessons.firstOrNull()?.start
-                                val lastEnd = dayResult.lessons.lastOrNull()?.end
+                            if (isoDay.lessons.isNotEmpty()) {
+                                append(ScheduleEngine.pairsLabel(isoDay.lessons.size))
+                                val firstStart = isoDay.lessons.firstOrNull()?.start
+                                val lastEnd = isoDay.lessons.lastOrNull()?.end
                                 if (!firstStart.isNullOrBlank() && !lastEnd.isNullOrBlank()) {
                                     append(" · $firstStart – $lastEnd")
                                 }
                             }
-                            if (dayResult.exams.isNotEmpty()) {
+                            if (isoDay.exams.isNotEmpty()) {
                                 if (isNotEmpty()) append(" · ")
-                                append(ScheduleEngine.eventsLabel(dayResult.exams.size))
+                                append(ScheduleEngine.eventsLabel(isoDay.exams.size))
                             }
                         }
                     }

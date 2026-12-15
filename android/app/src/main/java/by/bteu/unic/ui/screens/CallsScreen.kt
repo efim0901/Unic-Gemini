@@ -41,13 +41,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
 
 private val FALLBACK_CALLS = listOf(
-    CallSlot(1, "08:30", "10:05", ""),
-    CallSlot(2, "10:15", "11:50", "Большой перерыв · 30 мин"),
-    CallSlot(3, "12:20", "13:55", ""),
-    CallSlot(4, "14:05", "15:40", ""),
-    CallSlot(5, "15:50", "17:25", ""),
-    CallSlot(6, "17:35", "19:10", ""),
-    CallSlot(7, "19:20", "20:55", ""),
+    CallSlot(1, "09:00", "10:35", "15 мин"),
+    CallSlot(2, "10:50", "12:25", "30 мин"),
+    CallSlot(3, "12:55", "14:30", "10 мин"),
+    CallSlot(4, "14:40", "16:15", "10 мин"),
+    CallSlot(5, "16:25", "18:00", "30 мин"),
+    CallSlot(6, "18:30", "20:05", "10 мин"),
+    CallSlot(7, "20:15", "21:50", "—"),
 )
 
 @Composable
@@ -325,9 +325,14 @@ fun CallsScreen(
                 val nextCall = calls.getOrNull(idx + 1)
                 if (nextCall != null) {
                     val gapMin = ScheduleEngine.minutesOf(nextCall.start) - to
-                    if (call.`break`.isNotBlank() || gapMin > 0) {
-                        val isBig = gapMin >= 25 || call.`break`.isNotBlank()
-                        val breakText = call.`break`.ifBlank { "Перерыв ${ScheduleEngine.formatMinutes(gapMin)}" }
+                    if (gapMin > 0) {
+                        val isBig = gapMin >= 25
+                        val cleanBreak = call.`break`.trim().takeIf { it.isNotEmpty() && it != "—" && it != "-" }
+                        val breakText = when {
+                            isBig -> "Большой перерыв · ${ScheduleEngine.formatMinutes(gapMin)}"
+                            cleanBreak != null -> "Перерыв $cleanBreak"
+                            else -> "Перерыв ${ScheduleEngine.formatMinutes(gapMin)}"
+                        }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (isBig) c.goldSoft else c.surfaceThin,

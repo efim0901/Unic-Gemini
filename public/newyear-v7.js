@@ -544,7 +544,10 @@
         return;
       }
 
-      if (target.closest('#callsBody .call:last-child .call-num')) {
+      if (
+        target.closest('#callsBody .call:last-child .call-num') ||
+        target.closest('#callsBody .d2-slot:last-of-type .t2, #callsBody .d2-slot:last-of-type .c2-card')
+      ) {
         if (tapBurst(callsTaps, 7, 3200)) {
           revealEasterEgg('eighth-pair', 'Восьмая пара', 'Юник «Восьмая пара» открыт. По расписанию её нет, но легенда гласит, что она существует.', doc);
         }

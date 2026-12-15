@@ -1,4 +1,4 @@
-/* build-src-hash: f4395b953c300f9c · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
+/* build-src-hash: d05946b9dd4ac0fc · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
 /* Мелкие полифилы для старых Android WebView (Chrome < 73). Подмешиваются в public/app.bundle.js при сборке. */
 (function () {
   var A = Array.prototype;
@@ -1464,7 +1464,7 @@
 
   // public/app.js
   var DATA_URL = "/data/schedule.json";
-  var APP_VERSION = "0.7.0";
+  var APP_VERSION = "0.7.1";
   var observedMinskDate = toISODate(minskNow());
   setInterval(() => {
     const now = minskNow();
@@ -1726,15 +1726,19 @@
     }
   }
   function initTelegram() {
-    var _a2, _b, _c, _d;
+    var _a2, _b, _c, _d, _e;
     if (!tg) return;
     try {
       tg.ready();
       tg.expand();
       if (tgSupports("6.1")) {
-        (_a2 = tg.setHeaderColor) == null ? void 0 : _a2.call(tg, "#070A14");
-        (_b = tg.setBackgroundColor) == null ? void 0 : _b.call(tg, "#070A14");
-        (_c = tg.BackButton) == null ? void 0 : _c.onClick(() => {
+        if ((_a2 = window.UnicTheme) == null ? void 0 : _a2.apply) {
+          window.UnicTheme.apply();
+        } else {
+          (_b = tg.setHeaderColor) == null ? void 0 : _b.call(tg, "#070A14");
+          (_c = tg.setBackgroundColor) == null ? void 0 : _c.call(tg, "#070A14");
+        }
+        (_d = tg.BackButton) == null ? void 0 : _d.onClick(() => {
           if (overrideController.closeTop()) return;
           if (isOverlayOpen(dom.datePickerBackdrop)) {
             closeDatePicker();
@@ -1755,7 +1759,7 @@
         syncTelegramBackButton();
       }
       if (tgSupports("7.7")) {
-        (_d = tg.disableVerticalSwipes) == null ? void 0 : _d.call(tg);
+        (_e = tg.disableVerticalSwipes) == null ? void 0 : _e.call(tg);
       }
     } catch (error) {
       console.warn("Telegram WebApp недоступен", error);
@@ -2711,7 +2715,8 @@
     dom.feedbackSend.disabled = true;
     dom.feedbackSend.querySelector("span").textContent = "Отправляем…";
     try {
-      const endpoint = initData ? "/api/feedback" : "/api/web/feedback";
+      if (!initData) throw new Error("Откройте приложение через Telegram.");
+      const endpoint = "/api/feedback";
       const headers = { "content-type": "application/json" };
       if (initData) headers[INIT_DATA_HEADER] = initData;
       const response = await fetch(endpoint, {
@@ -3478,6 +3483,13 @@
     cleanupLegacyOfflineArtifacts();
     applyDesign(store.get(DESIGN_KEY));
     bindEvents();
+    if (!initData) {
+      renderSkeletons();
+      showScreen("gate");
+      renderGate("missing_init_data");
+      markReady();
+      return;
+    }
     overrideController.wire();
     void overrideController.sync();
     const params = new URLSearchParams(location.search);

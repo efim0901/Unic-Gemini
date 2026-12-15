@@ -563,6 +563,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
             text = text,
             contact = contact,
             groupName = _state.value.prefs.groupName,
+            langCode = _state.value.prefs.langCode,
         )
     }
 

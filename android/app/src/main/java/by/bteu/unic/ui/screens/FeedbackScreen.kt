@@ -199,8 +199,8 @@ fun FeedbackScreen(
                         Button(
                             onClick = {
                                 val clean = text.trim()
-                                if (clean.length < 3) {
-                                    errorText = "Напишите хотя бы пару слов"
+                                if (clean.length < 5) {
+                                    errorText = "Напишите хотя бы 5 символов"
                                     return@Button
                                 }
                                 sending = true

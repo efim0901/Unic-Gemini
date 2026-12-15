@@ -1210,11 +1210,24 @@ fun LessonEditSheet(
             Text("Эти изменения видны только вам (${ScheduleEngine.formatShortDate(selectedIso)}).", color = c.muted, fontSize = 12.sp)
             Spacer(Modifier.height(14.dp))
 
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = c.text,
+                unfocusedTextColor = c.text,
+                cursorColor = c.accentStrong,
+                focusedBorderColor = c.accentStrong,
+                unfocusedBorderColor = c.borderStrong,
+                focusedLabelColor = c.accentStrong,
+                unfocusedLabelColor = c.muted,
+                focusedContainerColor = c.surfaceSoft,
+                unfocusedContainerColor = c.surfaceSoft,
+            )
+
             OutlinedTextField(
                 value = subject,
                 onValueChange = { subject = it; error = null },
                 label = { Text("Предмет") },
                 singleLine = true,
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
@@ -1224,6 +1237,7 @@ fun LessonEditSheet(
                     onValueChange = { start = it; error = null },
                     label = { Text("Начало (ЧЧ:ММ)") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
@@ -1231,6 +1245,7 @@ fun LessonEditSheet(
                     onValueChange = { end = it; error = null },
                     label = { Text("Конец (ЧЧ:ММ)") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -1266,6 +1281,7 @@ fun LessonEditSheet(
                     onValueChange = { room = it },
                     label = { Text("Аудитория") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
@@ -1273,12 +1289,17 @@ fun LessonEditSheet(
                     onValueChange = { teacher = it },
                     label = { Text("Преподаватель") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier.weight(1.4f),
                 )
             }
             Spacer(Modifier.height(12.dp))
             Text("Область действия", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
+            val radioColors = RadioButtonDefaults.colors(
+                selectedColor = c.accentStrong,
+                unselectedColor = c.muted,
+            )
             OverrideScope.entries.forEach { sc ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1288,7 +1309,7 @@ fun LessonEditSheet(
                         .clickable { scope = sc }
                         .padding(vertical = 5.dp),
                 ) {
-                    RadioButton(selected = scope == sc, onClick = { scope = sc })
+                    RadioButton(selected = scope == sc, colors = radioColors, onClick = { scope = sc })
                     Text(
                         text = ScheduleEngine.overrideScopeLabel(sc, selectedIso, weekType),
                         color = c.text,

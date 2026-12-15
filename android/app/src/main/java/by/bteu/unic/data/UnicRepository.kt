@@ -212,10 +212,11 @@ class UnicRepository(private val context: Context) {
         text: String,
         contact: String?,
         groupName: String?,
+        langCode: String? = null,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = baseUrl.trimEnd('/')
-            val conn = (URL("$cleanBase/api/web/feedback").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("$cleanBase/api/native/feedback").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 8000
                 readTimeout = 8000
@@ -228,12 +229,19 @@ class UnicRepository(private val context: Context) {
                 append("\"text\":").append(json.encodeToString(text))
                 if (!contact.isNullOrBlank()) append(",\"contact\":").append(json.encodeToString(contact))
                 if (!groupName.isNullOrBlank()) append(",\"group\":").append(json.encodeToString(groupName))
+                if (!langCode.isNullOrBlank()) append(",\"lang\":").append(json.encodeToString(langCode))
                 append('}')
             }
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload) }
             val code = conn.responseCode
             conn.disconnect()
-            if (code !in 200..299) error("Сервер вернул $code")
+            if (code !in 200..299) {
+                when (code) {
+                    429 -> error("Превышен дневной лимит обращений")
+                    400 -> error("Проверьте длину сообщения (от 5 до 2000 символов)")
+                    else -> error("Сервер вернул $code")
+                }
+            }
         }
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import by.bteu.unic.BuildConfig
 import by.bteu.unic.R
 import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.*
@@ -495,7 +496,7 @@ fun ProfileSettingsScreen(
                 }
                 val totalGroups = state.data.meta.total_groups.takeIf { it > 0 } ?: state.data.groups.size
                 Text(
-                    text = "Источник: bteu.by · база от $updated · $totalGroups групп · v1.0.0",
+                    text = "Источник: bteu.by · база от $updated · $totalGroups групп · v${BuildConfig.VERSION_NAME}",
                     color = c.muted,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -564,6 +565,10 @@ fun ProfileSettingsScreen(
             title = { Text("Язык потока", color = c.text, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val radioColors = RadioButtonDefaults.colors(
+                        selectedColor = c.accentStrong,
+                        unselectedColor = c.muted,
+                    )
                     val noneActive = state.prefs.langCode == null
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -576,10 +581,14 @@ fun ProfileSettingsScreen(
                             }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                     ) {
-                        RadioButton(selected = noneActive, onClick = {
-                            onSetLanguage(null)
-                            showLangDialog = false
-                        })
+                        RadioButton(
+                            selected = noneActive,
+                            colors = radioColors,
+                            onClick = {
+                                onSetLanguage(null)
+                                showLangDialog = false
+                            },
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text("Не изучаю", color = c.text, fontSize = 15.sp)
                     }
@@ -596,10 +605,14 @@ fun ProfileSettingsScreen(
                                 }
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                         ) {
-                            RadioButton(selected = active, onClick = {
-                                onSetLanguage(code)
-                                showLangDialog = false
-                            })
+                            RadioButton(
+                                selected = active,
+                                colors = radioColors,
+                                onClick = {
+                                    onSetLanguage(code)
+                                    showLangDialog = false
+                                },
+                            )
                             Spacer(Modifier.width(8.dp))
                             Text(label, color = c.text, fontSize = 15.sp)
                         }
@@ -607,7 +620,10 @@ fun ProfileSettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLangDialog = false }) { Text("Закрыть") }
+                TextButton(
+                    onClick = { showLangDialog = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = c.accentStrong),
+                ) { Text("Закрыть") }
             },
         )
     }
@@ -829,13 +845,23 @@ fun CustomPaletteSheet(
                 ) {
                     Text("Сбросить", color = c.text)
                 }
+                val applyContentColor = remember(previewPalette.accent) {
+                    if (contrastRatio(Color.White, previewPalette.accent) >= 3.0) {
+                        Color.White
+                    } else {
+                        suggestContrastTextColor(previewPalette.accent)
+                    }
+                }
                 Button(
                     onClick = {
                         onSave(draftColors)
                         onDismiss()
                     },
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = previewPalette.accent, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = previewPalette.accent,
+                        contentColor = applyContentColor,
+                    ),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) {
                     Text("Применить", fontWeight = FontWeight.Bold)
@@ -885,7 +911,16 @@ private fun ColorTokenEditor(
                     }
                 },
                 singleLine = true,
-                textStyle = LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = c.text,
+                    unfocusedTextColor = c.text,
+                    cursorColor = c.accentStrong,
+                    focusedBorderColor = c.accentStrong,
+                    unfocusedBorderColor = c.borderStrong,
+                    focusedContainerColor = c.surfaceSoft,
+                    unfocusedContainerColor = c.surfaceSoft,
+                ),
+                textStyle = LocalTextStyle.current.copy(color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.width(116.dp),
             )
         }

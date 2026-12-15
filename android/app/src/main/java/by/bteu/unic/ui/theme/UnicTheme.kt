@@ -105,6 +105,13 @@ fun isValidHexColor(hex: String): Boolean {
     return clean.length in setOf(3, 6) && clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
 }
 
+fun colorToHex(color: Color): String {
+    val r = (color.red * 255f).roundToInt().coerceIn(0, 255)
+    val g = (color.green * 255f).roundToInt().coerceIn(0, 255)
+    val b = (color.blue * 255f).roundToInt().coerceIn(0, 255)
+    return "#%02X%02X%02X".format(r, g, b)
+}
+
 fun hueFilterFor(degrees: Float, saturation: Float = 1f): ColorFilter? {
     if (degrees == 0f && saturation == 1f) return null
     val angle = degrees * (PI / 180.0)

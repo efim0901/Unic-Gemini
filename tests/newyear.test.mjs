@@ -344,6 +344,9 @@ test('Юники открываются заданными сериями наж
   for (let i = 0; i < 7; i++) click('#callsBody .call:last-child .call-num');
   assert.ok(interactionCtx.EasterEggs.getStats().foundIds.includes('eighth-pair'));
 
+  for (let i = 0; i < 7; i++) click('#callsBody .d2-slot:last-of-type .t2, #callsBody .d2-slot:last-of-type .c2-card');
+  assert.ok(interactionCtx.EasterEggs.getStats().foundIds.includes('eighth-pair'));
+
   for (let i = 0; i < 3; i++) click('#pickerSemester');
   assert.ok(interactionCtx.EasterEggs.getStats().foundIds.includes('semester-insider'));
 

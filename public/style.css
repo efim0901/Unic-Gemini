@@ -1151,20 +1151,3 @@ body.calendar-open { overflow: hidden; }
  .calendar-sheet { animation:none; }
  .calendar-day,.calendar-month-button,.calendar-close { transition:none; }
 }
-
-/* UNIC 0.6: история расписания и локальный офлайн-доступ */
-.offline-status-row{align-items:flex-start;cursor:default}
-.offline-status-row .row-text{min-width:0}
-.offline-status-row .row-sub{white-space:normal;line-height:1.45}
-.offline-panel .row:disabled{opacity:.65;cursor:wait}
-.changes-panel{margin-top:10px;padding:12px}
-.change-list{display:grid;gap:10px}
-.change-item{padding:11px 12px;border:1px solid var(--line,var(--outline,rgba(120,130,150,.18)));border-radius:14px;background:var(--surface-soft,var(--surface,transparent))}
-.change-item-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.change-item-head strong{font-size:13px;line-height:1.35}
-.change-item-head time,.change-item-note{flex:0 0 auto;font-size:11px;color:var(--muted,var(--text-muted,var(--tg-theme-hint-color)))}
-.change-item-context{margin-top:5px;font-size:11px;color:var(--muted,var(--text-muted,var(--tg-theme-hint-color)))}
-.change-item-subject{margin-top:4px;font-size:13px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
-.change-item ul{margin:7px 0 0;padding-left:17px;font-size:11px;line-height:1.5;color:var(--muted,var(--text-muted,var(--tg-theme-hint-color)))}
-.change-item-note{margin-top:7px}
-.change-empty{padding:14px 10px;text-align:center;font-size:12px;line-height:1.5;color:var(--muted,var(--text-muted,var(--tg-theme-hint-color)))}

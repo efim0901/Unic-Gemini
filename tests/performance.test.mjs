@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const css = ['style.css', 'motion-v2.css', 'winter-edition-v8.css', 'design-v2.css'].map((f) => read(`public/${f}`)).join('\n');
+const css = ['style.css', 'motion-v2.css', 'winter-edition-v8.css', 'design-v2.css', 'cosmic-v21.css', 'overrides.css'].map((f) => read(`public/${f}`)).join('\n');
 
 /** Свойства, анимация которых не ускоряется видеокартой и перерисовывает страницу каждый кадр. */
 const PAINT_PROPS = /\b(box-shadow|filter|background-position|width|height|top|left)\s*:/;
@@ -48,6 +48,11 @@ test('размытие фона умеренное (не больше 12px) и �
     assert.ok(Number(px) <= 12, `blur(${px}px) слишком дорогой`);
     assert.doesNotMatch(rest, /saturate/);
   }
+  const cosmic = read('public/cosmic-v21.css');
+  assert.doesNotMatch(cosmic, /\.cosmic-orb\s*\{[^}]*filter:\s*blur/, 'фоновые орбы не должны использовать filter: blur');
+  assert.doesNotMatch(cosmic, /\.spatial-plane\s*\{[^}]*filter:\s*blur/, 'spatial-plane не должен использовать filter: blur');
+  assert.doesNotMatch(cosmic, /\.sf-ambient\s*\{[^}]*filter:\s*blur/, 'sf-ambient не должен анимировать слой с filter: blur');
+  assert.doesNotMatch(read('public/overrides.css'), /\.ov-edit\s*\{[^}]*backdrop-filter/, 'кнопка .ov-edit в списке не должна размывать фон');
 });
 
 test('скрытые экраны перерисовываются при открытии, а не при каждом листании дня', () => {

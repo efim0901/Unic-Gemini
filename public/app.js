@@ -334,8 +334,12 @@ function initTelegram() {
     tg.ready();
     tg.expand();
     if (tgSupports('6.1')) {
-      tg.setHeaderColor?.('#070A14');
-      tg.setBackgroundColor?.('#070A14');
+      if (window.UnicTheme?.apply) {
+        window.UnicTheme.apply();
+      } else {
+        tg.setHeaderColor?.('#070A14');
+        tg.setBackgroundColor?.('#070A14');
+      }
       tg.BackButton?.onClick(() => {
         if (overrideController.closeTop()) return;
         if (isOverlayOpen(dom.datePickerBackdrop)) {

@@ -9,7 +9,6 @@
   color:var(--muted, #8b96b4); background:rgba(255,255,255,.07);
   border:1px solid var(--glass-thin-border, rgba(255,255,255,.16));
   box-shadow:0 5px 16px rgba(0,0,0,.12);
-  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
   cursor:pointer; touch-action:manipulation;
 }
 .ov-edit:active { color:var(--text, #f1f4ff); background:var(--accent-soft, rgba(76,125,255,.2)); }
