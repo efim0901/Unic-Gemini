@@ -10,9 +10,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -20,6 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -133,9 +139,10 @@ class MainActivity : ComponentActivity() {
                     AnimatedContent(
                         targetState = screenKey,
                         transitionSpec = {
-                            (fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                                scaleIn(initialScale = 0.97f, animationSpec = spring(dampingRatio = 0.85f)))
-                                .togetherWith(fadeOut())
+                            (fadeIn(tween(durationMillis = 140, delayMillis = 65, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 150, delayMillis = 65, easing = FastOutSlowInEasing)))
+                                .togetherWith(fadeOut(tween(durationMillis = 65, easing = LinearEasing)))
+                                .using(SizeTransform(clip = false))
                         },
                         label = "rootScreenTransition",
                     ) { target ->
@@ -229,17 +236,30 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Floating Native Glass TabBar
+                    // Floating Native Glass TabBar with smooth edge-fade scrim
                     AnimatedVisibility(
                         visible = !showPicker && state.subScreen == null,
-                        enter = slideInVertically(spring(dampingRatio = 0.78f)) { it } + fadeIn(),
+                        enter = slideInVertically(spring(dampingRatio = 0.82f)) { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut(),
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
-                        FloatingGlassTabBar(
-                            selectedTab = state.activeTab,
-                            onSelect = { viewModel.selectTab(it) },
-                        )
+                        Box(
+                            contentAlignment = Alignment.BottomCenter,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.45f to c.bg.copy(alpha = 0.78f),
+                                        1f to c.bg,
+                                    )
+                                ),
+                        ) {
+                            FloatingGlassTabBar(
+                                selectedTab = state.activeTab,
+                                onSelect = { viewModel.selectTab(it) },
+                            )
+                        }
                     }
 
                     // Coordinate-aware particle burst & Toast overlay when discovering a Unic

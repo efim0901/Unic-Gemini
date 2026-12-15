@@ -141,6 +141,15 @@ fun FeedbackScreen(
                             minLines = 4,
                             maxLines = 8,
                             shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = c.surfaceSoft,
+                                unfocusedContainerColor = c.surfaceSoft,
+                                focusedBorderColor = c.accentStrong,
+                                unfocusedBorderColor = c.borderStrong,
+                                focusedTextColor = c.text,
+                                unfocusedTextColor = c.text,
+                                cursorColor = c.accentStrong,
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                         )
 
@@ -166,6 +175,15 @@ fun FeedbackScreen(
                                     label = { Text("Telegram @username или email") },
                                     singleLine = true,
                                     shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = c.surfaceSoft,
+                                        unfocusedContainerColor = c.surfaceSoft,
+                                        focusedBorderColor = c.accentStrong,
+                                        unfocusedBorderColor = c.borderStrong,
+                                        focusedTextColor = c.text,
+                                        unfocusedTextColor = c.text,
+                                        cursorColor = c.accentStrong,
+                                    ),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }

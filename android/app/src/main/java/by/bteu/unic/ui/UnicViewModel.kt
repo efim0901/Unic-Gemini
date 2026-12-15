@@ -327,7 +327,14 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             repo.setGroup(fac, group, lang)
-            _state.update { it.copy(subScreen = null, activeTab = MainTab.SCHEDULE) }
+            _state.update {
+                it.copy(
+                    subScreen = null,
+                    activeTab = MainTab.SCHEDULE,
+                    pickerGroupCandidate = group,
+                    pickerLangCandidate = lang,
+                )
+            }
         }
     }
 
@@ -551,7 +558,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     // --- Feedback ---
     suspend fun submitFeedback(topic: String, text: String, contact: String?): Result<Unit> {
         return repo.submitFeedback(
-            baseUrl = "https://ais-pre-oooosffeiwjtw36auznecx-246786436003.europe-west2.run.app",
+            baseUrl = "https://unic.firws.workers.dev",
             topic = topic,
             text = text,
             contact = contact,

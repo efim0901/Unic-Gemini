@@ -363,10 +363,3 @@ fun suggestContrastTextColor(bg: Color): Color {
     val lightText = Color(0xFFF3F6FF)
     return if (contrastRatio(darkText, bg) >= contrastRatio(lightText, bg)) darkText else lightText
 }
-
-fun colorToHex(color: Color): String {
-    val r = (color.red * 255f).roundToInt().coerceIn(0, 255)
-    val g = (color.green * 255f).roundToInt().coerceIn(0, 255)
-    val b = (color.blue * 255f).roundToInt().coerceIn(0, 255)
-    return "#%02X%02X%02X".format(r, g, b)
-}

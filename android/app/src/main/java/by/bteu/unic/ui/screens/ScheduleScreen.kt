@@ -111,10 +111,10 @@ fun ScheduleScreen(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 12.dp,
+            top = 8.dp,
             bottom = 112.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
@@ -583,11 +583,11 @@ private fun DateHeroCard(
                 )
             },
     ) {
-        val shape = RoundedCornerShape(28.dp)
+        val shape = RoundedCornerShape(26.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 18.dp)
+                .padding(top = 4.dp)
                 .clip(shape)
                 .background(
                     Brush.linearGradient(
@@ -599,7 +599,7 @@ private fun DateHeroCard(
                 )
                 .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), shape)
                 .bounceClick(pressedScale = 0.985f, onClick = onOpenCalendar)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             AnimatedContent(
                 targetState = state.selectedDate,
@@ -646,19 +646,19 @@ private fun DateHeroCard(
                     Text(
                         text = d.dayOfMonth.toString(),
                         color = c.text,
-                        fontSize = 48.sp,
+                        fontSize = 42.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-1.6).sp,
-                        lineHeight = 48.sp,
+                        letterSpacing = (-1.4).sp,
+                        lineHeight = 42.sp,
                     )
                     Text(
                         text = ScheduleEngine.formatMonthGenitiveCap(d),
                         color = c.text,
-                        fontSize = 20.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -712,11 +712,11 @@ private fun DateHeroCard(
 
         SpatialHeroArt(
             resId = R.drawable.art_orbit,
-            floatAmplitude = 7.dp,
+            floatAmplitude = 5.dp,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = 10.dp)
-                .size(116.dp),
+                .padding(end = 8.dp, top = 2.dp)
+                .size(96.dp),
         )
     }
 }
@@ -771,7 +771,7 @@ private fun DaySpotlightCard(
                 onClick = { onJumpToSlot(currentLesson.start) },
                 modifier = Modifier.fillMaxWidth().border(1.dp, c.liveBorder, RoundedCornerShape(22.dp)),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,

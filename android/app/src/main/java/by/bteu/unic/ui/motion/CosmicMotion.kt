@@ -235,6 +235,7 @@ fun SpatialHeroArt(
     @DrawableRes resId: Int,
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
+    animateFloat: Boolean = interactive,
     floatAmplitude: Dp = 6.dp,
     onTap: (() -> Unit)? = null,
 ) {
@@ -243,25 +244,32 @@ fun SpatialHeroArt(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    val inf = rememberInfiniteTransition(label = "spatialFloat")
-    val floatY by inf.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "floatY",
-    )
-    val microTilt by inf.animateFloat(
-        initialValue = -1.8f,
-        targetValue = 1.8f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "microTilt",
-    )
+    val floatY: Float
+    val microTilt: Float
+    if (animateFloat) {
+        val inf = rememberInfiniteTransition(label = "spatialFloat")
+        floatY = inf.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "floatY",
+        ).value
+        microTilt = inf.animateFloat(
+            initialValue = -1.8f,
+            targetValue = 1.8f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 5200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "microTilt",
+        ).value
+    } else {
+        floatY = 0f
+        microTilt = 0f
+    }
 
     // Plain float states avoid launching coroutine jobs on every drag pixel
     var isDragging by remember { mutableStateOf(false) }
@@ -514,36 +522,36 @@ fun ShimmerProgressBar(
 private fun BoxScope.ShimmerSheenLayer() {
     val inf = rememberInfiniteTransition(label = "barShimmer")
     val sheenPos by inf.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
+        initialValue = -0.45f,
+        targetValue = 1.15f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 2200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "sheenPos",
     )
-    Spacer(
-        modifier = Modifier
-            .matchParentSize()
-            .drawWithCache {
-                onDrawBehind {
-                    val w = size.width
-                    val x = sheenPos * w
-                    val sheenW = (w * 0.42f).coerceAtLeast(18f)
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.48f),
-                                Color.Transparent,
-                            ),
-                            startX = x - sheenW * 0.5f,
-                            endX = x + sheenW * 0.5f,
-                        ),
-                    )
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = Modifier.matchParentSize()) {
+        val barWidthPx = with(density) { maxWidth.toPx() }
+        Spacer(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(0.42f)
+                .graphicsLayer {
+                    translationX = sheenPos * barWidthPx
                 }
-            }
-    )
+                .drawWithCache {
+                    val brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.44f),
+                            Color.Transparent,
+                        )
+                    )
+                    onDrawBehind { drawRect(brush = brush) }
+                }
+        )
+    }
 }
 
 /**
@@ -578,8 +586,8 @@ fun FloatingGlassTabBar(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        c.surfaceStrong.copy(alpha = if (c.isLight) 0.94f else 0.90f),
-                        c.surface.copy(alpha = if (c.isLight) 0.90f else 0.86f),
+                        c.surfaceStrong.copy(alpha = 0.98f),
+                        c.surface.copy(alpha = 0.96f),
                     )
                 )
             )

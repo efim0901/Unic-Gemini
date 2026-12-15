@@ -755,6 +755,13 @@ object ScheduleEngine {
     }
 
     fun formatDateLong(date: LocalDate): String = "${date.dayOfMonth} ${MONTH_NAMES_GEN[date.monthValue - 1]}"
+    fun formatUpdatedAt(raw: String?): String {
+        val clean = raw?.trim().orEmpty()
+        if (clean.isBlank()) return "актуальная"
+        val datePart = clean.substringBefore('T').take(10)
+        val parsed = parseIsoOrNull(datePart) ?: return clean
+        return "${parsed.dayOfMonth} ${MONTH_NAMES_GEN[parsed.monthValue - 1]} ${parsed.year}"
+    }
     fun formatMonthGenitiveCap(date: LocalDate): String =
         MONTH_NAMES_GEN[date.monthValue - 1].replaceFirstChar { it.titlecase(RU_LOCALE) }
     fun formatMonthShort(date: LocalDate): String = MONTH_NAMES_SHORT[date.monthValue - 1]

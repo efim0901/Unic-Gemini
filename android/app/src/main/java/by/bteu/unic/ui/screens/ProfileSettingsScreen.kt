@@ -490,7 +490,9 @@ fun ProfileSettingsScreen(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                val updated = state.data.meta.updated_at.ifBlank { "актуальная" }
+                val updated = remember(state.data.meta.updated_at) {
+                    ScheduleEngine.formatUpdatedAt(state.data.meta.updated_at)
+                }
                 val totalGroups = state.data.meta.total_groups.takeIf { it > 0 } ?: state.data.groups.size
                 Text(
                     text = "Источник: bteu.by · база от $updated · $totalGroups групп · v1.0.0",
@@ -545,7 +547,7 @@ fun ProfileSettingsScreen(
                 if (!state.scheduleSyncError.isNullOrBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = state.scheduleSyncError,
+                        text = "Нет связи с сервером (${state.scheduleSyncError})",
                         color = c.muted,
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center,

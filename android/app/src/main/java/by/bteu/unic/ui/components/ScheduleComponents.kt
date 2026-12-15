@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -245,11 +246,11 @@ fun HolidayBannerCard(
             .border(1.dp, Color.White.copy(alpha = 0.25f), bannerShape)
             .clickable { if (collapsed) onToggleCollapse() },
     ) {
-        if (greeting.variant == "snow" || greeting.variant == "gold" || greeting.variant == "festive") {
+        if (!collapsed && (greeting.variant == "snow" || greeting.variant == "gold" || greeting.variant == "festive")) {
             HolidaySnowCanvas(modifier = Modifier.matchParentSize())
         }
 
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -741,18 +742,29 @@ fun CustomCalendarSheet(
             SpatialHeroArt(
                 resId = R.drawable.art_orbit,
                 interactive = false,
+                animateFloat = false,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 12.dp, top = 6.dp)
-                    .size(110.dp)
-                    .alpha(0.38f),
+                    .padding(end = 62.dp, top = 8.dp)
+                    .size(82.dp)
+                    .alpha(0.30f),
             )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.borderStrong),
+                )
+                Spacer(Modifier.height(10.dp))
+
                 val draftDate = ScheduleEngine.fromIso(draftIso)
                 val daySchedule = remember(draftIso, groupName, langCode, overrides) {
                     val base = ScheduleEngine.scheduleFor(data, groupName, draftIso, langCode)
@@ -769,7 +781,7 @@ fun CustomCalendarSheet(
                         Text(
                             text = draftDate.dayOfMonth.toString(),
                             color = c.accentStrong,
-                            fontSize = 42.sp,
+                            fontSize = 40.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Spacer(Modifier.width(12.dp))
@@ -789,12 +801,20 @@ fun CustomCalendarSheet(
                             Text(sub.trim(' ', '·'), color = c.muted, fontSize = 12.sp)
                         }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = c.muted)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(c.surfaceStrong)
+                            .border(1.dp, c.borderStrong, CircleShape)
+                            .bounceClick(pressedScale = 0.92f, onClick = onDismiss),
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = c.text, modifier = Modifier.size(18.dp))
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
                 // Month bar
                 Row(
@@ -843,13 +863,22 @@ fun CustomCalendarSheet(
 
                 Spacer(Modifier.height(6.dp))
 
-                // Full 6-row grid (prev/next month dimmed cells included just like cal-grid in app.js)
+                val dotColor = c.accentStrong
+                val dotSelectedColor = Color.White.copy(alpha = 0.90f)
+                val examDotColor = c.gold
+
+                // Lightweight 6-row grid using single-pass Canvas per cell for indicators
                 AnimatedContent(
                     targetState = visibleMonth,
                     transitionSpec = {
                         val forward = targetState > initialState
-                        (slideInHorizontally(spring(stiffness = 380f)) { if (forward) it / 3 else -it / 3 } + fadeIn())
-                            .togetherWith(slideOutHorizontally { if (forward) -it / 3 else it / 3 } + fadeOut())
+                        val dir = if (forward) 1 else -1
+                        (slideInHorizontally(tween(170, easing = FastOutSlowInEasing)) { dir * it / 4 } +
+                            fadeIn(tween(150)))
+                            .togetherWith(
+                                slideOutHorizontally(tween(130, easing = FastOutSlowInEasing)) { -dir * it / 4 } +
+                                    fadeOut(tween(110))
+                            )
                     },
                     label = "calMonthSlide",
                 ) { month ->
@@ -911,21 +940,30 @@ fun CustomCalendarSheet(
                                         )
                                         if (pairCount > 0 || hasExam) {
                                             Spacer(Modifier.height(2.dp))
-                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                repeat(pairCount) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(3.5.dp)
-                                                            .clip(CircleShape)
-                                                            .background(if (isSelected) Color.White.copy(alpha = 0.88f) else c.accentStrong),
+                                            Canvas(modifier = Modifier.fillMaxWidth().height(5.dp)) {
+                                                val totalDots = pairCount + if (hasExam) 1 else 0
+                                                val radius = 1.75.dp.toPx()
+                                                val examRadius = 2.0.dp.toPx()
+                                                val spacing = 2.dp.toPx()
+                                                val totalW = pairCount * (radius * 2f) +
+                                                    (if (hasExam) examRadius * 2f else 0f) +
+                                                    (totalDots - 1).coerceAtLeast(0) * spacing
+                                                var curX = (size.width - totalW) * 0.5f
+                                                val cy = size.height * 0.5f
+                                                val pairFill = if (isSelected) dotSelectedColor else dotColor
+                                                for (dIdx in 0 until pairCount) {
+                                                    drawCircle(
+                                                        color = pairFill,
+                                                        radius = radius,
+                                                        center = Offset(curX + radius, cy),
                                                     )
+                                                    curX += radius * 2f + spacing
                                                 }
                                                 if (hasExam) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(4.dp)
-                                                            .clip(CircleShape)
-                                                            .background(if (isSelected) Color.White else c.gold),
+                                                    drawCircle(
+                                                        color = if (isSelected) Color.White else examDotColor,
+                                                        radius = examRadius,
+                                                        center = Offset(curX + examRadius, cy),
                                                     )
                                                 }
                                             }

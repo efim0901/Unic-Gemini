@@ -111,7 +111,7 @@ class UnicRepository(private val context: Context) {
     }
 
     suspend fun syncRemoteSchedule(
-        baseUrl: String = "https://ais-pre-oooosffeiwjtw36auznecx-246786436003.europe-west2.run.app"
+        baseUrl: String = "https://unic.firws.workers.dev"
     ): Result<ScheduleData> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = baseUrl.trimEnd('/')

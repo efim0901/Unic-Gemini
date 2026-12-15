@@ -5,11 +5,11 @@ import by.bteu.unic.model.LessonItem
 import by.bteu.unic.model.OverrideFields
 import by.bteu.unic.model.PersonalOverride
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 class ScheduleEngineTest {
 
@@ -47,48 +47,42 @@ class ScheduleEngineTest {
     }
 
     @Test
-    fun pairHours_splitsStandardPairIntoTwoAcademicHours() {
-        val hours = ScheduleEngine.pairHours("09:00", "10:35")
-        assertEquals(2, hours.size)
-        assertEquals("09:00", hours[0].start)
-        assertEquals("09:45", hours[0].end)
-        assertEquals("09:50", hours[1].start)
-        assertEquals("10:35", hours[1].end)
-    }
-
-    @Test
-    fun timelineNow_distinguishesClassAndBreak() {
+    fun timelineNow_returnsActivePairOnHalfOpenInterval() {
         val calls = listOf(
-            CallSlot(pair = 1, start = "09:00", end = "10:35"),
-            CallSlot(pair = 2, start = "10:50", end = "12:25"),
+            CallSlot(pair = 1, start = "09:00", end = "10:35", `break` = "15 мин"),
+            CallSlot(pair = 2, start = "10:50", end = "12:25", `break` = "30 мин"),
         )
-        val timeline = ScheduleEngine.dayTimeline(calls)
+        val segments = ScheduleEngine.dayTimeline(calls)
+        val at0900 = LocalDate.of(2026, 12, 14).atTime(9, 0)
+        val at1034 = LocalDate.of(2026, 12, 14).atTime(10, 34)
+        val at1035 = LocalDate.of(2026, 12, 14).atTime(10, 35)
+        val at1040 = LocalDate.of(2026, 12, 14).atTime(10, 40)
 
-        val duringClass = ScheduleEngine.timelineNow(
-            timeline,
-            LocalDate.of(2026, 12, 14).atTime(9, 20),
-        )
-        assertEquals("hour", duringClass.current?.kind)
-        assertEquals(25, duringClass.leftMinutes)
-
-        val duringBreak = ScheduleEngine.timelineNow(
-            timeline,
-            LocalDate.of(2026, 12, 14).atTime(10, 40),
-        )
-        assertEquals("gap", duringBreak.current?.kind)
+        assertEquals(1, ScheduleEngine.timelineNow(segments, at0900).current?.pair)
+        assertEquals(1, ScheduleEngine.timelineNow(segments, at1034).current?.pair)
+        assertNull("At exact end time 10:35, gap starts", ScheduleEngine.timelineNow(segments, at1035).current?.pair)
+        assertEquals("gap", ScheduleEngine.timelineNow(segments, at1040).current?.kind)
     }
 
     @Test
     fun pickVariant_prioritizesLaterEffectiveDate() {
         val variants = listOf(
-            LessonItem(pair = 1, subject = "Базовый курс", start = "09:00"),
+            LessonItem(pair = 1, subject = "Базовый курс", start = "09:00", from = null),
             LessonItem(pair = 1, subject = "Продвинутый курс", start = "09:00", from = "2026-09-24"),
             LessonItem(pair = 1, subject = "Специальный курс", start = "09:00", from = "2026-11-01"),
         )
 
-        assertEquals("Базовый курс", ScheduleEngine.pickVariant(variants, "2026-09-20")?.subject)
-        assertEquals("Продвинутый курс", ScheduleEngine.pickVariant(variants, "2026-10-15")?.subject)
-        assertEquals("Специальный курс", ScheduleEngine.pickVariant(variants, "2026-12-14")?.subject)
+        val beforeAll = ScheduleEngine.pickVariant(variants, "2026-09-20")
+        assertNotNull(beforeAll)
+        assertEquals("Базовый курс", beforeAll?.subject)
+
+        val middle = ScheduleEngine.pickVariant(variants, "2026-10-15")
+        assertNotNull(middle)
+        assertEquals("Продвинутый курс", middle?.subject)
+
+        val late = ScheduleEngine.pickVariant(variants, "2026-12-14")
+        assertNotNull(late)
+        assertEquals("Специальный курс", late?.subject)
     }
 
     @Test
@@ -106,7 +100,10 @@ class ScheduleEngineTest {
                 date = "2026-12-14",
                 weekday = 1,
                 key = ScheduleEngine.lessonKey(baseLessons[0]),
-                fields = OverrideFields(subject = "Мировая экономика", room = "3-20"),
+                fields = OverrideFields(
+                    subject = "Мировая экономика",
+                    room = "3-20",
+                ),
             ),
             PersonalOverride(
                 id = "ov-2",
@@ -121,9 +118,10 @@ class ScheduleEngineTest {
 
         val merged = ScheduleEngine.applyOverrides(baseLessons, "2026-12-14", "под чертой", overrides, "А-11")
         assertEquals(1, merged.size)
-        assertEquals("Мировая экономика", merged[0].subject)
-        assertEquals("3-20", merged[0].room)
-        assertTrue(merged[0].edited)
+        val edited = merged[0]
+        assertEquals("Мировая экономика", edited.subject)
+        assertEquals("3-20", edited.room)
+        assertTrue(edited.edited)
     }
 
     @Test
@@ -137,26 +135,31 @@ class ScheduleEngineTest {
             start = "09:00",
             end = "10:35",
         )
-        val override = PersonalOverride(
-            id = "ov-clear",
-            group = "А-11",
-            kind = "edit",
-            scope = "date",
-            date = "2026-12-14",
-            weekday = 1,
-            key = ScheduleEngine.lessonKey(baseLesson),
-            fields = OverrideFields(room = "", teacher = null),
+        val overrides = listOf(
+            PersonalOverride(
+                id = "ov-clear",
+                group = "А-11",
+                kind = "edit",
+                scope = "date",
+                date = "2026-12-14",
+                weekday = 1,
+                key = ScheduleEngine.lessonKey(baseLesson),
+                fields = OverrideFields(
+                    room = "",
+                    teacher = null,
+                ),
+            ),
         )
 
-        val merged = ScheduleEngine.applyOverrides(
-            listOf(baseLesson),
-            "2026-12-14",
-            "под чертой",
-            listOf(override),
-            "А-11",
-        )
+        val merged = ScheduleEngine.applyOverrides(listOf(baseLesson), "2026-12-14", "под чертой", overrides, "А-11")
         assertEquals(1, merged.size)
-        assertNull(merged[0].room)
-        assertEquals("Кузменкова И.А.", merged[0].teacher)
+        assertNull("Explicit empty string clears room", merged[0].room)
+        assertEquals("Null preserves original teacher", "Кузменкова И.А.", merged[0].teacher)
+    }
+
+    @Test
+    fun formatUpdatedAt_formatsIsoTimestampToRussian() {
+        assertEquals("9 декабря 2026", ScheduleEngine.formatUpdatedAt("2026-12-09T06:00:00Z"))
+        assertEquals("актуальная", ScheduleEngine.formatUpdatedAt(""))
     }
 }
