@@ -21,6 +21,8 @@ import by.bteu.unic.model.CustomThemeColors
 import by.bteu.unic.model.ThemePaletteId
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Immutable
@@ -343,4 +345,35 @@ fun UnicTheme(
             content = content,
         )
     }
+}
+
+fun relativeLuminance(color: Color): Double {
+    fun linearize(channel: Float): Double {
+        val c = channel.toDouble()
+        return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+    }
+    return 0.2126 * linearize(color.red) +
+        0.7152 * linearize(color.green) +
+        0.0722 * linearize(color.blue)
+}
+
+fun contrastRatio(fg: Color, bg: Color): Double {
+    val l1 = relativeLuminance(fg)
+    val l2 = relativeLuminance(bg)
+    val lighter = maxOf(l1, l2)
+    val darker = minOf(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
+fun suggestContrastTextColor(bg: Color): Color {
+    val darkText = Color(0xFF0B1520)
+    val lightText = Color(0xFFF3F6FF)
+    return if (contrastRatio(darkText, bg) >= contrastRatio(lightText, bg)) darkText else lightText
+}
+
+fun colorToHex(color: Color): String {
+    val r = (color.red * 255f).roundToInt().coerceIn(0, 255)
+    val g = (color.green * 255f).roundToInt().coerceIn(0, 255)
+    val b = (color.blue * 255f).roundToInt().coerceIn(0, 255)
+    return "#%02X%02X%02X".format(r, g, b)
 }

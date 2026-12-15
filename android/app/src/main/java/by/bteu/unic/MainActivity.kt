@@ -35,6 +35,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.MainTab
 import by.bteu.unic.model.ScheduleViewMode
@@ -56,7 +57,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            val state by viewModel.uiState.collectAsState()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             val lifecycleOwner = LocalLifecycleOwner.current
 
             DisposableEffect(lifecycleOwner) {
@@ -141,6 +142,7 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             "picker" -> PickerScreen(
                                 state = state,
+                                clockFlow = viewModel.clockState,
                                 canGoBack = state.prefs.groupName != null,
                                 onBack = { viewModel.closeSubScreen() },
                                 onSelectFaculty = { viewModel.setPickerFaculty(it) },
@@ -157,6 +159,7 @@ class MainActivity : ComponentActivity() {
 
                             "calls" -> CallsScreen(
                                 state = state,
+                                clockFlow = viewModel.clockState,
                                 onBack = { viewModel.closeSubScreen() },
                                 onDiscoverEighthPair = {
                                     viewModel.discoverUnic("eighth-pair", "Юник «Восьмая пара» открыт! Хорошо, что её всё же нет в сетке.")
@@ -171,6 +174,7 @@ class MainActivity : ComponentActivity() {
 
                             MainTab.SCHEDULE -> ScheduleScreen(
                                 state = state,
+                                clockFlow = viewModel.clockState,
                                 onOpenPicker = { viewModel.openSubScreen(SubScreen.PICKER) },
                                 onSetViewMode = { viewModel.setViewMode(it) },
                                 onShiftDay = { viewModel.shiftDay(it) },
@@ -189,6 +193,7 @@ class MainActivity : ComponentActivity() {
 
                             MainTab.EXAMS -> SessionScreen(
                                 state = state,
+                                clockFlow = viewModel.clockState,
                                 onSetFilter = { viewModel.setSessionFilter(it) },
                                 onTeacherClick = { k, l -> viewModel.openTeacher(k, l) },
                                 onToggleHoliday = { key, collapsed -> viewModel.toggleHolidayBannerCollapsed(key, collapsed) },
@@ -216,6 +221,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onOpenCalls = { viewModel.openSubScreen(SubScreen.CALLS) },
                                 onOpenFeedback = { viewModel.openSubScreen(SubScreen.FEEDBACK) },
+                                onSyncSchedule = { viewModel.syncScheduleNow() },
                                 onDiscoverProfileStar = {
                                     viewModel.discoverUnic("profile-star", "Юник «Звезда профиля» открыт!")
                                 },
@@ -285,13 +291,14 @@ class MainActivity : ComponentActivity() {
 
                 // Bottom Sheets
                 if (state.showCalendarSheet) {
+                    val clock by viewModel.clockState.collectAsStateWithLifecycle()
                     CustomCalendarSheet(
                         data = state.data,
                         groupName = state.prefs.groupName,
                         langCode = state.prefs.langCode,
                         overrides = state.prefs.overrides,
                         selectedIso = state.selectedDate,
-                        today = state.today,
+                        today = clock.today,
                         visibleMonth = state.calendarMonth,
                         calendarMarks = state.calendarMarks,
                         onShiftMonth = { viewModel.shiftCalendarMonth(it) },
@@ -303,12 +310,13 @@ class MainActivity : ComponentActivity() {
 
                 val tLabel = state.teacherSheetLabel
                 if (state.teacherSheetKey != null && tLabel != null) {
+                    val clock by viewModel.clockState.collectAsStateWithLifecycle()
                     TeacherScheduleSheet(
                         teacherLabel = tLabel,
                         days = state.teacherDays,
                         loading = state.teacherLoading,
-                        today = state.today,
-                        nowMinutes = state.now.hour * 60 + state.now.minute,
+                        today = clock.today,
+                        nowMinutes = clock.now.hour * 60 + clock.now.minute,
                         onDismiss = { viewModel.closeTeacher() },
                     )
                 }

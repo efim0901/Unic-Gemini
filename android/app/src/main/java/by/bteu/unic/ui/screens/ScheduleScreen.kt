@@ -29,13 +29,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import by.bteu.unic.R
 import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.*
+import by.bteu.unic.ui.ClockState
 import by.bteu.unic.ui.UnicUiState
 import by.bteu.unic.ui.components.*
 import by.bteu.unic.ui.motion.*
 import by.bteu.unic.ui.theme.LocalUnicColors
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import kotlin.math.abs
@@ -44,6 +47,7 @@ import kotlin.math.max
 @Composable
 fun ScheduleScreen(
     state: UnicUiState,
+    clockFlow: StateFlow<ClockState>,
     onOpenPicker: () -> Unit,
     onSetViewMode: (ScheduleViewMode) -> Unit,
     onShiftDay: (Long) -> Unit,
@@ -59,22 +63,25 @@ fun ScheduleScreen(
     onSnowflakeTap: () -> Unit,
     onBrandTap: () -> Unit,
 ) {
+    val clock by clockFlow.collectAsStateWithLifecycle()
+    val now = clock.now
+    val today = clock.today
     val c = LocalUnicColors.current
     val groupName = state.prefs.groupName
     val faculty = remember(state.data.faculties, groupName) {
         state.data.faculties.firstOrNull { groupName in it.groups }
     }
-    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(state.now) else null
+    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(now) else null
     val isClassic = state.prefs.designMode == DesignMode.CLASSIC
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     val selectedDate = ScheduleEngine.fromIso(state.selectedDate)
-    val todayIso = ScheduleEngine.toIso(state.today)
-    val tomorrowIso = ScheduleEngine.toIso(state.today.plusDays(1))
+    val todayIso = remember(today) { ScheduleEngine.toIso(today) }
+    val tomorrowIso = remember(today) { ScheduleEngine.toIso(today.plusDays(1)) }
     val isToday = state.selectedDate == todayIso
-    val nowMinutes = state.now.hour * 60 + state.now.minute
+    val nowMinutes = now.hour * 60 + now.minute
 
     val dayResult = remember(state.data, groupName, state.selectedDate, state.prefs.langCode, state.prefs.overrides) {
         val base = ScheduleEngine.scheduleFor(state.data, groupName, state.selectedDate, state.prefs.langCode)
@@ -194,6 +201,7 @@ fun ScheduleScreen(
                 DateHeroCard(
                     state = state,
                     dayResult = dayResult,
+                    today = today,
                     todayIso = todayIso,
                     tomorrowIso = tomorrowIso,
                     isClassic = isClassic,
@@ -212,7 +220,7 @@ fun ScheduleScreen(
                     FilledTonalIconButton(
                         onClick = { onShiftDay(-1) },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий день", tint = c.text)
                     }
@@ -234,7 +242,7 @@ fun ScheduleScreen(
                         color = c.surfaceGlass,
                         border = BorderStroke(1.dp, c.border),
                         modifier = Modifier
-                            .height(38.dp)
+                            .height(44.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .bounceClick(onClick = onOpenCalendar),
                     ) {
@@ -251,7 +259,7 @@ fun ScheduleScreen(
                     FilledTonalIconButton(
                         onClick = { onShiftDay(1) },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий день", tint = c.text)
                     }
@@ -264,13 +272,13 @@ fun ScheduleScreen(
                     item(key = "classic_timeline") {
                         ClassicDayTimelineCard(
                             calls = state.data.calls,
-                            now = state.now,
+                            now = now,
                         )
                     }
                 } else {
                     item(key = "v2_spotlight") {
                         DaySpotlightCard(
-                            now = state.now,
+                            now = now,
                             nowMinutes = nowMinutes,
                             lessons = dayResult.lessons,
                             onEditLesson = onEditLesson,
@@ -482,7 +490,7 @@ fun ScheduleScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                         ) {
-                            IconButton(onClick = { onShiftDay(-1) }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { onShiftDay(-1) }, modifier = Modifier.size(44.dp)) {
                                 Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущая неделя", tint = c.text)
                             }
                             Text(
@@ -491,7 +499,7 @@ fun ScheduleScreen(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                             )
-                            IconButton(onClick = { onShiftDay(1) }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { onShiftDay(1) }, modifier = Modifier.size(44.dp)) {
                                 Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующая неделя", tint = c.text)
                             }
                         }
@@ -541,6 +549,7 @@ fun ScheduleScreen(
 private fun DateHeroCard(
     state: UnicUiState,
     dayResult: DayScheduleResult,
+    today: LocalDate,
     todayIso: String,
     tomorrowIso: String,
     isClassic: Boolean,
@@ -601,7 +610,7 @@ private fun DateHeroCard(
                 label = "dateHeroFlip",
             ) { iso ->
                 val d = ScheduleEngine.fromIso(iso)
-                val rel = ScheduleEngine.relativeDayLabel(iso, state.today)
+                val rel = ScheduleEngine.relativeDayLabel(iso, today)
                 val weekdayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(d)] ?: ""
 
                 Column(modifier = Modifier.fillMaxWidth(0.72f)) {
@@ -789,15 +798,18 @@ private fun DaySpotlightCard(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             if (currentLesson.ovKey != null) {
-                                Spacer(Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = "Изменить",
-                                    tint = c.muted,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clickable { onEditLesson(currentLesson) },
-                                )
+                                Spacer(Modifier.width(2.dp))
+                                IconButton(
+                                    onClick = { onEditLesson(currentLesson) },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "Изменить",
+                                        tint = c.muted,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1246,7 +1258,7 @@ private fun DayNavChip(
         color = if (active) c.accentSoft else c.surfaceGlass,
         border = BorderStroke(1.dp, if (active) c.accentBorder else c.border),
         modifier = modifier
-            .height(38.dp)
+            .height(44.dp)
             .clip(shape)
             .bounceClick(pressedScale = 0.95f, onClick = onClick),
     ) {
@@ -1299,7 +1311,7 @@ private fun ClassicLessonCard(
                     )
                 }
                 if (!item.exam && item.ovKey != null) {
-                    IconButton(onClick = { onEditClick(item) }, modifier = Modifier.size(28.dp)) {
+                    IconButton(onClick = { onEditClick(item) }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.Edit, contentDescription = "Изменить пару", tint = c.muted, modifier = Modifier.size(16.dp))
                     }
                 }

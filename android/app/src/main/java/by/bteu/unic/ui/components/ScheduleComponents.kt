@@ -166,7 +166,7 @@ fun ScreenHeroStage(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(c.surfaceStrong)
                                 .border(1.dp, c.borderStrong, CircleShape)
@@ -285,7 +285,7 @@ fun HolidayBannerCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = onToggleCollapse, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onToggleCollapse, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = if (collapsed) "Развернуть" else "Свернуть",
@@ -599,7 +599,7 @@ fun LessonSlotRow(
                             if (!item.exam && item.ovKey != null) {
                                 IconButton(
                                     onClick = { onEditClick(item) },
-                                    modifier = Modifier.size(28.dp),
+                                    modifier = Modifier.size(40.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Edit,
@@ -812,14 +812,14 @@ fun CustomCalendarSheet(
                         FilledTonalIconButton(
                             onClick = { onShiftMonth(-1) },
                             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceSoft),
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(44.dp),
                         ) {
                             Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий месяц", tint = c.text)
                         }
                         FilledTonalIconButton(
                             onClick = { onShiftMonth(1) },
                             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceSoft),
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(44.dp),
                         ) {
                             Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий месяц", tint = c.text)
                         }

@@ -1,4 +1,4 @@
-/* build-src-hash: d912a3a1b74964f6 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
+/* build-src-hash: f4395b953c300f9c · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
 /* Мелкие полифилы для старых Android WebView (Chrome < 73). Подмешиваются в public/app.bundle.js при сборке. */
 (function () {
   var A = Array.prototype;
@@ -253,7 +253,7 @@
   function currentPair(calls, now = /* @__PURE__ */ new Date()) {
     const minutes2 = now.getHours() * 60 + now.getMinutes();
     return (calls || []).find(
-      (item) => minutes2 >= minutesOf(item.start) && minutes2 <= minutesOf(item.end)
+      (item) => minutes2 >= minutesOf(item.start) && minutes2 < minutesOf(item.end)
     ) || null;
   }
   function upcomingPair(calls, now = /* @__PURE__ */ new Date()) {

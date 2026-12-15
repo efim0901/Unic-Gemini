@@ -37,23 +37,30 @@ import by.bteu.unic.ui.components.TonePill
 import by.bteu.unic.ui.motion.GlassCard
 import by.bteu.unic.ui.motion.GlassSegmentedControl
 import by.bteu.unic.ui.motion.GlassTier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import by.bteu.unic.ui.ClockState
 import by.bteu.unic.ui.theme.LocalUnicColors
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun SessionScreen(
     state: UnicUiState,
+    clockFlow: StateFlow<ClockState>,
     onSetFilter: (SessionFilter) -> Unit,
     onTeacherClick: (String, String) -> Unit,
     onToggleHoliday: (String, Boolean) -> Unit,
     onSnowflakeTap: () -> Unit,
 ) {
     val c = LocalUnicColors.current
+    val today by remember(clockFlow) { clockFlow.map { it.today }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = ScheduleEngine.minskNow().toLocalDate())
+    val todayIso = remember(today) { ScheduleEngine.toIso(today) }
     val groupName = state.prefs.groupName
     val groupData = groupName?.let { state.data.groups[it] }
-    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(state.now) else null
+    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(today.atStartOfDay()) else null
     val isClassic = state.prefs.designMode == DesignMode.CLASSIC
-
-    val todayIso = ScheduleEngine.toIso(state.today)
     val allEvents = groupData?.exams.orEmpty()
     val filtered = remember(allEvents, state.sessionFilter) {
         ScheduleEngine.filterSessionEvents(allEvents, state.sessionFilter)

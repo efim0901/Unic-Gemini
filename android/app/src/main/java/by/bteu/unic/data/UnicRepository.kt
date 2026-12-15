@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -84,9 +85,67 @@ class UnicRepository(private val context: Context) {
         )
     }
 
+    private val cacheFile by lazy { File(context.filesDir, "schedule_cache.json") }
+    private val tmpFile by lazy { File(context.filesDir, "schedule_cache.json.tmp") }
+    private val bakFile by lazy { File(context.filesDir, "schedule_cache.json.bak") }
+
     suspend fun loadSchedule(): ScheduleData = withContext(Dispatchers.IO) {
+        if (cacheFile.exists()) {
+            val fromCache = runCatching {
+                val text = cacheFile.readText(Charsets.UTF_8)
+                val parsed = json.decodeFromString<ScheduleData>(text)
+                if (parsed.faculties.isNotEmpty() && parsed.groups.isNotEmpty()) parsed else null
+            }.getOrNull()
+            if (fromCache != null) return@withContext fromCache
+        }
+        if (bakFile.exists()) {
+            val fromBak = runCatching {
+                val text = bakFile.readText(Charsets.UTF_8)
+                val parsed = json.decodeFromString<ScheduleData>(text)
+                if (parsed.faculties.isNotEmpty() && parsed.groups.isNotEmpty()) parsed else null
+            }.getOrNull()
+            if (fromBak != null) return@withContext fromBak
+        }
         val raw = context.assets.open("schedule.json").bufferedReader().use { it.readText() }
         json.decodeFromString<ScheduleData>(raw)
+    }
+
+    suspend fun syncRemoteSchedule(
+        baseUrl: String = "https://ais-pre-oooosffeiwjtw36auznecx-246786436003.europe-west2.run.app"
+    ): Result<ScheduleData> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanBase = baseUrl.trimEnd('/')
+            val conn = (URL("$cleanBase/api/native/schedule").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 15000
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                error("HTTP $code")
+            }
+            val length = conn.contentLengthLong
+            if (length > 10 * 1024 * 1024) {
+                conn.disconnect()
+                error("Schedule payload too large: $length bytes")
+            }
+            val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            conn.disconnect()
+            val parsed = json.decodeFromString<ScheduleData>(raw)
+            if (parsed.faculties.isEmpty() || parsed.groups.isEmpty()) {
+                error("Invalid schedule schema received from server")
+            }
+            // Atomic file write
+            tmpFile.writeText(raw, Charsets.UTF_8)
+            if (cacheFile.exists()) {
+                bakFile.delete()
+                cacheFile.renameTo(bakFile)
+            }
+            tmpFile.renameTo(cacheFile)
+            parsed
+        }
     }
 
     suspend fun setGroup(facultyCode: String, groupName: String, langCode: String?) {

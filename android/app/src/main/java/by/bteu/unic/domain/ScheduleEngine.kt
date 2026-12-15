@@ -136,12 +136,21 @@ object ScheduleEngine {
 
     fun toIso(date: LocalDate): String = date.toString()
 
-    fun fromIso(iso: String): LocalDate = runCatching { LocalDate.parse(iso) }.getOrElse { minskNow().toLocalDate() }
+    fun parseIsoOrNull(iso: String?): LocalDate? {
+        if (iso.isNullOrBlank()) return null
+        return runCatching { LocalDate.parse(iso) }.getOrNull()
+    }
+
+    fun fromIso(iso: String): LocalDate =
+        parseIsoOrNull(iso) ?: minskNow().toLocalDate()
 
     fun isoWeekday(date: LocalDate): Int = date.dayOfWeek.value // Mon=1..Sun=7
 
-    fun daysBetween(fromIso: String, toIso: String): Int =
-        ChronoUnit.DAYS.between(fromIso(fromIso), fromIso(toIso)).toInt()
+    fun daysBetween(fromIso: String, toIso: String): Int {
+        val f = parseIsoOrNull(fromIso) ?: return 0
+        val t = parseIsoOrNull(toIso) ?: return 0
+        return ChronoUnit.DAYS.between(f, t).toInt()
+    }
 
     fun resolveWeekType(
         iso: String,
@@ -397,12 +406,12 @@ object ScheduleEngine {
                 out.add(
                     lesson.copy(
                         pair = f.pair ?: lesson.pair,
-                        subject = f.subject ?: lesson.subject,
-                        type = f.type ?: lesson.type,
-                        room = f.room ?: lesson.room,
-                        teacher = f.teacher ?: lesson.teacher,
-                        start = f.start ?: lesson.start,
-                        end = f.end ?: lesson.end,
+                        subject = f.subject?.ifBlank { null } ?: lesson.subject,
+                        type = when (f.type) { null -> lesson.type; "" -> null; else -> f.type },
+                        room = when (f.room) { null -> lesson.room; "" -> null; else -> f.room },
+                        teacher = when (f.teacher) { null -> lesson.teacher; "" -> null; else -> f.teacher },
+                        start = f.start?.ifBlank { null } ?: lesson.start,
+                        end = when (f.end) { null -> lesson.end; "" -> null; else -> f.end },
                         edited = true,
                         ovKey = key,
                         ovId = top.id,
@@ -421,11 +430,11 @@ object ScheduleEngine {
                 LessonItem(
                     pair = f.pair,
                     start = f.start ?: "",
-                    end = f.end,
+                    end = f.end?.ifBlank { null },
                     subject = f.subject ?: "Пара",
-                    type = f.type,
-                    room = f.room,
-                    teacher = f.teacher,
+                    type = f.type?.ifBlank { null },
+                    room = f.room?.ifBlank { null },
+                    teacher = f.teacher?.ifBlank { null },
                     custom = true,
                     edited = true,
                     ovKey = "add:${item.id}",

@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -120,8 +119,7 @@ fun CosmicAmbientBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(c.bg)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+            .background(c.bg),
     ) {
         // Cached Orb 1 — top-right accent glow
         Spacer(
@@ -488,16 +486,6 @@ fun ShimmerProgressBar(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
         label = "shimmerProgress",
     )
-    val inf = rememberInfiniteTransition(label = "barShimmer")
-    val sheenPos by inf.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "sheenPos",
-    )
 
     Box(
         modifier = modifier
@@ -512,33 +500,50 @@ fun ShimmerProgressBar(
                     .fillMaxHeight()
                     .fillMaxWidth(animatedProgress)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(fillColor)
-                    .then(
-                        if (shimmer) {
-                            Modifier.drawWithCache {
-                                onDrawWithContent {
-                                    drawContent()
-                                    val w = size.width
-                                    val x = sheenPos * w
-                                    val sheenW = (w * 0.42f).coerceAtLeast(18f)
-                                    drawRect(
-                                        brush = Brush.horizontalGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                Color.White.copy(alpha = 0.48f),
-                                                Color.Transparent,
-                                            ),
-                                            startX = x - sheenW * 0.5f,
-                                            endX = x + sheenW * 0.5f,
-                                        ),
-                                    )
-                                }
-                            }
-                        } else Modifier
-                    ),
-            )
+                    .background(fillColor),
+            ) {
+                if (shimmer) {
+                    ShimmerSheenLayer()
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun BoxScope.ShimmerSheenLayer() {
+    val inf = rememberInfiniteTransition(label = "barShimmer")
+    val sheenPos by inf.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sheenPos",
+    )
+    Spacer(
+        modifier = Modifier
+            .matchParentSize()
+            .drawWithCache {
+                onDrawBehind {
+                    val w = size.width
+                    val x = sheenPos * w
+                    val sheenW = (w * 0.42f).coerceAtLeast(18f)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.48f),
+                                Color.Transparent,
+                            ),
+                            startX = x - sheenW * 0.5f,
+                            endX = x + sheenW * 0.5f,
+                        ),
+                    )
+                }
+            }
+    )
 }
 
 /**
@@ -724,11 +729,36 @@ fun GlassSegmentedControl(
     }
 }
 
+private data class SnowSeed(
+    val baseX: Float,
+    val speed: Float,
+    val dpSize: Float,
+    val color: Color,
+)
+
 private val SNOW_SEEDS = List(16) { i ->
-    Triple(
-        0.04f + (i * 0.06f) % 0.92f,
-        1f + (i % 3) * 0.35f,
-        1.7f + (i % 3) * 1.0f,
+    SnowSeed(
+        baseX = 0.04f + (i * 0.06f) % 0.92f,
+        speed = 1f + (i % 3) * 0.35f,
+        dpSize = 1.7f + (i % 3) * 1.0f,
+        color = Color.White.copy(alpha = 0.56f - (i % 3) * 0.12f),
+    )
+}
+
+private data class BurstRay(
+    val cosA: Float,
+    val sinA: Float,
+    val distMultiplier: Float,
+    val colorSlot: Int,
+)
+
+private val BURST_RAYS = List(16) { i ->
+    val angle = (2 * PI * i / 16) - PI / 2
+    BurstRay(
+        cosA = cos(angle).toFloat(),
+        sinA = sin(angle).toFloat(),
+        distMultiplier = 1f + (i % 3) * 0.18f,
+        colorSlot = i % 3,
     )
 }
 
@@ -737,6 +767,10 @@ private val SNOW_SEEDS = List(16) { i ->
  */
 @Composable
 fun HolidaySnowCanvas(modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val radiiPx = remember(density) {
+        FloatArray(SNOW_SEEDS.size) { i -> with(density) { SNOW_SEEDS[i].dpSize.dp.toPx() } }
+    }
     val inf = rememberInfiniteTransition(label = "snow")
     val progress by inf.animateFloat(
         initialValue = 0f,
@@ -746,13 +780,12 @@ fun HolidaySnowCanvas(modifier: Modifier = Modifier) {
     )
     Canvas(modifier = modifier.fillMaxSize()) {
         for (i in SNOW_SEEDS.indices) {
-            val (baseX, speed, dpSize) = SNOW_SEEDS[i]
-            val xRatio = baseX + sin((progress * 2 * PI + i).toDouble()).toFloat() * 0.022f
-            val yRatio = ((progress * speed + i * 0.13f) % 1.12f) - 0.06f
-            val radius = dpSize.dp.toPx()
+            val seed = SNOW_SEEDS[i]
+            val xRatio = seed.baseX + sin((progress * 2 * PI + i).toDouble()).toFloat() * 0.022f
+            val yRatio = ((progress * seed.speed + i * 0.13f) % 1.12f) - 0.06f
             drawCircle(
-                color = Color.White.copy(alpha = 0.56f - (i % 3) * 0.12f),
-                radius = radius,
+                color = seed.color,
+                radius = radiiPx[i],
                 center = Offset(size.width * xRatio, size.height * yRatio),
             )
         }
@@ -772,6 +805,9 @@ fun UnicBurstOverlay(
     val c = LocalUnicColors.current
     if (burstKey == 0L) return
 
+    val density = LocalDensity.current
+    val maxRPx = remember(density) { with(density) { 136.dp.toPx() } }
+
     val progress = remember(burstKey) { Animatable(0f) }
     LaunchedEffect(burstKey) {
         progress.snapTo(0f)
@@ -783,31 +819,34 @@ fun UnicBurstOverlay(
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val origin = Offset(size.width * originXRatio, size.height * originYRatio)
-        val maxR = 136.dp.toPx()
+        val alphaFactor = (1f - p).coerceIn(0f, 1f)
+        val baseDist = maxRPx * (0.18f + 0.82f * p)
+        val strokePx = (3f - 2f * p).dp.toPx()
+        val dotRadiusPx = (4.8f - 2.6f * p).dp.toPx()
 
         // Expanding golden halo ring
         drawCircle(
-            color = c.gold.copy(alpha = (0.72f * (1f - p)).coerceIn(0f, 1f)),
-            radius = maxR * 0.72f * p,
+            color = c.gold.copy(alpha = 0.72f * alphaFactor),
+            radius = maxRPx * 0.72f * p,
             center = origin,
-            style = Stroke(width = (3f - 2f * p).dp.toPx()),
+            style = Stroke(width = strokePx),
         )
 
-        for (i in 0 until 16) {
-            val angle = (2 * PI * i / 16) - PI / 2
-            val dist = maxR * (0.18f + 0.82f * p) * (1f + (i % 3) * 0.18f)
+        for (i in BURST_RAYS.indices) {
+            val ray = BURST_RAYS[i]
+            val dist = baseDist * ray.distMultiplier
             val pos = Offset(
-                x = origin.x + (cos(angle) * dist).toFloat(),
-                y = origin.y + (sin(angle) * dist).toFloat(),
+                x = origin.x + ray.cosA * dist,
+                y = origin.y + ray.sinA * dist,
             )
-            val dotColor = when (i % 3) {
+            val dotColor = when (ray.colorSlot) {
                 0 -> c.gold
                 1 -> c.accentStrong
                 else -> c.teal
             }
             drawCircle(
-                color = dotColor.copy(alpha = (1f - p).coerceIn(0f, 1f)),
-                radius = (4.8f - 2.6f * p).dp.toPx(),
+                color = dotColor.copy(alpha = alphaFactor),
+                radius = dotRadiusPx,
                 center = pos,
             )
         }

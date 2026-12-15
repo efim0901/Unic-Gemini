@@ -58,6 +58,7 @@ fun ProfileSettingsScreen(
     onOpenWeek: () -> Unit,
     onOpenCalls: () -> Unit,
     onOpenFeedback: () -> Unit,
+    onSyncSchedule: () -> Unit,
     onDiscoverProfileStar: () -> Unit,
 ) {
     val c = LocalUnicColors.current
@@ -497,6 +498,59 @@ fun ProfileSettingsScreen(
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(10.dp))
+                val syncBorder = if (state.scheduleStaleWarning) c.goldBorder else c.borderStrong
+                val syncBg = if (state.scheduleStaleWarning) c.goldSoft else c.surfaceGlass
+                val syncTint = if (state.scheduleStaleWarning) c.gold else c.accentStrong
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = syncBg,
+                    border = BorderStroke(1.dp, syncBorder),
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .bounceClick(enabled = !state.scheduleSyncing, onClick = onSyncSchedule),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        if (state.scheduleSyncing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = syncTint,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (state.scheduleStaleWarning) Icons.Rounded.CloudOff else Icons.Rounded.Sync,
+                                contentDescription = null,
+                                tint = syncTint,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        Text(
+                            text = when {
+                                state.scheduleSyncing -> "Обновление базы…"
+                                state.scheduleStaleWarning -> "Офлайн-база · Повторить"
+                                else -> "Проверить обновления базы"
+                            },
+                            color = c.text,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                if (!state.scheduleSyncError.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = state.scheduleSyncError,
+                        color = c.muted,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -663,12 +717,88 @@ fun CustomPaletteSheet(
                                 .background(previewPalette.accent)
                                 .padding(horizontal = 10.dp, vertical = 3.dp),
                         ) {
-                            Text("Ауд. 214", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            val badgeText = remember(previewPalette.accent) {
+                                if (contrastRatio(Color.White, previewPalette.accent) >= 3.0) {
+                                    Color.White
+                                } else {
+                                    suggestContrastTextColor(previewPalette.accent)
+                                }
+                            }
+                            Text("Ауд. 214", color = badgeText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Spacer(Modifier.height(4.dp))
                     Text("Экономика организации", color = previewPalette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("Иванова Е. А.", color = previewPalette.muted, fontSize = 11.sp)
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            val textContrast = remember(previewPalette.text, previewPalette.surface) {
+                contrastRatio(previewPalette.text, previewPalette.surface)
+            }
+            val contrastOk = textContrast >= 4.5
+            val contrastStr = remember(textContrast) {
+                String.format(java.util.Locale.US, "%.1f:1", textContrast)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (contrastOk) c.tealSoft else c.examSoft)
+                    .border(1.dp, if (contrastOk) c.teal.copy(alpha = 0.35f) else c.exam.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = if (contrastOk) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = if (contrastOk) c.teal else c.exam,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = if (contrastOk) {
+                            "Читаемость хорошая · $contrastStr"
+                        } else {
+                            "Низкий контраст текста: $contrastStr"
+                        },
+                        color = c.text,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (!contrastOk) {
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = c.surfaceStrong,
+                        border = BorderStroke(1.dp, c.borderStrong),
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .bounceClick(pressedScale = 0.94f) {
+                                textHex = colorToHex(suggestContrastTextColor(previewPalette.surface))
+                            },
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "Исправить",
+                                color = c.accentStrong,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             }
 

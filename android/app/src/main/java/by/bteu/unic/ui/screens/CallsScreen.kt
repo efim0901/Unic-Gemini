@@ -27,6 +27,8 @@ import by.bteu.unic.R
 import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.CallSlot
 import by.bteu.unic.model.DesignMode
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import by.bteu.unic.ui.ClockState
 import by.bteu.unic.ui.UnicUiState
 import by.bteu.unic.ui.components.ScreenHeroStage
 import by.bteu.unic.ui.components.TonePill
@@ -35,6 +37,7 @@ import by.bteu.unic.ui.motion.GlassTier
 import by.bteu.unic.ui.motion.LivePulseDot
 import by.bteu.unic.ui.motion.ShimmerProgressBar
 import by.bteu.unic.ui.theme.LocalUnicColors
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
 
 private val FALLBACK_CALLS = listOf(
@@ -50,15 +53,18 @@ private val FALLBACK_CALLS = listOf(
 @Composable
 fun CallsScreen(
     state: UnicUiState,
+    clockFlow: StateFlow<ClockState>,
     onBack: () -> Unit,
     onDiscoverEighthPair: () -> Unit,
 ) {
+    val clock by clockFlow.collectAsStateWithLifecycle()
+    val now = clock.now
     val c = LocalUnicColors.current
     val calls = remember(state.data.calls) { state.data.calls.ifEmpty { FALLBACK_CALLS } }
     val segments = remember(calls) { ScheduleEngine.dayTimeline(calls) }
-    val tNow = remember(segments, state.now) { ScheduleEngine.timelineNow(segments, state.now) }
+    val tNow = remember(segments, now) { ScheduleEngine.timelineNow(segments, now) }
     val liveStatus = remember(tNow) { ScheduleEngine.timelineStatus(tNow) }
-    val nowMinutes = state.now.hour * 60 + state.now.minute
+    val nowMinutes = now.hour * 60 + now.minute
     val isClassic = state.prefs.designMode == DesignMode.CLASSIC
 
     var seventhTaps by remember { mutableIntStateOf(0) }
@@ -108,7 +114,7 @@ fun CallsScreen(
                             )
                         }
                         Text(
-                            text = "%02d:%02d".format(state.now.hour, state.now.minute),
+                            text = "%02d:%02d".format(now.hour, now.minute),
                             color = c.text,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,

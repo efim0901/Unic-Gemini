@@ -48,9 +48,21 @@ import by.bteu.unic.ui.motion.SpatialHeroArt
 import by.bteu.unic.ui.motion.bounceClick
 import by.bteu.unic.ui.theme.LocalUnicColors
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import by.bteu.unic.ui.ClockState
+import by.bteu.unic.ui.UnicUiState
+import by.bteu.unic.ui.components.HolidayBannerCard
+import by.bteu.unic.ui.components.UnicBrandPill
+import by.bteu.unic.ui.motion.*
+import by.bteu.unic.ui.theme.LocalUnicColors
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
 @Composable
 fun PickerScreen(
     state: UnicUiState,
+    clockFlow: StateFlow<ClockState>,
     canGoBack: Boolean,
     onBack: () -> Unit,
     onSelectFaculty: (String) -> Unit,
@@ -63,7 +75,9 @@ fun PickerScreen(
     onSemesterTap: () -> Unit,
 ) {
     val c = LocalUnicColors.current
-    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(state.now) else null
+    val today by remember(clockFlow) { clockFlow.map { it.today }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = ScheduleEngine.minskNow().toLocalDate())
+    val holiday = if (state.prefs.holidayMode == HolidayMode.AUTO) ScheduleEngine.holidayState(today.atStartOfDay()) else null
     val isSearching = state.pickerQuery.isNotBlank()
 
     val faculty = state.data.faculties.firstOrNull { it.code == state.pickerFacultyCode }
@@ -124,7 +138,7 @@ fun PickerScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(c.surfaceGlass)
                             .border(1.dp, c.borderStrong, CircleShape)

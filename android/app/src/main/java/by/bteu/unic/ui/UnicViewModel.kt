@@ -20,12 +20,16 @@ import java.time.YearMonth
 import java.util.UUID
 
 @Immutable
+data class ClockState(
+    val now: LocalDateTime = ScheduleEngine.minskNow(),
+    val today: LocalDate = ScheduleEngine.minskNow().toLocalDate(),
+)
+
+@Immutable
 data class UnicUiState(
     val loading: Boolean = true,
     val data: ScheduleData = ScheduleData(),
     val prefs: UserPrefsSnapshot = UserPrefsSnapshot(),
-    val today: LocalDate = ScheduleEngine.minskNow().toLocalDate(),
-    val now: LocalDateTime = ScheduleEngine.minskNow(),
     val selectedDate: String = ScheduleEngine.toIso(ScheduleEngine.minskNow().toLocalDate()),
     val dateDirection: Int = 1,
     val viewMode: ScheduleViewMode = ScheduleViewMode.DAY,
@@ -54,17 +58,23 @@ data class UnicUiState(
     val showShortcutSheet: Boolean = false,
     val showCustomPaletteSheet: Boolean = false,
     val highlightedSlotStart: String? = null,
+    val scheduleSyncing: Boolean = false,
+    val scheduleSyncError: String? = null,
+    val scheduleStaleWarning: Boolean = false,
 )
 
 class UnicViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = UnicRepository(application)
 
+    private val _clockState = MutableStateFlow(
+        ScheduleEngine.minskNow().let { ClockState(now = it, today = it.toLocalDate()) }
+    )
+    val clockState: StateFlow<ClockState> = _clockState.asStateFlow()
+
     private val _state = MutableStateFlow(
         ScheduleEngine.minskNow().let { now ->
             val d = now.toLocalDate()
             UnicUiState(
-                today = d,
-                now = now,
                 selectedDate = ScheduleEngine.toIso(d),
                 calendarMonth = YearMonth.of(d.year, d.monthValue),
             )
@@ -85,6 +95,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     private var calendarJob: Job? = null
     private var toastJob: Job? = null
     private var highlightJob: Job? = null
+    private var syncJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -98,6 +109,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             refreshCalendarMarks()
+            syncScheduleNow(quiet = true)
         }
 
         viewModelScope.launch {
@@ -117,7 +129,7 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Minute-gated clock ticker: never triggers recomposition when minute hasn't changed
+        // Minute-gated clock ticker: only updates clockState when minute or day changes
         viewModelScope.launch {
             while (true) {
                 delay(15_000L)
@@ -126,11 +138,40 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun syncScheduleNow(quiet: Boolean = false) {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            if (!quiet) _state.update { it.copy(scheduleSyncing = true, scheduleSyncError = null) }
+            val result = repo.syncRemoteSchedule()
+            result.onSuccess { updated ->
+                _state.update {
+                    it.copy(
+                        data = updated,
+                        scheduleSyncing = false,
+                        scheduleSyncError = null,
+                        scheduleStaleWarning = false,
+                    )
+                }
+                refreshCalendarMarks()
+                if (!quiet) showToast("База расписания обновлена")
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        scheduleSyncing = false,
+                        scheduleSyncError = error.message,
+                        scheduleStaleWarning = true,
+                    )
+                }
+                if (!quiet) showToast("Синхронизация не удалась (офлайн-режим)")
+            }
+        }
+    }
+
     fun refreshClock() {
         val now = ScheduleEngine.minskNow()
-        val cur = _state.value.now
-        if (now.minute != cur.minute || now.hour != cur.hour || now.toLocalDate() != _state.value.today) {
-            _state.update { it.copy(now = now, today = now.toLocalDate()) }
+        val cur = _clockState.value.now
+        if (now.minute != cur.minute || now.hour != cur.hour || now.toLocalDate() != _clockState.value.today) {
+            _clockState.value = ClockState(now = now, today = now.toLocalDate())
         }
     }
 
@@ -191,9 +232,11 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectDate(iso: String) {
+        val validDate = ScheduleEngine.parseIsoOrNull(iso) ?: return
+        val validIso = ScheduleEngine.toIso(validDate)
         _state.update { s ->
-            val dir = if (iso >= s.selectedDate) 1 else -1
-            s.copy(selectedDate = iso, dateDirection = dir)
+            val dir = if (validIso >= s.selectedDate) 1 else -1
+            s.copy(selectedDate = validIso, dateDirection = dir)
         }
     }
 
@@ -209,23 +252,26 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun jumpToday() {
+        val today = _clockState.value.today
+        val targetIso = ScheduleEngine.toIso(today)
         _state.update { s ->
-            val targetIso = ScheduleEngine.toIso(s.today)
             val dir = if (targetIso >= s.selectedDate) 1 else -1
             s.copy(selectedDate = targetIso, dateDirection = dir)
         }
     }
 
     fun jumpTomorrow() {
+        val tomorrow = _clockState.value.today.plusDays(1)
+        val targetIso = ScheduleEngine.toIso(tomorrow)
         _state.update { s ->
-            val targetIso = ScheduleEngine.toIso(s.today.plusDays(1))
             val dir = if (targetIso >= s.selectedDate) 1 else -1
             s.copy(selectedDate = targetIso, dateDirection = dir)
         }
     }
 
     fun openDayFromWeek(iso: String) {
-        _state.update { it.copy(selectedDate = iso, viewMode = ScheduleViewMode.DAY, dateDirection = 1) }
+        val validIso = ScheduleEngine.parseIsoOrNull(iso)?.let { ScheduleEngine.toIso(it) } ?: iso
+        _state.update { it.copy(selectedDate = validIso, viewMode = ScheduleViewMode.DAY, dateDirection = 1) }
     }
 
     fun triggerSlotHighlight(start: String) {
@@ -437,9 +483,9 @@ class UnicViewModel(application: Application) : AndroidViewModel(application) {
             fields = OverrideFields(
                 pair = target?.pair,
                 subject = subject.trim(),
-                type = type.trim().ifBlank { null },
-                room = room.trim().ifBlank { null },
-                teacher = teacher.trim().ifBlank { null },
+                type = type.trim(),
+                room = room.trim(),
+                teacher = teacher.trim(),
                 start = start.trim(),
                 end = end.trim(),
             ),
