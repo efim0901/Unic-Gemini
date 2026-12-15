@@ -41,15 +41,14 @@ jobs:
           gradle-version: "8.10.2"
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      - name: Verify Gradle installation
+        run: gradle --version
+
       - name: Run Android Unit Tests
-        run: |
-          cd android
-          ./gradlew testDebugUnitTest --no-daemon --stacktrace
+        run: gradle -p android testDebugUnitTest --no-daemon --stacktrace
 
       - name: Assemble Debug APK
-        run: |
-          cd android
-          ./gradlew assembleDebug --no-daemon --stacktrace
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
