@@ -43,7 +43,7 @@ import { DESIGN_KEY, calendarMarks, callsRail, dayRail, daySpotlight, examsList,
 import { createOverridesController } from './overrides-ui.js';
 
 const DATA_URL = '/data/schedule.json';
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.7.1';
 
 // Время и учебная дата считаются по Минску, даже если телефон в другом часовом поясе.
 let observedMinskDate = toISODate(minskNow());
@@ -1622,7 +1622,8 @@ async function sendFeedback() {
   dom.feedbackSend.querySelector('span').textContent = 'Отправляем…';
 
   try {
-    const endpoint = initData ? '/api/feedback' : '/api/web/feedback';
+    if (!initData) throw new Error('Откройте приложение через Telegram.');
+    const endpoint = '/api/feedback';
     const headers = { 'content-type': 'application/json' };
     if (initData) headers[INIT_DATA_HEADER] = initData;
     const response = await fetch(endpoint, {
@@ -2496,6 +2497,16 @@ function startApp() {
   cleanupLegacyOfflineArtifacts();
   applyDesign(store.get(DESIGN_KEY));
   bindEvents();
+
+  // Не запускаем запросы к расписанию и личным API в обычном браузере.
+  if (!initData) {
+    renderSkeletons();
+    showScreen('gate');
+    renderGate('missing_init_data');
+    markReady();
+    return;
+  }
+
   overrideController.wire();
   void overrideController.sync();
 
