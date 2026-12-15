@@ -13,12 +13,17 @@ tools/sources/
 *.key
 _scratch/
 
-# Native Android build outputs and signing material
-/android-native/target/
-/android-native/android/.gradle/
-/android-native/android/local.properties
-/android-native/android/keystore.properties
-/android-native/android/release.jks
-/android-native/android/app/build/
-/android-native/Unic-arm64-release.apk
-/android-native/Unic-arm64-release.apk.sha256
+# Local tooling and workspace artifacts
+.playwright-cli/
+.aistudio/
+bun.lock
+
+# Android Compose build outputs and signing material
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/keystore.properties
+/android/*.jks
+/android/*.apk
+/android/*.apk.sha256
