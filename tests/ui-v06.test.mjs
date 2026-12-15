@@ -7,8 +7,8 @@ const html = await readFile(new URL('../public/index.html', import.meta.url), 'u
 const serviceWorker = await readFile(new URL('../public/offline-worker.js', import.meta.url), 'utf8');
 const newyear = await readFile(new URL('../public/newyear-v7.js', import.meta.url), 'utf8');
 
-test('Unic 0.7.0 не содержит функцию офлайн-расписания', () => {
-  assert.ok(app.includes("const APP_VERSION = '0.7.0';"));
+test('Unic 0.7.1 не содержит функцию офлайн-расписания', () => {
+  assert.ok(app.includes("const APP_VERSION = '0.7.1';"));
   assert.ok(!app.includes('OFFLINE_READY_KEY'));
   assert.ok(!app.includes('prepareOfflineSchedule'));
   assert.ok(!app.includes('readCache(') && !app.includes('writeCache('));
@@ -17,9 +17,10 @@ test('Unic 0.7.0 не содержит функцию офлайн-распис�
   assert.ok(html.includes('bteu.data.v2'));
 });
 
-test('расписание загружается по сети и работает в обычном браузере без проверки Telegram', () => {
-  assert.ok(!app.includes("state.error = 'missing_init_data'"));
-  assert.ok(app.includes('/api/web/feedback'));
+test('расписание доступно только внутри Telegram Mini App', () => {
+  assert.ok(app.includes("renderGate('missing_init_data')"));
+  assert.ok(app.includes('if (!initData)'));
+  assert.ok(!app.includes('/api/web/feedback'));
   assert.ok(app.includes('fetchJson(DATA_URL'));
   assert.ok(!app.includes('state.data = cached'));
 });
