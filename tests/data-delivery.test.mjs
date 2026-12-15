@@ -82,10 +82,10 @@ test('кэш на клиенте разрешён (private, с возрасто�
   assert.match(res.headers.get('cache-control'), /max-age=300/);
 });
 
-test('без подписи Telegram данные расписания тоже отдаются', async () => {
+test('без подписи Telegram данные расписания не отдаются', async () => {
   const res = await worker.fetch(new Request('https://bot.example/data/schedule.json'), env);
-  assert.equal(res.status, 200);
-  assert.equal((await res.json()).meta.total_groups, 76);
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, 'telegram_only');
 });
 
 test('статика: текст сжимается gzip, если клиент принимает', async () => {
