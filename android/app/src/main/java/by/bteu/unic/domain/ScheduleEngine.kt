@@ -1,6 +1,8 @@
 package by.bteu.unic.domain
 
 import by.bteu.unic.model.*
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -816,5 +818,59 @@ object ScheduleEngine {
             else -> "calm"
         }
         return HolidayGreetingState(key, pair.first, pair.second, num, label, extra, variant)
+    }
+
+    private val overridesJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        prettyPrint = true
+    }
+
+    fun exportOverridesJson(
+        overrides: List<PersonalOverride>,
+        group: String? = null,
+    ): String {
+        val filtered = if (!group.isNullOrBlank()) overrides.filter { it.group == group } else overrides
+        val payload = PortableOverridesPayload(
+            format = "unic-overrides-v1",
+            version = 1,
+            exportedAt = System.currentTimeMillis(),
+            group = group,
+            items = filtered,
+        )
+        return overridesJson.encodeToString(payload)
+    }
+
+    fun importOverridesJson(
+        existing: List<PersonalOverride>,
+        jsonString: String,
+        targetGroup: String? = null,
+    ): OverrideImportResult {
+        if (jsonString.isBlank()) return OverrideImportResult(false, existing, 0, 0, "Пустой JSON")
+        val payload = runCatching {
+            overridesJson.decodeFromString<PortableOverridesPayload>(jsonString)
+        }.getOrNull() ?: return OverrideImportResult(false, existing, 0, 0, "Некорректный формат")
+
+        var imported = 0
+        var skipped = 0
+        val map = existing.associateBy { it.id }.toMutableMap()
+
+        for (item in payload.items) {
+            if (!targetGroup.isNullOrBlank() && item.group != targetGroup) {
+                skipped++
+                continue
+            }
+            if (item.id.isBlank() || item.group.isBlank()) {
+                skipped++
+                continue
+            }
+            if (map.size >= 300 && !map.containsKey(item.id)) {
+                skipped++
+                continue
+            }
+            map[item.id] = item
+            imported++
+        }
+        return OverrideImportResult(true, map.values.toList(), imported, skipped, null)
     }
 }

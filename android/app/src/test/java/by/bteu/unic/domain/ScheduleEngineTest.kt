@@ -162,4 +162,47 @@ class ScheduleEngineTest {
         assertEquals("9 декабря 2026", ScheduleEngine.formatUpdatedAt("2026-12-09T06:00:00Z"))
         assertEquals("актуальная", ScheduleEngine.formatUpdatedAt(""))
     }
+
+    @Test
+    fun overrides_exportAndImportPortableJson() {
+        val sample = listOf(
+            PersonalOverride(
+                id = "ov1",
+                group = "А-11",
+                kind = "add",
+                scope = "date",
+                date = "2026-12-14",
+                weekday = 1,
+                fields = OverrideFields(subject = "Тест", start = "12:00", end = "13:00"),
+            ),
+            PersonalOverride(
+                id = "ov2",
+                group = "Б-22",
+                kind = "hide",
+                scope = "weekday",
+                weekday = 2,
+            ),
+        )
+
+        val exportedAll = ScheduleEngine.exportOverridesJson(sample)
+        assertTrue(exportedAll.contains("unic-overrides-v1"))
+        assertTrue(exportedAll.contains("ov1"))
+        assertTrue(exportedAll.contains("ov2"))
+
+        val exportedGroup = ScheduleEngine.exportOverridesJson(sample, "А-11")
+        assertTrue(exportedGroup.contains("ov1"))
+        assertFalse(exportedGroup.contains("ov2"))
+
+        val imported = ScheduleEngine.importOverridesJson(emptyList(), exportedGroup, "А-11")
+        assertTrue(imported.success)
+        assertEquals(1, imported.importedCount)
+        assertEquals(0, imported.skippedCount)
+        assertEquals("ov1", imported.overrides[0].id)
+
+        val emptyRes = ScheduleEngine.importOverridesJson(emptyList(), "")
+        assertFalse(emptyRes.success)
+
+        val badRes = ScheduleEngine.importOverridesJson(emptyList(), "not a json")
+        assertFalse(badRes.success)
+    }
 }

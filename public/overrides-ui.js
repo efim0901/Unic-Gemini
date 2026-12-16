@@ -1,7 +1,7 @@
 
 import {
   TYPES, applyOverrides, cleanFields, clearGroupOverrides, countForGroup,
-  emptyOverrides, localOverridesStorageKey, newId, removeOverride,
+  emptyOverrides, exportOverridesJson, importOverridesJson, localOverridesStorageKey, newId, removeOverride,
   sanitizeItem, sanitizeOverrides, upsertOverride,
 } from './overrides.js';
 import { fromISODate, isoWeekday, resolveWeekType } from './core.js';
@@ -351,5 +351,28 @@ export function createOverridesController(ctx) {
     });
   }
 
-  return { apply, addControls, updateRow, sync, wire, isOpen: () => isOverlayOpen(dom.ovBackdrop) || isOverlayOpen(dom.ovListBackdrop), closeTop };
+  const exportJson = () => exportOverridesJson(state.overrides, state.group);
+  const importJson = (jsonString) => {
+    const res = importOverridesJson(state.overrides, jsonString, state.group);
+    if (res.ok) {
+      save(res.overrides);
+      renderAll();
+    }
+    return res;
+  };
+
+  const controller = {
+    apply,
+    addControls,
+    updateRow,
+    sync,
+    wire,
+    isOpen: () => isOverlayOpen(dom.ovBackdrop) || isOverlayOpen(dom.ovListBackdrop),
+    closeTop,
+    exportJson,
+    importJson,
+  };
+
+  if (typeof window !== 'undefined') window.UnicOverrides = controller;
+  return controller;
 }

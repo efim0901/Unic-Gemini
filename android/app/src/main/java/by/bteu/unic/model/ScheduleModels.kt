@@ -172,6 +172,23 @@ data class PersonalOverride(
     val fields: OverrideFields = OverrideFields(),
 )
 
+@Serializable
+data class PortableOverridesPayload(
+    val format: String = "unic-overrides-v1",
+    val version: Int = 1,
+    val exportedAt: Long = 0L,
+    val group: String? = null,
+    val items: List<PersonalOverride> = emptyList(),
+)
+
+data class OverrideImportResult(
+    val success: Boolean,
+    val overrides: List<PersonalOverride>,
+    val importedCount: Int,
+    val skippedCount: Int,
+    val error: String? = null,
+)
+
 enum class LessonTone { LECTURE, PRACTICE, INFO, EXAM }
 
 enum class SessionFilter(val label: String) {

@@ -38,9 +38,20 @@ test('native schedule endpoint returns the complete schedule without Telegram au
   const response = await worker.fetch(request('/api/native/schedule'), makeEnv());
   assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /public/);
+  const etag = response.headers.get('etag');
+  assert.ok(etag, 'ETag должен присутствовать в заголовках');
   const body = await response.json();
   assert.equal(body.meta.total_groups, schedule.meta.total_groups);
   assert.equal(body.groups && Object.keys(body.groups).length, Object.keys(schedule.groups).length);
+
+  const conditional = await worker.fetch(
+    new Request('https://bot.example/api/native/schedule', {
+      headers: { 'if-none-match': etag },
+    }),
+    makeEnv(),
+  );
+  assert.equal(conditional.status, 304);
+  assert.equal(await conditional.text(), '');
 });
 
 test('native schedule endpoint is read-only', async () => {

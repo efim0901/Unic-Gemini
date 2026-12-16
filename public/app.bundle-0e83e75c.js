@@ -1,4 +1,4 @@
-/* build-src-hash: d05946b9dd4ac0fc · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
+/* build-src-hash: 393a319208f3a859 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
 /* Мелкие полифилы для старых Android WebView (Chrome < 73). Подмешиваются в public/app.bundle.js при сборке. */
 (function () {
   var A = Array.prototype;
@@ -1123,6 +1123,64 @@
   function countForGroup(overrides, group) {
     return ((overrides == null ? void 0 : overrides.items) || []).filter((item) => item.group === group).length;
   }
+  var PORTABLE_OVERRIDES_FORMAT = "unic-overrides-v1";
+  function exportOverridesJson(overrides, group = null) {
+    const clean = sanitizeOverrides(overrides);
+    const items = group ? clean.items.filter((it) => it.group === group) : clean.items;
+    return JSON.stringify({
+      format: PORTABLE_OVERRIDES_FORMAT,
+      version: OVERRIDES_VERSION,
+      exportedAt: Date.now(),
+      group: group || null,
+      items
+    }, null, 2);
+  }
+  function importOverridesJson(existingOverrides, jsonString, targetGroup = null) {
+    if (typeof jsonString !== "string" || !jsonString.trim()) {
+      return { ok: false, error: "Пустой файл или текст" };
+    }
+    let payload;
+    try {
+      payload = JSON.parse(jsonString);
+    } catch (e) {
+      return { ok: false, error: "Некорректный JSON" };
+    }
+    if (!payload || typeof payload !== "object") {
+      return { ok: false, error: "Неверная структура данных" };
+    }
+    const rawItems = Array.isArray(payload.items) ? payload.items : [];
+    if (!rawItems.length) {
+      return { ok: false, error: "В файле нет записей для импорта" };
+    }
+    const current = sanitizeOverrides(existingOverrides);
+    let importedCount = 0;
+    let skippedCount = 0;
+    let next = __spreadProps(__spreadValues({}, current), { items: [...current.items] });
+    for (const raw of rawItems) {
+      const item = sanitizeItem(raw);
+      if (!item) {
+        skippedCount += 1;
+        continue;
+      }
+      if (targetGroup && item.group !== targetGroup) {
+        skippedCount += 1;
+        continue;
+      }
+      if (next.items.length >= MAX_ITEMS && !next.items.some((it) => it.id === item.id)) {
+        skippedCount += 1;
+        continue;
+      }
+      next = upsertOverride(next, item);
+      importedCount += 1;
+    }
+    next.updatedAt = Date.now();
+    return {
+      ok: true,
+      overrides: sanitizeOverrides(next),
+      importedCount,
+      skippedCount
+    };
+  }
 
   // public/overrides-ui.js
   var DAY_LABELS = ["", "по понедельникам", "по вторникам", "по средам", "по четвергам", "по пятницам", "по субботам", "по воскресеньям"];
@@ -1459,7 +1517,28 @@
         if (event.key === "Escape" && closeTop()) event.preventDefault();
       });
     }
-    return { apply, addControls, updateRow, sync, wire, isOpen: () => isOverlayOpen2(dom2.ovBackdrop) || isOverlayOpen2(dom2.ovListBackdrop), closeTop };
+    const exportJson = () => exportOverridesJson(state2.overrides, state2.group);
+    const importJson = (jsonString) => {
+      const res = importOverridesJson(state2.overrides, jsonString, state2.group);
+      if (res.ok) {
+        save(res.overrides);
+        renderAll2();
+      }
+      return res;
+    };
+    const controller = {
+      apply,
+      addControls,
+      updateRow,
+      sync,
+      wire,
+      isOpen: () => isOverlayOpen2(dom2.ovBackdrop) || isOverlayOpen2(dom2.ovListBackdrop),
+      closeTop,
+      exportJson,
+      importJson
+    };
+    if (typeof window !== "undefined") window.UnicOverrides = controller;
+    return controller;
   }
 
   // public/app.js

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import by.bteu.unic.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -53,6 +54,7 @@ class UnicRepository(private val context: Context) {
         val HOLIDAY_COLLAPSED_DAY = stringPreferencesKey("holiday_collapsed_day")
         val OVERRIDES = stringPreferencesKey("overrides")
         val UNICS = stringPreferencesKey("found_unics")
+        val SCHEDULE_ETAG = stringPreferencesKey("schedule_etag")
     }
 
     val prefsFlow: Flow<UserPrefsSnapshot> = context.dataStore.data.map { prefs ->
@@ -115,17 +117,26 @@ class UnicRepository(private val context: Context) {
     ): Result<ScheduleData> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = baseUrl.trimEnd('/')
+            val cachedEtag = runCatching { context.dataStore.data.firstOrNull()?.get(Keys.SCHEDULE_ETAG) }.getOrNull()
             val conn = (URL("$cleanBase/api/native/schedule").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8000
                 readTimeout = 15000
                 setRequestProperty("Accept", "application/json")
+                if (!cachedEtag.isNullOrBlank()) {
+                    setRequestProperty("If-None-Match", cachedEtag)
+                }
             }
             val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                conn.disconnect()
+                return@runCatching loadSchedule()
+            }
             if (code !in 200..299) {
                 conn.disconnect()
                 error("HTTP $code")
             }
+            val newEtag = conn.getHeaderField("ETag")
             val length = conn.contentLengthLong
             if (length > 10 * 1024 * 1024) {
                 conn.disconnect()
@@ -144,6 +155,11 @@ class UnicRepository(private val context: Context) {
                 cacheFile.renameTo(bakFile)
             }
             tmpFile.renameTo(cacheFile)
+            if (!newEtag.isNullOrBlank()) {
+                runCatching {
+                    context.dataStore.edit { p -> p[Keys.SCHEDULE_ETAG] = newEtag }
+                }
+            }
             parsed
         }
     }

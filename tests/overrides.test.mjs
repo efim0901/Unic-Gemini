@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyOverrides, cleanFields, emptyOverrides, lessonKey, localOverridesStorageKey,
-  removeOverride, sanitizeItem, sanitizeOverrides, upsertOverride,
+  applyOverrides, cleanFields, emptyOverrides, exportOverridesJson, importOverridesJson,
+  lessonKey, localOverridesStorageKey, removeOverride, sanitizeItem, sanitizeOverrides, upsertOverride,
 } from '../public/overrides.js';
 
 const lesson = { pair: 2, start: '10:50', end: '12:25', subject: 'Математический анализ', type: 'Практика', room: '1-13', teacher: 'Преподаватель' };
@@ -78,3 +78,27 @@ test('повреждённые записи не проходят проверк
   assert.equal(sanitizeItem(change({ id: '<script>' })), null);
   assert.equal(sanitizeOverrides({ items: [change(), change()] }).items.length, 1);
 });
+
+test('экспорт и импорт переносимого JSON сохраняют структуру и фильтруют группу', () => {
+  const overrides = { items: [sanitizeItem(change()), sanitizeItem(change({ id: 'diff123', group: 'Э-21' }))] };
+  const allJson = exportOverridesJson(overrides);
+  const parsedAll = JSON.parse(allJson);
+  assert.equal(parsedAll.format, 'unic-overrides-v1');
+  assert.equal(parsedAll.items.length, 2);
+
+  const groupJson = exportOverridesJson(overrides, 'Р-11');
+  const parsedGroup = JSON.parse(groupJson);
+  assert.equal(parsedGroup.group, 'Р-11');
+  assert.equal(parsedGroup.items.length, 1);
+
+  const imported = importOverridesJson(emptyOverrides(), groupJson, 'Р-11');
+  assert.equal(imported.ok, true);
+  assert.equal(imported.importedCount, 1);
+  assert.equal(imported.overrides.items[0].id, 'abc123xy');
+
+  // Ошибки формата и пустой JSON
+  assert.equal(importOverridesJson(emptyOverrides(), '').ok, false);
+  assert.equal(importOverridesJson(emptyOverrides(), 'bad json').ok, false);
+  assert.equal(importOverridesJson(emptyOverrides(), '{"items": []}').ok, false);
+});
+

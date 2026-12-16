@@ -241,3 +241,72 @@ export function clearGroupOverrides(overrides, group) {
 export function countForGroup(overrides, group) {
   return (overrides?.items || []).filter((item) => item.group === group).length;
 }
+
+export const PORTABLE_OVERRIDES_FORMAT = 'unic-overrides-v1';
+
+/** Экспорт правок в переносимый JSON-формат (для резервной копии, переноса в Android или обмена). */
+export function exportOverridesJson(overrides, group = null) {
+  const clean = sanitizeOverrides(overrides);
+  const items = group ? clean.items.filter((it) => it.group === group) : clean.items;
+  return JSON.stringify({
+    format: PORTABLE_OVERRIDES_FORMAT,
+    version: OVERRIDES_VERSION,
+    exportedAt: Date.now(),
+    group: group || null,
+    items,
+  }, null, 2);
+}
+
+/**
+ * Импорт правок из переносимого JSON-формата.
+ * Валидирует каждый элемент, дедуплицирует и соблюдает лимит MAX_ITEMS.
+ */
+export function importOverridesJson(existingOverrides, jsonString, targetGroup = null) {
+  if (typeof jsonString !== 'string' || !jsonString.trim()) {
+    return { ok: false, error: 'Пустой файл или текст' };
+  }
+  let payload;
+  try {
+    payload = JSON.parse(jsonString);
+  } catch {
+    return { ok: false, error: 'Некорректный JSON' };
+  }
+  if (!payload || typeof payload !== 'object') {
+    return { ok: false, error: 'Неверная структура данных' };
+  }
+  const rawItems = Array.isArray(payload.items) ? payload.items : [];
+  if (!rawItems.length) {
+    return { ok: false, error: 'В файле нет записей для импорта' };
+  }
+
+  const current = sanitizeOverrides(existingOverrides);
+  let importedCount = 0;
+  let skippedCount = 0;
+  let next = { ...current, items: [...current.items] };
+
+  for (const raw of rawItems) {
+    const item = sanitizeItem(raw);
+    if (!item) {
+      skippedCount += 1;
+      continue;
+    }
+    if (targetGroup && item.group !== targetGroup) {
+      skippedCount += 1;
+      continue;
+    }
+    if (next.items.length >= MAX_ITEMS && !next.items.some((it) => it.id === item.id)) {
+      skippedCount += 1;
+      continue;
+    }
+    next = upsertOverride(next, item);
+    importedCount += 1;
+  }
+
+  next.updatedAt = Date.now();
+  return {
+    ok: true,
+    overrides: sanitizeOverrides(next),
+    importedCount,
+    skippedCount,
+  };
+}

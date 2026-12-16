@@ -302,7 +302,29 @@ async function apiNativeSchedule(request, env) {
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
   const { data, error } = await withData(request, env);
   if (error) return error;
-  return json(data, 200, 'public, max-age=300, stale-while-revalidate=600');
+
+  const rawUpdated = String(data.meta?.updated_at || 'unknown');
+  const etag = `W/"${rawUpdated.replace(/\s+/g, '_')}"`;
+  const headers = {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'public, max-age=300, stale-while-revalidate=600',
+    'etag': etag,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  };
+
+  const ifNoneMatch = request.headers.get('if-none-match');
+  if (ifNoneMatch) {
+    const tokens = ifNoneMatch.split(',').map((t) => t.trim());
+    if (tokens.includes(etag) || tokens.includes(`"${rawUpdated.replace(/\s+/g, '_')}"`) || tokens.includes(`"${rawUpdated}"`) || tokens.includes('*')) {
+      return new Response(null, { status: 304, headers });
+    }
+  }
+
+  return new Response(JSON.stringify(data), {
+    status: 200,
+    headers,
+  });
 }
 
 /** Обратная связь из нативного приложения: без Telegram, но с дневным лимитом по хешу IP. */
