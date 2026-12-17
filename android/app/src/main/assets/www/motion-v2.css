@@ -1,0 +1,370 @@
+/* UNIC motion system v2 — быстрее, тише и дешевле для Android WebView.
+ *
+ * Что изменилось относительно v1:
+ *  1. Экраны больше не анимируют размытие (filter). В v1 с fill-mode: both на .screen навсегда оставался
+ *     filter со значением blur(0) — это делает экран «backdrop root», и стеклянные панели (.panel, backdrop-filter)
+ *     переставали размывать фон под собой. Теперь fill-mode: backwards — после анимации на экране
+ *     не остаётся ни filter, ни transform.
+ *  2. Переход экрана 260 мс вместо 460 мс, каскад секций короче (макс. 90 мс вместо 220 мс),
+ *     карточки — не более 6 шагов задержки. Полная сборка экрана ≈ 0,6 с вместо ≈ 1 с.
+ *  3. Обновление по таймеру (раз в 30 с) больше не перезапускает каскад карточек звонков и
+ *     «заполнение» шкалы: контейнер помечается .is-quiet (см. app.js).
+ *  4. Смена дня анимируется по направлению: «вперёд» — карточки въезжают справа, «назад» — слева.
+ *  5. Шторки и календарь закрываются анимацией (класс .is-closing из app.js), а не исчезают мгновенно.
+ *  6. Постоянный «эмбиент» body::after больше не анимируется бесконечно — статичное свечение.
+ *  7. Строки списков (.row) при нажатии подсвечивают фон, а не сжимаются внутри панели.
+ */
+:root {
+  --motion-out: cubic-bezier(.2,.8,.2,1);
+  --motion-spring: cubic-bezier(.3,1.25,.5,1);
+  --motion-fast: 160ms;
+  --motion-base: 260ms;
+}
+
+/* Статичное свечение: глубина без постоянной перерисовки слоя размером больше экрана. */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .30;
+  background:
+    radial-gradient(ellipse at 18% 22%, rgba(64,112,226,.20), transparent 34%),
+    radial-gradient(ellipse at 82% 68%, rgba(74,164,166,.12), transparent 35%),
+    radial-gradient(ellipse at 48% 96%, rgba(126,91,190,.08), transparent 32%);
+}
+
+/* ── Экраны ── */
+.screen.enter-right { animation: motionScreenRight var(--motion-base) var(--motion-out) backwards; }
+.screen.enter-left { animation: motionScreenLeft var(--motion-base) var(--motion-out) backwards; }
+.screen.enter-up { animation: motionScreenUp var(--motion-base) var(--motion-out) backwards; }
+@keyframes motionScreenRight {
+  from { opacity: 0; transform: translate3d(20px,0,0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes motionScreenLeft {
+  from { opacity: 0; transform: translate3d(-20px,0,0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes motionScreenUp {
+  from { opacity: 0; transform: translate3d(0,14px,0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Короткий каскад только для первых секций: шапка → дата → контент. Остальное приходит вместе. */
+.screen.enter-right > :not(.tabbar-spacer):not([hidden]),
+.screen.enter-left > :not(.tabbar-spacer):not([hidden]),
+.screen.enter-up > :not(.tabbar-spacer):not([hidden]) {
+  animation: motionSectionIn var(--motion-base) var(--motion-out) backwards;
+}
+/* :not() повторён, чтобы специфичность задержек была выше правила с shorthand animation выше. */
+.screen.enter-right > :not(.tabbar-spacer):not([hidden]):nth-child(2),
+.screen.enter-left > :not(.tabbar-spacer):not([hidden]):nth-child(2),
+.screen.enter-up > :not(.tabbar-spacer):not([hidden]):nth-child(2) { animation-delay: 30ms; }
+.screen.enter-right > :not(.tabbar-spacer):not([hidden]):nth-child(3),
+.screen.enter-left > :not(.tabbar-spacer):not([hidden]):nth-child(3),
+.screen.enter-up > :not(.tabbar-spacer):not([hidden]):nth-child(3) { animation-delay: 60ms; }
+.screen.enter-right > :not(.tabbar-spacer):not([hidden]):nth-child(n+4),
+.screen.enter-left > :not(.tabbar-spacer):not([hidden]):nth-child(n+4),
+.screen.enter-up > :not(.tabbar-spacer):not([hidden]):nth-child(n+4) { animation-delay: 90ms; }
+@keyframes motionSectionIn {
+  from { opacity: 0; transform: translate3d(0,8px,0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Экран зачётов: только прозрачность — и у экрана, и у его секций (старые Android WebView). */
+#screen-exams.enter-right,
+#screen-exams.enter-left,
+#screen-exams.enter-up { animation: motionExamsFade .2s ease-out backwards; }
+#screen-exams.enter-right > *,
+#screen-exams.enter-left > *,
+#screen-exams.enter-up > * { animation: none; }
+/* и карточки событий тоже без transform: в Android WebView список зачётов иначе мигал */
+#screen-exams .lesson { animation: none; }
+@keyframes motionExamsFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── Карточки ── */
+.lesson,
+.call {
+  animation: motionCardRise .32s var(--motion-out) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+  /* не дольше 6 шагов: седьмая пара не должна ждать полсекунды (старые WebView возьмут строку выше) */
+  animation-delay: calc(min(var(--i, 0), 6) * 35ms);
+}
+@keyframes motionCardRise {
+  from { opacity: 0; transform: translate3d(0,10px,0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Смена дня кнопками / «Сегодня» / «Завтра» / календарём — движение по направлению времени. */
+#scheduleBody[data-dir="next"] .lesson { animation-name: motionCardNext; }
+#scheduleBody[data-dir="prev"] .lesson { animation-name: motionCardPrev; }
+#scheduleBody[data-dir] .lesson { animation-duration: .26s; }
+@keyframes motionCardNext {
+  from { opacity: 0; transform: translate3d(18px,0,0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes motionCardPrev {
+  from { opacity: 0; transform: translate3d(-18px,0,0); }
+  to { opacity: 1; transform: none; }
+}
+#scheduleBody[data-dir] > .empty { animation: motionCardRise .26s var(--motion-out) backwards; }
+/* Неделя листается свайпом целиком — дни въезжают с той же стороны */
+#scheduleBody[data-dir="next"] > .week-day { animation-name: motionCardNext; }
+#scheduleBody[data-dir="prev"] > .week-day { animation-name: motionCardPrev; }
+
+/* Свайп по расписанию: список следует за пальцем, при отмене мягко возвращается */
+#scheduleBody.is-dragging { will-change: transform; }
+#scheduleBody.is-settling { transition: transform .2s var(--motion-out), opacity .2s ease; }
+
+/* Неделя: дни появляются вместе с короткой задержкой, карточки внутри дня — без своего каскада,
+   иначе на экране одновременно запускается 30+ анимаций. */
+.week-day { animation: motionSectionIn .3s var(--motion-out) backwards; }
+.week-day:nth-child(2) { animation-delay: 30ms; }
+.week-day:nth-child(3) { animation-delay: 60ms; }
+.week-day:nth-child(n+4) { animation-delay: 90ms; }
+.week-day .lesson { animation: none; }
+
+/* Обновление по таймеру: элементы пересобираются, но не должны «въезжать» заново. */
+.is-quiet .call,
+.is-quiet .tl-seg,
+.is-quiet .live-card { animation: none !important; }
+
+/* ── Отклик на касание ── */
+.button, .quick-chip, .theme-mode, .tile, .icon-button,
+.group-pill, .date-title, .calendar-month-button, .calendar-day,
+.topic-chip, .chip, .faculty-card, .segmented-item {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--motion-fast) var(--motion-out),
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow .22s ease;
+}
+.button:active, .quick-chip:active, .theme-mode:active, .tile:active,
+.group-pill:active, .date-title:active, .topic-chip:active,
+.chip:active, .faculty-card:active { transform: scale(.97); }
+.tabbar-item { -webkit-tap-highlight-color: transparent; transition: color .2s ease, transform var(--motion-fast) var(--motion-out); }
+.tabbar-item:active { transform: scale(.94); }
+.icon-button:active, .calendar-month-button:active, .calendar-day:active { transform: scale(.92); }
+.button-primary:active { filter: brightness(1.08); }
+.button-primary:disabled:active { transform: none; filter: none; }
+
+/* Строка внутри панели не сжимается — подсвечивается фон, как в системных списках iOS/Android. */
+.row { transition: background-color .12s ease; }
+.row:active { transform: none; background: var(--surface-strong); }
+
+@media (hover:hover) and (pointer:fine) {
+  .tile:hover, .theme-mode:hover, .quick-chip:hover { border-color: var(--border-strong); }
+  .row:hover { background: var(--surface-soft); }
+  .lesson:hover, .call:hover { border-color: var(--border-strong); }
+}
+
+/* ── Нижняя навигация ── */
+.tabbar-item.is-active .icon { animation: motionTabPop .28s var(--motion-spring) both; }
+@keyframes motionTabPop {
+  0% { transform: scale(.86); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1.06); }
+}
+/* Первую позицию «пилюля» получает без анимации (класс is-ready ставит app.js). */
+.tabbar-glider { transition: opacity .2s ease; }
+.tabbar-glider.is-ready {
+  transition:
+    transform .36s var(--motion-spring),
+    width .36s var(--motion-spring),
+    opacity .2s ease;
+}
+
+/* ── Шкала дня ── */
+.tl-seg { transform-origin: left center; animation: motionTimelineFill .36s var(--motion-out) backwards; }
+.tl-seg:nth-child(n+2) { animation-delay: 20ms; }
+.tl-seg:nth-child(n+4) { animation-delay: 40ms; }
+.tl-seg:nth-child(n+7) { animation-delay: 60ms; }
+@keyframes motionTimelineFill {
+  from { opacity: .3; transform: scaleX(.5); }
+  to { opacity: 1; transform: none; }
+}
+.live-card { animation: motionSectionIn .26s var(--motion-out) backwards; }
+.live-dot { position: relative; animation: none; box-shadow: none; }
+/* Пульс «идёт пара» — кольцо на transform/opacity (видеокарта), а не box-shadow (перерисовка каждый кадр). */
+.live-dot::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%;
+  background: rgba(61, 220, 132, .55);
+  animation: motionLivePulse 2s ease-out infinite;
+}
+@keyframes motionLivePulse {
+  0% { transform: scale(1); opacity: .8; }
+  70%, 100% { transform: scale(3); opacity: 0; }
+}
+
+/* ── Шторки и календарь: открытие и закрытие ── */
+.sheet-backdrop.is-closing,
+.calendar-backdrop.is-closing { animation: motionFadeOut .2s ease-in both; pointer-events: none; }
+.sheet-backdrop.is-closing .sheet,
+.calendar-backdrop.is-closing .calendar-sheet { animation: motionSheetDown .2s cubic-bezier(.4,0,1,1) both; }
+@keyframes motionFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes motionSheetDown { from { transform: none; } to { transform: translate3d(0,48px,0); opacity: .4; } }
+
+/* Ответ FAQ раскрывается мягко (без смены высоты — она в WebView дорогая). */
+.faq-item.is-open .faq-a { animation: motionSectionIn .22s var(--motion-out) backwards; }
+
+/* ── Сезонный слой: исправления анимаций ── */
+/* text-shadow не действует на SVG-иконку — блеск снежинки делаем через drop-shadow. */
+/* filter не ускоряется видеокартой: бесконечный блеск заставлял пересчитывать стили каждый кадр.
+ * Теперь снежинка вспыхивает дважды после появления баннера и затихает. */
+html.holiday-season .holiday-banner .holiday-ornament .icon { animation: motionOrnamentShine 6s ease-in-out 1s 2; }
+@keyframes motionOrnamentShine {
+  0%, 80%, 100% { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+  88% { filter: drop-shadow(0 0 9px rgba(255,246,214,.95)); }
+}
+/* Фоновый снег: бесшовный цикл — сдвиг ровно на высоту тайла, без «прыжка» и пустой полосы сверху. */
+/* Рисунок слоя (тайл 240px, top: -240px) задан в winter-edition-v8.css; здесь только движение. */
+/* steps(240): слой сдвигается на 1 px четыре раза в секунду вместо субпиксельного сдвига 60 раз в секунду.
+ * На такой скорости разницы не видно, а размытая панель вкладок над снегом перестаёт перерисовываться каждый кадр. */
+html.holiday-season body::after { animation: motionWinterDrift 60s steps(240) infinite; }
+@keyframes motionWinterDrift {
+  from { transform: translate3d(0,0,0); }
+  to { transform: translate3d(0,240px,0); }
+}
+
+/* ── Юники ── */
+.easter-egg-toast {
+  padding-top: 30px;
+  overflow: visible;
+  border-color: rgba(130,166,255,.38);
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(104,145,255,.22), transparent 64%),
+    rgba(13,20,34,.96);
+}
+.easter-egg-toast::before {
+  content: "✦  СЕКРЕТ ОТКРЫТ  ✦";
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  color: #a9c2ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-shadow: 0 0 14px rgba(123,162,255,.58);
+}
+.easter-egg-toast::after {
+  content: "✧";
+  position: absolute;
+  top: -17px;
+  right: 17px;
+  color: #e8d39b;
+  font-size: 26px;
+  text-shadow: 0 0 18px rgba(232,211,155,.9);
+  animation: motionEggStar .7s var(--motion-spring) both;
+}
+.easter-egg-toast.is-visible { animation: motionEggToast .42s var(--motion-spring) both; }
+@keyframes motionEggToast {
+  0% { opacity: 0; transform: translate3d(0,20px,0) scale(.92); }
+  70% { opacity: 1; transform: translate3d(0,-3px,0) scale(1.01); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes motionEggStar {
+  0% { opacity: 0; transform: rotate(-35deg) scale(.2); }
+  60% { opacity: 1; transform: rotate(14deg) scale(1.2); }
+  100% { opacity: 1; transform: none; }
+}
+.easter-egg-counter.is-celebrating { animation: motionCounterCelebrate .6s var(--motion-spring) both; }
+@keyframes motionCounterCelebrate {
+  0% { transform: scale(.97); box-shadow: 0 0 0 0 rgba(109,151,255,0); }
+  55% { transform: scale(1.02); box-shadow: 0 0 0 7px rgba(109,151,255,.10); }
+  100% { transform: none; box-shadow: 0 0 0 0 rgba(109,151,255,0); }
+}
+/* Иконка счётчика больше не дёргается бесконечно — только в момент находки. */
+.easter-egg-counter.is-celebrating .easter-egg-counter-icon { animation: motionCounterIcon .6s ease-in-out both; }
+@keyframes motionCounterIcon {
+  0%, 100% { transform: none; }
+  35% { transform: rotate(12deg) scale(1.14); }
+  70% { transform: rotate(-8deg) scale(1.06); }
+}
+.easter-egg-progress span { transition: width .6s var(--motion-out); }
+
+.easter-egg-burst {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+}
+.easter-egg-burst::before {
+  content: "";
+  position: absolute;
+  /* точка касания (--x/--y ставит newyear-v7.js), иначе — центр экрана */
+  top: var(--y, 50%);
+  left: var(--x, 50%);
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: rgba(151,184,255,.45);
+  box-shadow: 0 0 45px 18px rgba(112,155,255,.20);
+  animation: motionEggFlash .6s ease-out both;
+}
+.easter-egg-burst i {
+  position: absolute;
+  top: var(--y, 50%);
+  left: var(--x, 50%);
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 2px;
+  background: #b6ccff;
+  box-shadow: 0 0 12px rgba(145,180,255,.85);
+  animation: motionEggParticle .8s cubic-bezier(.12,.72,.18,1) var(--delay,0ms) both;
+}
+.easter-egg-burst i:nth-child(3n) { width: 5px; height: 5px; border-radius: 50%; background: #f0d99f; box-shadow: 0 0 12px rgba(240,217,159,.8); }
+.easter-egg-burst i:nth-child(3n+1) { width: 4px; height: 11px; border-radius: 3px; background: #8de0d1; box-shadow: 0 0 12px rgba(141,224,209,.75); }
+@keyframes motionEggFlash {
+  0% { opacity: .9; transform: scale(.2); }
+  65% { opacity: .35; transform: scale(7); }
+  100% { opacity: 0; transform: scale(9); }
+}
+@keyframes motionEggParticle {
+  0% { opacity: 0; transform: translate3d(0,0,0) rotate(0) scale(.3); }
+  16% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx,0),var(--dy,0),0) rotate(260deg) scale(.1); }
+}
+
+/* ── Уменьшение движения ── */
+@media (prefers-reduced-motion: reduce) {
+  body::after, html.holiday-season body::after { animation: none !important; }
+  .screen.enter-right, .screen.enter-left, .screen.enter-up,
+  .screen.enter-right > *, .screen.enter-left > *, .screen.enter-up > *,
+  .lesson, .call, .week-day, .tl-seg, .live-card, .tabbar-item.is-active .icon,
+  .live-dot, .live-dot::after, .easter-egg-toast.is-visible, .easter-egg-toast::after,
+  .easter-egg-counter.is-celebrating, .easter-egg-counter-icon,
+  .easter-egg-burst::before, .easter-egg-burst i,
+  .sheet-backdrop.is-closing, .calendar-backdrop.is-closing,
+  .sheet-backdrop.is-closing .sheet, .calendar-backdrop.is-closing .calendar-sheet,
+  html.holiday-season .holiday-banner .holiday-ornament .icon {
+    animation: none !important;
+  }
+  .button, .quick-chip, .theme-mode, .tile, .row, .icon-button,
+  .group-pill, .date-title, .calendar-month-button, .calendar-day,
+  .topic-chip, .chip, .faculty-card, .segmented-item,
+  .tabbar-item, .tabbar-glider, .tabbar-glider.is-ready, .easter-egg-progress span,
+  .segmented-thumb.is-ready, #scheduleBody.is-settling, .holiday-toggle {
+    transition: none !important;
+  }
+}
+
+/* Снег в свёрнутом баннере не виден — не тратим на него кадры. */
+.holiday-banner.is-collapsed .holiday-snow i { animation-play-state: paused; }

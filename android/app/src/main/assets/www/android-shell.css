@@ -1,0 +1,50 @@
+/* Edge-to-edge отступы и плавная композиция внутри Android WebView */
+html.unic-android-shell,
+html.unic-android-shell body {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.unic-android-shell .app {
+  padding-top: calc(18px + var(--android-safe-top, env(safe-area-inset-top, 0px))) !important;
+  padding-bottom: calc(104px + var(--android-safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+}
+
+html.unic-android-shell[data-design="v2"] .app {
+  padding-top: max(14px, calc(8px + var(--android-safe-top, env(safe-area-inset-top, 0px)))) !important;
+  padding-bottom: calc(108px + var(--android-safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+}
+
+html.unic-android-shell .tabbar {
+  bottom: calc(14px + var(--android-safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+}
+
+html.unic-android-shell .sheet,
+html.unic-android-shell .calendar-sheet,
+html.unic-android-shell .ov-sheet {
+  padding-bottom: calc(22px + var(--android-safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+}
+
+html.unic-android-shell[data-design="v2"] .sheet {
+  padding-bottom: calc(20px + var(--android-safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+}
+
+html.unic-android-shell .holiday-toast,
+html.unic-android-shell #easterEggToast {
+  bottom: calc(96px + var(--android-safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+}
+
+/* Светлая заставка, если выбрана светлая тема, чтобы не было тёмной вспышки */
+html.unic-android-shell[data-effective-appearance="light"] .boot {
+  background: #f3f6fd;
+  color: #5b6885;
+}
+
+/* Изолируем перерисовку карточек при быстром скролле в Android System WebView */
+html.unic-android-shell .lesson,
+html.unic-android-shell .v21-slot,
+html.unic-android-shell .d2-slot,
+html.unic-android-shell .exam,
+html.unic-android-shell .panel {
+  contain: layout style;
+}
