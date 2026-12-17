@@ -1,6 +1,5 @@
 package by.bteu.unic.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,6 +34,7 @@ import by.bteu.unic.ui.motion.GlassCard
 import by.bteu.unic.ui.motion.GlassTier
 import by.bteu.unic.ui.motion.LivePulseDot
 import by.bteu.unic.ui.motion.ShimmerProgressBar
+import by.bteu.unic.ui.motion.liquidGlassSurface
 import by.bteu.unic.ui.theme.LocalUnicColors
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
@@ -71,8 +70,8 @@ fun CallsScreen(
     var lastSeventhTapAt by remember { mutableLongStateOf(0L) }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -91,12 +90,13 @@ fun CallsScreen(
         // Live Day Progress Overview Card
         item(key = "calls_live_overview") {
             GlassCard(
-                cornerRadius = 22.dp,
+                cornerRadius = 26.dp,
                 tier = GlassTier.CLEAR,
-                highlightBorder = tNow.current != null,
+                tintColor = if (tNow.current != null) c.live else c.accent,
+                borderColorOverride = if (tNow.current != null) c.liveBorder else null,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -248,12 +248,13 @@ fun CallsScreen(
                         Spacer(Modifier.width(10.dp))
 
                         GlassCard(
-                            cornerRadius = 20.dp,
+                            cornerRadius = 24.dp,
                             tier = GlassTier.FROSTED,
-                            highlightBorder = isLive,
+                            tintColor = if (isLive) c.live else null,
+                            borderColorOverride = if (isLive) c.liveBorder else null,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(modifier = Modifier.padding(16.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -289,10 +290,13 @@ fun CallsScreen(
                                             Column(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(c.surfaceSoft)
-                                                    .border(1.dp, if (hLive) c.liveBorder else c.border, RoundedCornerShape(12.dp))
-                                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                                    .liquidGlassSurface(
+                                                        shape = RoundedCornerShape(14.dp),
+                                                        tier = GlassTier.THIN,
+                                                        tintColor = if (hLive) c.live else null,
+                                                        borderColorOverride = if (hLive) c.liveBorder else null,
+                                                    )
+                                                    .padding(horizontal = 9.dp, vertical = 8.dp),
                                             ) {
                                                 Text(
                                                     text = "${h.n}-й час · ${h.start}–${h.end}",
@@ -333,18 +337,21 @@ fun CallsScreen(
                             cleanBreak != null -> "Перерыв $cleanBreak"
                             else -> "Перерыв ${ScheduleEngine.formatMinutes(gapMin)}"
                         }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isBig) c.goldSoft else c.surfaceThin,
-                            border = BorderStroke(1.dp, if (isBig) c.goldBorder else c.border),
+                        Box(
                             modifier = Modifier
                                 .padding(start = if (isClassic) 0.dp else 60.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .liquidGlassSurface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    tier = GlassTier.THIN,
+                                    tintColor = if (isBig) c.gold else null,
+                                    borderColorOverride = if (isBig) c.goldBorder else null,
+                                ),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp, horizontal = 12.dp),
                             ) {
                                 if (isBig) {
                                     Icon(

@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Floating Native Glass TabBar with smooth edge-fade scrim
+                    // Floating Native Glass TabBar with light translucent edge fade
                     AnimatedVisibility(
                         visible = !showPicker && state.subScreen == null,
                         enter = slideInVertically(spring(dampingRatio = 0.82f)) { it } + fadeIn(),
@@ -250,8 +250,8 @@ class MainActivity : ComponentActivity() {
                                 .background(
                                     Brush.verticalGradient(
                                         0f to Color.Transparent,
-                                        0.45f to c.bg.copy(alpha = 0.78f),
-                                        1f to c.bg,
+                                        0.60f to c.bg.copy(alpha = 0.34f),
+                                        1f to c.bg.copy(alpha = 0.68f),
                                     )
                                 ),
                         ) {
@@ -276,17 +276,17 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .statusBarsPadding()
-                            .padding(top = 12.dp, start = 16.dp, end = 16.dp),
+                            .padding(top = 14.dp, start = 18.dp, end = 18.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
-                            color = c.surfaceStrong,
-                            border = BorderStroke(1.dp, if (state.toastIsUnic) c.goldBorder else c.borderStrong),
-                            shadowElevation = 14.dp,
+                            color = c.surfaceStrong.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, if (state.toastIsUnic) c.goldBorder else c.glassFrostedBorder),
+                            shadowElevation = 18.dp,
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
                             ) {
                                 if (state.toastIsUnic) {
                                     Text(

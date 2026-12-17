@@ -1,7 +1,8 @@
 package by.bteu.unic.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,7 @@ import by.bteu.unic.ui.components.ScreenHeroStage
 import by.bteu.unic.ui.motion.GlassCard
 import by.bteu.unic.ui.motion.GlassTier
 import by.bteu.unic.ui.motion.bounceClick
+import by.bteu.unic.ui.motion.liquidGlassSurface
 import by.bteu.unic.ui.theme.LocalUnicColors
 import kotlinx.coroutines.launch
 
@@ -44,7 +47,7 @@ fun FeedbackScreen(
     var errorText by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
@@ -93,8 +96,8 @@ fun FeedbackScreen(
                     }
                 }
             } else {
-                GlassCard(cornerRadius = 24.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                GlassCard(cornerRadius = 26.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(20.dp)) {
                         Text("Тема обращения", color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(10.dp))
 
@@ -106,18 +109,24 @@ fun FeedbackScreen(
                             ScheduleEngine.FEEDBACK_TOPICS.forEach { (id, label) ->
                                 val selected = id == topic
                                 val chipShape = RoundedCornerShape(14.dp)
-                                Surface(
-                                    shape = chipShape,
-                                    color = if (selected) c.accentSoft else c.surfaceSoft,
-                                    border = BorderStroke(1.dp, if (selected) c.accentBorder else c.border),
-                                    modifier = Modifier.clip(chipShape).bounceClick { topic = id },
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .heightIn(min = 42.dp)
+                                        .bounceClick { topic = id }
+                                        .liquidGlassSurface(
+                                            shape = chipShape,
+                                            tier = GlassTier.THIN,
+                                            tintColor = if (selected) c.accent else null,
+                                            borderColorOverride = if (selected) c.accentBorder else null,
+                                        ),
                                 ) {
                                     Text(
                                         text = label,
                                         color = if (selected) c.accentStrong else c.text,
                                         fontSize = 12.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                     )
                                 }
                             }
@@ -196,36 +205,42 @@ fun FeedbackScreen(
 
                         Spacer(Modifier.height(18.dp))
 
-                        Button(
-                            onClick = {
-                                val clean = text.trim()
-                                if (clean.length < 5) {
-                                    errorText = "Напишите хотя бы 5 символов"
-                                    return@Button
-                                }
-                                sending = true
-                                errorText = null
-                                scope.launch {
-                                    val res = onSubmit(topic, clean, if (wantReply) contact.trim().ifBlank { null } else null)
-                                    sending = false
-                                    res.onSuccess {
-                                        sentOk = true
-                                    }.onFailure { err ->
-                                        errorText = "Не удалось отправить: ${err.message ?: "проверьте подключение к интернету"}"
+                        val btnShape = RoundedCornerShape(20.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .bounceClick(enabled = !sending, pressedScale = 0.97f) {
+                                    val clean = text.trim()
+                                    if (clean.length < 5) {
+                                        errorText = "Напишите хотя бы 5 символов"
+                                        return@bounceClick
+                                    }
+                                    sending = true
+                                    errorText = null
+                                    scope.launch {
+                                        val res = onSubmit(topic, clean, if (wantReply) contact.trim().ifBlank { null } else null)
+                                        sending = false
+                                        res.onSuccess {
+                                            sentOk = true
+                                        }.onFailure { err ->
+                                            errorText = "Не удалось отправить: ${err.message ?: "проверьте подключение к интернету"}"
+                                        }
                                     }
                                 }
-                            },
-                            enabled = !sending,
-                            shape = RoundedCornerShape(18.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                                .clip(btnShape)
+                                .background(Brush.horizontalGradient(listOf(c.accent, c.deep)))
+                                .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.accentBorder)), btnShape),
                         ) {
                             if (sending) {
                                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                             } else {
-                                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Отправить отзыв", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Отправить отзыв", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }

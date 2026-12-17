@@ -38,6 +38,7 @@ import by.bteu.unic.ui.components.TonePill
 import by.bteu.unic.ui.motion.GlassCard
 import by.bteu.unic.ui.motion.GlassSegmentedControl
 import by.bteu.unic.ui.motion.GlassTier
+import by.bteu.unic.ui.motion.liquidGlassSurface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import by.bteu.unic.ui.ClockState
 import by.bteu.unic.ui.theme.LocalUnicColors
@@ -71,8 +72,8 @@ fun SessionScreen(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
@@ -132,15 +133,22 @@ fun SessionScreen(
                 val currentMonth = ScheduleEngine.formatMonthTitle(d.year, d.monthValue)
                 val showMonthHeader = currentMonth != prevMonth
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (showMonthHeader) {
-                        Text(
-                            text = currentMonth,
-                            color = c.muted,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .liquidGlassSurface(shape = RoundedCornerShape(999.dp), tier = GlassTier.THIN)
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = currentMonth.uppercase(),
+                                color = c.muted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp,
+                            )
+                        }
                     }
                     if (isClassic) {
                         ClassicExamCard(item = item, todayIso = todayIso, onTeacherClick = onTeacherClick)
@@ -174,8 +182,9 @@ private fun V2ExamRowCard(
     val until = ScheduleEngine.untilLabel(item.date, todayIso)
 
     GlassCard(
-        cornerRadius = 22.dp,
+        cornerRadius = 24.dp,
         tier = GlassTier.FROSTED,
+        tintColor = if (isNext) c.accent else null,
         goldBorder = isNext,
         highlightBorder = !isNext && isExam,
         modifier = Modifier
@@ -184,12 +193,16 @@ private fun V2ExamRowCard(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
             // Left vertical date badge column (.x2-date)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(52.dp),
+                modifier = Modifier
+                    .width(58.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isNext) c.goldSoft else c.accentStrong.copy(alpha = if (c.isLight) 0.08f else 0.12f))
+                    .padding(vertical = 10.dp),
             ) {
                 Text(
                     text = d.dayOfMonth.toString(),
@@ -212,13 +225,7 @@ private fun V2ExamRowCard(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .width(1.dp)
-                    .height(64.dp)
-                    .background(c.borderStrong),
-            )
+            Spacer(Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(

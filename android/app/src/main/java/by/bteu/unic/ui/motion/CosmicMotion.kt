@@ -2,7 +2,6 @@ package by.bteu.unic.ui.motion
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,7 +18,6 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +29,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -112,14 +111,39 @@ fun CosmicAmbientBackground(
         label = "pulse",
     )
 
-    val orbAlpha = if (c.isLight) 0.24f else 0.34f
-    val planeFill = c.accentStrong.copy(alpha = if (c.isLight) 0.055f else 0.042f)
-    val planeStroke = c.borderStrong.copy(alpha = if (c.isLight) 0.16f else 0.12f)
+    val orbAlpha = if (c.isLight) 0.22f else 0.34f
+    val topDomeAlpha = if (c.isLight) 0.17f else 0.29f
+    val planeBrush = remember(c.isLight, c.accent, c.accentStrong, c.surface) {
+        Brush.linearGradient(
+            colors = if (c.isLight) {
+                listOf(Color.White.copy(alpha = 0.62f), c.accent.copy(alpha = 0.05f))
+            } else {
+                listOf(c.accentStrong.copy(alpha = 0.08f), c.surface.copy(alpha = 0.02f))
+            },
+        )
+    }
+    val planeStroke = if (c.isLight) Color.White.copy(alpha = 0.72f) else c.accentStrong.copy(alpha = 0.14f)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(c.bg),
+            .background(c.bg)
+            .drawWithCache {
+                val center = Offset(size.width * 0.50f, -size.height * 0.06f)
+                val radius = size.width * 0.96f
+                val domeBrush = Brush.radialGradient(
+                    colors = listOf(
+                        c.accent.copy(alpha = topDomeAlpha),
+                        c.deep.copy(alpha = topDomeAlpha * 0.55f),
+                        Color.Transparent,
+                    ),
+                    center = center,
+                    radius = radius,
+                )
+                onDrawBehind {
+                    drawCircle(brush = domeBrush, radius = radius, center = center)
+                }
+            },
     ) {
         // Cached Orb 1 — top-right accent glow
         Spacer(
@@ -134,8 +158,8 @@ fun CosmicAmbientBackground(
                     scaleY = pulse
                 }
                 .drawWithCache {
-                    val center = Offset(size.width * 0.84f, size.height * 0.14f)
-                    val radius = size.width * 0.72f
+                    val center = Offset(size.width * 0.84f, size.height * 0.12f)
+                    val radius = size.width * 0.74f
                     val brush = Brush.radialGradient(
                         colors = listOf(c.accent.copy(alpha = orbAlpha), Color.Transparent),
                         center = center,
@@ -158,10 +182,10 @@ fun CosmicAmbientBackground(
                     translationY = cos(drift * 0.8f) * h * 0.035f
                 }
                 .drawWithCache {
-                    val center = Offset(size.width * 0.12f, size.height * 0.48f)
-                    val radius = size.width * 0.62f
+                    val center = Offset(size.width * 0.10f, size.height * 0.46f)
+                    val radius = size.width * 0.64f
                     val brush = Brush.radialGradient(
-                        colors = listOf(c.teal.copy(alpha = orbAlpha * 0.72f), Color.Transparent),
+                        colors = listOf(c.teal.copy(alpha = orbAlpha * 0.74f), Color.Transparent),
                         center = center,
                         radius = radius,
                     )
@@ -183,9 +207,9 @@ fun CosmicAmbientBackground(
                 }
                 .drawWithCache {
                     val center = Offset(size.width * 0.76f, size.height * 0.84f)
-                    val radius = size.width * 0.56f
+                    val radius = size.width * 0.58f
                     val brush = Brush.radialGradient(
-                        colors = listOf(c.gold.copy(alpha = orbAlpha * 0.45f), Color.Transparent),
+                        colors = listOf(c.gold.copy(alpha = orbAlpha * 0.48f), Color.Transparent),
                         center = center,
                         radius = radius,
                     )
@@ -195,31 +219,32 @@ fun CosmicAmbientBackground(
                 }
         )
 
-        // Floating Spatial Glass Plane 1 (top-right)
+        // Floating Spatial Glass Plane 1 (top-right rotated glass shard)
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = 84.dp, y = 132.dp)
-                .size(width = 190.dp, height = 280.dp)
+                .offset(x = 80.dp, y = 138.dp)
+                .size(width = 210.dp, height = 300.dp)
                 .graphicsLayer {
                     rotationZ = 16f + sin(drift) * 2.2f
                 }
-                .clip(RoundedCornerShape(42.dp))
-                .background(planeFill)
-                .border(1.dp, planeStroke, RoundedCornerShape(42.dp)),
+                .clip(RoundedCornerShape(40.dp))
+                .background(planeBrush)
+                .border(1.dp, planeStroke, RoundedCornerShape(40.dp)),
         )
 
-        // Floating Spatial Glass Plane 2 (bottom-left)
+        // Floating Spatial Glass Plane 2 (bottom-left rotated glass shard)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .offset(x = (-78).dp, y = 64.dp)
-                .size(width = 172.dp, height = 230.dp)
+                .offset(x = (-76).dp, y = 52.dp)
+                .size(width = 188.dp, height = 250.dp)
                 .graphicsLayer {
                     rotationZ = -14f + cos(drift) * 2.0f
                 }
-                .clip(RoundedCornerShape(38.dp))
-                .background(planeFill),
+                .clip(RoundedCornerShape(36.dp))
+                .background(planeBrush)
+                .border(1.dp, planeStroke.copy(alpha = planeStroke.alpha * 0.75f), RoundedCornerShape(36.dp)),
         )
     }
 }
@@ -287,6 +312,22 @@ fun SpatialHeroArt(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .drawWithCache {
+                val glowCenter = Offset(size.width * 0.46f, size.height * 0.46f)
+                val glowRadius = size.minDimension * 0.54f
+                val glowBrush = Brush.radialGradient(
+                    colors = listOf(
+                        c.accentStrong.copy(alpha = if (c.isLight) 0.14f else 0.20f),
+                        c.accent.copy(alpha = if (c.isLight) 0.04f else 0.07f),
+                        Color.Transparent,
+                    ),
+                    center = glowCenter,
+                    radius = glowRadius,
+                )
+                onDrawBehind {
+                    drawCircle(brush = glowBrush, radius = glowRadius, center = glowCenter)
+                }
+            }
             .then(
                 if (interactive) {
                     Modifier
@@ -382,7 +423,115 @@ fun SpatialHeroArt(
 }
 
 /**
- * 3-уровневый Liquid Glass (Clear / Frosted / Thin) с верхним спекулярным бликом и пружинным нажатием.
+ * Модификатор многослойного Liquid Glass (150°/155° диагональный градиент + спекулярный блик + контур),
+ * повторяющий .glass-clear / .glass-frosted / .glass-thin из Mini App.
+ */
+@Composable
+fun Modifier.liquidGlassSurface(
+    shape: Shape = RoundedCornerShape(24.dp),
+    tier: GlassTier = GlassTier.FROSTED,
+    highlightBorder: Boolean = false,
+    goldBorder: Boolean = false,
+    tintColor: Color? = null,
+    borderColorOverride: Color? = null,
+): Modifier {
+    val c = LocalUnicColors.current
+    val borderBrush = when {
+        borderColorOverride != null -> Brush.verticalGradient(listOf(c.specularTop, borderColorOverride))
+        goldBorder -> Brush.verticalGradient(listOf(c.gold.copy(alpha = 0.65f), c.goldBorder))
+        highlightBorder -> Brush.verticalGradient(listOf(c.accentStrong.copy(alpha = 0.55f), c.accentBorder))
+        tier == GlassTier.CLEAR -> Brush.verticalGradient(listOf(c.specularTop, c.glassClearBorder, c.border))
+        tier == GlassTier.FROSTED -> Brush.verticalGradient(listOf(c.specularTop, c.glassFrostedBorder))
+        else -> Brush.verticalGradient(listOf(c.specularTop, c.glassThinBorder))
+    }
+
+    return this
+        .clip(shape)
+        .drawWithCache {
+            val diagonalEnd = Offset(size.width * 0.85f, size.height)
+            val fillBrush = when {
+                tintColor != null -> Brush.linearGradient(
+                    colors = if (c.isLight) {
+                        listOf(
+                            tintColor.copy(alpha = 0.13f),
+                            Color.White.copy(alpha = 0.84f),
+                            c.glassFrostedBottom,
+                        )
+                    } else {
+                        listOf(
+                            tintColor.copy(alpha = 0.17f),
+                            c.surface.copy(alpha = 0.54f),
+                            c.glassFrostedBottom,
+                        )
+                    },
+                    start = Offset.Zero,
+                    end = diagonalEnd,
+                )
+                tier == GlassTier.CLEAR -> Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to c.glassClearTop,
+                        0.46f to c.glassClearMid,
+                        1f to c.glassClearBottom,
+                    ),
+                    start = Offset.Zero,
+                    end = diagonalEnd,
+                )
+                tier == GlassTier.FROSTED -> Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to c.glassFrostedTop,
+                        0.48f to c.glassFrostedMid,
+                        1f to c.glassFrostedBottom,
+                    ),
+                    start = Offset.Zero,
+                    end = diagonalEnd,
+                )
+                else -> Brush.linearGradient(
+                    colors = listOf(
+                        c.glassThinBg,
+                        c.glassThinBg.copy(alpha = (c.glassThinBg.alpha * 0.90f)),
+                    ),
+                    start = Offset.Zero,
+                    end = diagonalEnd,
+                )
+            }
+
+            // 118° diagonal specular sheen (Mini App ::before highlight)
+            val sheenBrush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to c.specularLine,
+                    0.38f to Color.Transparent,
+                ),
+                start = Offset.Zero,
+                end = Offset(size.width * 0.72f, size.height * 0.55f),
+            )
+
+            // Subtle bottom accent refraction glow on CLEAR Hero glass
+            val bottomGlowBrush = if (tier == GlassTier.CLEAR) {
+                Brush.radialGradient(
+                    colors = listOf(
+                        (tintColor ?: c.accentStrong).copy(alpha = if (c.isLight) 0.08f else 0.14f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(size.width * 0.5f, size.height * 1.05f),
+                    radius = size.width * 0.65f,
+                )
+            } else null
+
+            onDrawBehind {
+                drawRect(brush = fillBrush)
+                if (tier != GlassTier.THIN) {
+                    drawRect(brush = sheenBrush)
+                }
+                if (bottomGlowBrush != null) {
+                    drawRect(brush = bottomGlowBrush)
+                }
+            }
+        }
+        .border(1.dp, borderBrush, shape)
+}
+
+/**
+ * 3-уровневый Liquid Glass (Clear / Frosted / Thin) с диагональным бликом, полупрозрачной глубиной и пружинным нажатием.
  */
 @Composable
 fun GlassCard(
@@ -391,37 +540,29 @@ fun GlassCard(
     tier: GlassTier = GlassTier.FROSTED,
     highlightBorder: Boolean = false,
     goldBorder: Boolean = false,
+    tintColor: Color? = null,
+    borderColorOverride: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val c = LocalUnicColors.current
     val shape = RoundedCornerShape(cornerRadius)
-    val bgColor = when (tier) {
-        GlassTier.CLEAR -> c.surfaceGlass
-        GlassTier.FROSTED -> c.surfaceFrosted
-        GlassTier.THIN -> c.surfaceThin
-    }
-    val borderBrush = when {
-        highlightBorder -> Brush.verticalGradient(listOf(c.accentStrong.copy(alpha = 0.55f), c.accentBorder))
-        goldBorder -> Brush.verticalGradient(listOf(c.gold.copy(alpha = 0.65f), c.goldBorder))
-        else -> Brush.verticalGradient(listOf(c.specularTop, c.border))
-    }
-
     val interactiveMod = if (onClick != null) {
         Modifier.bounceClick(pressedScale = 0.975f, onClick = onClick)
     } else Modifier
 
-    Surface(
+    Column(
         modifier = modifier
             .then(interactiveMod)
-            .clip(shape)
-            .border(1.dp, borderBrush, shape),
-        shape = shape,
-        color = bgColor,
-        tonalElevation = 0.dp,
-    ) {
-        Column(content = content)
-    }
+            .liquidGlassSurface(
+                shape = shape,
+                tier = tier,
+                highlightBorder = highlightBorder,
+                goldBorder = goldBorder,
+                tintColor = tintColor,
+                borderColorOverride = borderColorOverride,
+            ),
+        content = content,
+    )
 }
 
 /**
@@ -568,30 +709,47 @@ fun FloatingGlassTabBar(
     val density = LocalDensity.current
     val tabs = MainTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    val dockShape = RoundedCornerShape(36.dp)
+    val pillShape = RoundedCornerShape(30.dp)
 
     BoxWithConstraints(
         modifier = modifier
-            .widthIn(max = 368.dp)
+            .widthIn(max = 356.dp)
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 18.dp)
             .navigationBarsPadding()
-            .padding(bottom = 12.dp)
+            .padding(bottom = 14.dp)
             .shadow(
-                elevation = if (c.isLight) 16.dp else 24.dp,
-                shape = RoundedCornerShape(32.dp),
-                ambientColor = c.deep.copy(alpha = 0.55f),
-                spotColor = c.deep.copy(alpha = 0.65f),
+                elevation = if (c.isLight) 16.dp else 26.dp,
+                shape = dockShape,
+                ambientColor = c.deep.copy(alpha = if (c.isLight) 0.24f else 0.72f),
+                spotColor = c.deep.copy(alpha = if (c.isLight) 0.26f else 0.78f),
             )
-            .clip(RoundedCornerShape(32.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        c.surfaceStrong.copy(alpha = 0.98f),
-                        c.surface.copy(alpha = 0.96f),
-                    )
+            .clip(dockShape)
+            .drawWithCache {
+                val bgBrush = Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to c.glassDockTop,
+                        0.52f to c.glassDockMid,
+                        1f to c.glassDockBottom,
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(size.width * 0.7f, size.height),
                 )
-            )
-            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), RoundedCornerShape(32.dp))
+                val sheenBrush = Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to c.specularLine,
+                        0.36f to Color.Transparent,
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(size.width * 0.5f, size.height),
+                )
+                onDrawBehind {
+                    drawRect(brush = bgBrush)
+                    drawRect(brush = sheenBrush)
+                }
+            }
+            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.glassDockBorder)), dockShape)
             .padding(5.dp),
     ) {
         val itemWidth = maxWidth / tabs.size
@@ -608,21 +766,21 @@ fun FloatingGlassTabBar(
             modifier = Modifier
                 .graphicsLayer { translationX = pillOffsetPx }
                 .width(itemWidth)
-                .height(54.dp)
-                .clip(RoundedCornerShape(26.dp))
+                .height(52.dp)
+                .clip(pillShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(c.accentStrong.copy(alpha = if (c.isLight) 0.95f else 0.92f), c.accent)
+                        listOf(c.accent, c.deep)
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(26.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.34f), pillShape),
         )
 
         Row(modifier = Modifier.fillMaxWidth()) {
             tabs.forEach { tab ->
                 val isSelected = tab == selectedTab
                 val iconScale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.12f else 1f,
+                    targetValue = if (isSelected) 1.10f else 1f,
                     animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
                     label = "tabIconScale",
                 )
@@ -638,8 +796,8 @@ fun FloatingGlassTabBar(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(26.dp))
+                        .height(52.dp)
+                        .clip(pillShape)
                         .bounceClick(pressedScale = 0.94f) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(tab)
@@ -656,7 +814,7 @@ fun FloatingGlassTabBar(
                                 scaleY = iconScale
                             },
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = tab.title,
                         color = contentColor,
@@ -684,13 +842,14 @@ fun GlassSegmentedControl(
     val c = LocalUnicColors.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val pillShape = RoundedCornerShape(999.dp)
 
     BoxWithConstraints(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(c.surfaceGlass)
-            .border(1.dp, c.border, RoundedCornerShape(999.dp))
-            .padding(3.dp),
+            .clip(pillShape)
+            .background(c.glassThinBg)
+            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.glassThinBorder)), pillShape)
+            .padding(4.dp),
     ) {
         val segWidth = maxWidth / options.size.coerceAtLeast(1)
         val thumbOffsetPx by animateFloatAsState(
@@ -703,8 +862,9 @@ fun GlassSegmentedControl(
                 .graphicsLayer { translationX = thumbOffsetPx }
                 .width(segWidth)
                 .height(34.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Brush.horizontalGradient(listOf(c.accent, c.accentStrong))),
+                .clip(pillShape)
+                .background(Brush.verticalGradient(listOf(c.accent, c.deep)))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), pillShape),
         )
         Row(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { idx, label ->
@@ -714,7 +874,7 @@ fun GlassSegmentedControl(
                     modifier = Modifier
                         .weight(1f)
                         .height(34.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(pillShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

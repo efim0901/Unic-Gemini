@@ -37,6 +37,7 @@ import by.bteu.unic.domain.ScheduleEngine
 import by.bteu.unic.model.*
 import by.bteu.unic.ui.UnicUiState
 import by.bteu.unic.ui.components.ScreenHeroStage
+import by.bteu.unic.ui.components.SheetGlassContainer
 import by.bteu.unic.ui.components.TonePill
 import by.bteu.unic.ui.motion.*
 import by.bteu.unic.ui.theme.*
@@ -77,8 +78,8 @@ fun ProfileSettingsScreen(
     var lastTapMs by remember { mutableLongStateOf(0L) }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
@@ -145,27 +146,41 @@ fun ProfileSettingsScreen(
 
         // Quick Tools: Week & Calls
         item(key = "prof_quick_tools") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                GlassCard(cornerRadius = 22.dp, tier = GlassTier.FROSTED, onClick = onOpenWeek, modifier = Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                GlassCard(cornerRadius = 24.dp, tier = GlassTier.FROSTED, onClick = onOpenWeek, modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(18.dp),
                     ) {
-                        Icon(Icons.Rounded.DateRange, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .liquidGlassSurface(shape = RoundedCornerShape(13.dp), tier = GlassTier.THIN, tintColor = c.accentStrong),
+                        ) {
+                            Icon(Icons.Rounded.DateRange, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(21.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Column {
                             Text("Неделя", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text("Сетка 6 дней", color = c.muted, fontSize = 12.sp)
                         }
                     }
                 }
-                GlassCard(cornerRadius = 22.dp, tier = GlassTier.FROSTED, onClick = onOpenCalls, modifier = Modifier.weight(1f)) {
+                GlassCard(cornerRadius = 24.dp, tier = GlassTier.FROSTED, onClick = onOpenCalls, modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(18.dp),
                     ) {
-                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = c.gold, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .liquidGlassSurface(shape = RoundedCornerShape(13.dp), tier = GlassTier.THIN, tintColor = c.gold),
+                        ) {
+                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = c.gold, modifier = Modifier.size(21.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Column {
                             Text("Звонки", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text("1–7 пары", color = c.muted, fontSize = 12.sp)
@@ -177,35 +192,50 @@ fun ProfileSettingsScreen(
 
         // Design & Appearance
         item(key = "prof_design") {
-            GlassCard(cornerRadius = 24.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Оформление и дизайн", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
+            GlassCard(cornerRadius = 26.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Оформление и дизайн", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(14.dp))
 
                     Text("Вид расписания", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         DesignMode.entries.forEach { dm ->
                             val active = dm == state.prefs.designMode
+                            val optShape = RoundedCornerShape(18.dp)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(if (active) c.accentSoft else c.surfaceSoft)
-                                    .border(1.dp, if (active) c.accentBorder else c.border, RoundedCornerShape(16.dp))
                                     .bounceClick { onSetDesignMode(dm) }
-                                    .padding(12.dp),
+                                    .then(
+                                        if (active) {
+                                            Modifier
+                                                .clip(optShape)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            c.accent.copy(alpha = if (c.isLight) 0.16f else 0.28f),
+                                                            c.deep.copy(alpha = if (c.isLight) 0.10f else 0.20f),
+                                                        )
+                                                    )
+                                                )
+                                                .border(1.dp, c.accentBorder, optShape)
+                                        } else {
+                                            Modifier.liquidGlassSurface(shape = optShape, tier = GlassTier.THIN)
+                                        }
+                                    )
+                                    .padding(14.dp),
                             ) {
                                 Text(dm.title, color = if (active) c.accentStrong else c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Text(dm.subtitle, color = c.muted, fontSize = 11.sp, lineHeight = 14.sp)
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text("Тема", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     GlassSegmentedControl(
                         options = AppearanceMode.entries.map { it.label },
                         selectedIndex = AppearanceMode.entries.indexOf(state.prefs.appearanceMode),
@@ -213,7 +243,7 @@ fun ProfileSettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -234,27 +264,42 @@ fun ProfileSettingsScreen(
                     Spacer(Modifier.height(8.dp))
 
                     val curatedPalettes = ThemePaletteId.entries.filter { it != ThemePaletteId.CUSTOM }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         curatedPalettes.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                 pair.forEach { pal ->
                                     val active = state.prefs.paletteId == pal
                                     val (c1, c2, c3) = paletteSwatchColors(pal, c.isLight)
+                                    val palShape = RoundedCornerShape(18.dp)
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(if (active) c.accentSoft else c.surfaceSoft)
-                                            .border(1.dp, if (active) c.accentBorder else c.border, RoundedCornerShape(16.dp))
                                             .bounceClick { onSetPalette(pal) }
-                                            .padding(12.dp),
+                                            .then(
+                                                if (active) {
+                                                    Modifier
+                                                        .clip(palShape)
+                                                        .background(
+                                                            Brush.linearGradient(
+                                                                listOf(
+                                                                    c.accent.copy(alpha = if (c.isLight) 0.16f else 0.28f),
+                                                                    c.deep.copy(alpha = if (c.isLight) 0.10f else 0.20f),
+                                                                )
+                                                            )
+                                                        )
+                                                        .border(1.dp, c.accentBorder, palShape)
+                                                } else {
+                                                    Modifier.liquidGlassSurface(shape = palShape, tier = GlassTier.THIN)
+                                                }
+                                            )
+                                            .padding(14.dp),
                                     ) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Box(Modifier.size(12.dp).clip(CircleShape).background(c1))
-                                            Box(Modifier.size(12.dp).clip(CircleShape).background(c2))
-                                            Box(Modifier.size(12.dp).clip(CircleShape).background(c3))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Box(Modifier.size(14.dp).clip(CircleShape).background(c1).border(1.dp, c.specularTop, CircleShape))
+                                            Box(Modifier.size(14.dp).clip(CircleShape).background(c2).border(1.dp, c.specularTop, CircleShape))
+                                            Box(Modifier.size(14.dp).clip(CircleShape).background(c3).border(1.dp, c.specularTop, CircleShape))
                                         }
-                                        Spacer(Modifier.height(8.dp))
+                                        Spacer(Modifier.height(9.dp))
                                         Text(pal.label, color = if (active) c.accentStrong else c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         Text(pal.subtitle, color = c.muted, fontSize = 11.sp)
                                     }
@@ -263,20 +308,22 @@ fun ProfileSettingsScreen(
                         }
 
                         val customActive = state.prefs.paletteId == ThemePaletteId.CUSTOM
-                        val customShape = RoundedCornerShape(16.dp)
-                        Surface(
-                            shape = customShape,
-                            color = if (customActive) c.accentSoft else c.surfaceSoft,
-                            border = BorderStroke(1.dp, if (customActive) c.accentBorder else c.border),
+                        val customShape = RoundedCornerShape(18.dp)
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(customShape)
-                                .bounceClick(onClick = onOpenCustomPalette),
+                                .bounceClick(onClick = onOpenCustomPalette)
+                                .liquidGlassSurface(
+                                    shape = customShape,
+                                    tier = GlassTier.THIN,
+                                    tintColor = if (customActive) c.accent else null,
+                                    borderColorOverride = if (customActive) c.accentBorder else null,
+                                ),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Icon(Icons.Rounded.Palette, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(20.dp))
@@ -290,22 +337,38 @@ fun ProfileSettingsScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text("Сезонное оформление", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         HolidayMode.entries.forEach { hm ->
                             val active = hm == state.prefs.holidayMode
+                            val hmShape = RoundedCornerShape(18.dp)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(if (active) c.accentSoft else c.surfaceSoft)
-                                    .border(1.dp, if (active) c.accentBorder else c.border, RoundedCornerShape(16.dp))
                                     .bounceClick { onSetHolidayMode(hm) }
-                                    .padding(12.dp),
+                                    .then(
+                                        if (active) {
+                                            Modifier
+                                                .clip(hmShape)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            c.accent.copy(alpha = if (c.isLight) 0.16f else 0.28f),
+                                                            c.deep.copy(alpha = if (c.isLight) 0.10f else 0.20f),
+                                                        )
+                                                    )
+                                                )
+                                                .border(1.dp, c.accentBorder, hmShape)
+                                        } else {
+                                            Modifier.liquidGlassSurface(shape = hmShape, tier = GlassTier.THIN)
+                                        }
+                                    )
+                                    .padding(14.dp),
                             ) {
                                 Text(hm.title, color = if (active) c.accentStrong else c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
                                 Text(hm.subtitle, color = c.muted, fontSize = 11.sp, lineHeight = 14.sp)
                             }
                         }
@@ -352,12 +415,15 @@ fun ProfileSettingsScreen(
             }
         }
 
-        // FAQ Accordion
+        // FAQ Accordion (each question in Thin Glass pill card)
         item(key = "prof_faq") {
-            GlassCard(cornerRadius = 24.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Частые вопросы", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(10.dp))
+            GlassCard(cornerRadius = 26.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(18.dp),
+                ) {
+                    Text("Частые вопросы", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
                     ScheduleEngine.FAQ_ITEMS.forEachIndexed { idx, (q, a) ->
                         val open = expandedFaq == idx
                         val chev by animateFloatAsState(
@@ -365,12 +431,18 @@ fun ProfileSettingsScreen(
                             animationSpec = spring(dampingRatio = 0.72f),
                             label = "faqChev",
                         )
+                        val faqShape = RoundedCornerShape(18.dp)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .liquidGlassSurface(
+                                    shape = faqShape,
+                                    tier = GlassTier.THIN,
+                                    tintColor = if (open) c.accent else null,
+                                    borderColorOverride = if (open) c.accentBorder else null,
+                                )
                                 .clickable { expandedFaq = if (open) null else idx }
-                                .padding(vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -381,7 +453,7 @@ fun ProfileSettingsScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = c.muted,
+                                    tint = if (open) c.accentStrong else c.muted,
                                     modifier = Modifier.rotate(chev),
                                 )
                             }
@@ -394,13 +466,10 @@ fun ProfileSettingsScreen(
                                     text = a,
                                     color = c.muted,
                                     fontSize = 12.sp,
-                                    lineHeight = 17.sp,
-                                    modifier = Modifier.padding(top = 6.dp),
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.padding(top = 8.dp),
                                 )
                             }
-                        }
-                        if (idx < ScheduleEngine.FAQ_ITEMS.lastIndex) {
-                            HorizontalDivider(color = c.border)
                         }
                     }
                 }
@@ -409,15 +478,22 @@ fun ProfileSettingsScreen(
 
         // Feedback CTA
         item(key = "prof_feedback") {
-            Button(
-                onClick = onOpenFeedback,
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+            val ctaShape = RoundedCornerShape(22.dp)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .bounceClick(pressedScale = 0.97f, onClick = onOpenFeedback)
+                    .clip(ctaShape)
+                    .background(Brush.horizontalGradient(listOf(c.accent, c.deep)))
+                    .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.accentBorder)), ctaShape),
             ) {
-                Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Написать отзыв или сообщить об ошибке", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Написать отзыв или сообщить об ошибке", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
@@ -645,7 +721,14 @@ private fun SettingsRow(
             .bounceClick(pressedScale = 0.985f, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(20.dp))
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(38.dp)
+                .liquidGlassSurface(shape = RoundedCornerShape(12.dp), tier = GlassTier.THIN, tintColor = c.accentStrong),
+        ) {
+            Icon(icon, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(19.dp))
+        }
         Spacer(Modifier.width(12.dp))
         Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text(value, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -678,21 +761,32 @@ fun CustomPaletteSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = c.surface,
+        containerColor = Color.Transparent,
         contentColor = c.text,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-        ) {
-            TonePill("СВОЯ ПАЛИТРА", c.accentStrong, c.accentSoft)
-            Spacer(Modifier.height(8.dp))
-            Text("Настройка цветов HEX", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.height(12.dp))
+        SheetGlassContainer {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.borderStrong),
+                )
+                Spacer(Modifier.height(12.dp))
+                TonePill("СВОЯ ПАЛИТРА", c.accentStrong, c.accentSoft)
+                Spacer(Modifier.height(8.dp))
+                Text("Настройка цветов HEX", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(12.dp))
 
             // Live Miniature App Preview Card (theme-live-preview)
             Column(
@@ -867,7 +961,8 @@ fun CustomPaletteSheet(
                     Text("Применить", fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(14.dp))
+            }
         }
     }
 }

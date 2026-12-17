@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -51,17 +52,19 @@ fun UnicTopbarMark(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(42.dp)
-            .clip(shape)
-            .background(c.surfaceGlass)
-            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), shape)
-            .then(if (onClick != null) Modifier.bounceClick(pressedScale = 0.92f, onClick = onClick) else Modifier),
+            .size(44.dp)
+            .then(if (onClick != null) Modifier.bounceClick(pressedScale = 0.92f, onClick = onClick) else Modifier)
+            .liquidGlassSurface(
+                shape = shape,
+                tier = GlassTier.THIN,
+                tintColor = c.accentStrong,
+            ),
     ) {
         Image(
             painter = painterResource(R.drawable.art_ribbon),
             contentDescription = "UNIC",
             colorFilter = hueFilterFor(c.hueDegrees, c.hueSat),
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(27.dp),
         )
     }
 }
@@ -73,33 +76,27 @@ fun UnicBrandPill(
 ) {
     val c = LocalUnicColors.current
     val shape = RoundedCornerShape(999.dp)
-    Surface(
-        shape = shape,
-        color = c.surfaceGlass,
-        border = BorderStroke(1.dp, c.borderStrong),
-        modifier = modifier.then(
-            if (onClick != null) Modifier.clip(shape).bounceClick(onClick = onClick) else Modifier
-        ),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .then(if (onClick != null) Modifier.bounceClick(onClick = onClick) else Modifier)
+            .liquidGlassSurface(shape = shape, tier = GlassTier.THIN)
+            .padding(start = 9.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-        ) {
-            Image(
-                painter = painterResource(R.drawable.art_ribbon),
-                contentDescription = null,
-                colorFilter = hueFilterFor(c.hueDegrees, c.hueSat),
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = "UNIC",
-                color = c.text,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.sp,
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.art_ribbon),
+            contentDescription = null,
+            colorFilter = hueFilterFor(c.hueDegrees, c.hueSat),
+            modifier = Modifier.size(23.dp),
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = "UNIC",
+            color = c.text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.2.sp,
+        )
     }
 }
 
@@ -121,12 +118,52 @@ fun TonePill(
             color = toneColor,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
+            letterSpacing = 0.6.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
+}
+
+/**
+ * Стеклянный контейнер для BottomSheet в стиле Mini App (.sheet / .calendar-sheet).
+ */
+@Composable
+fun SheetGlassContainer(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalUnicColors.current
+    val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .drawWithCache {
+                val baseBrush = Brush.verticalGradient(
+                    colors = if (c.isLight) {
+                        listOf(Color.White.copy(alpha = 0.96f), c.bg.copy(alpha = 0.97f))
+                    } else {
+                        listOf(c.surface.copy(alpha = 0.95f), c.bg.copy(alpha = 0.98f))
+                    }
+                )
+                val accentGlow = Brush.radialGradient(
+                    colors = listOf(
+                        c.accent.copy(alpha = if (c.isLight) 0.14f else 0.22f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(size.width * 0.88f, size.height * 0.04f),
+                    radius = size.width * 0.68f,
+                )
+                onDrawBehind {
+                    drawRect(brush = baseBrush)
+                    drawRect(brush = accentGlow)
+                }
+            }
+            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.glassFrostedBorder)), shape),
+        content = content,
+    )
 }
 
 @Composable
@@ -141,41 +178,31 @@ fun ScreenHeroStage(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalUnicColors.current
-    val shape = RoundedCornerShape(28.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        c.accent.copy(alpha = if (c.isLight) 0.14f else 0.24f),
-                        c.surfaceGlass,
-                    )
-                )
-            )
-            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), shape)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
+    Box(modifier = modifier.fillMaxWidth()) {
+        GlassCard(
+            tier = GlassTier.CLEAR,
+            cornerRadius = 28.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .defaultMinSize(minHeight = 136.dp),
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 22.dp, top = 22.dp, bottom = 22.dp, end = 128.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(44.dp)
-                                .clip(CircleShape)
-                                .background(c.surfaceStrong)
-                                .border(1.dp, c.borderStrong, CircleShape)
-                                .bounceClick(pressedScale = 0.92f, onClick = onBack),
+                                .bounceClick(pressedScale = 0.92f, onClick = onBack)
+                                .liquidGlassSurface(shape = CircleShape, tier = GlassTier.THIN),
                         ) {
                             Icon(Icons.Rounded.ChevronLeft, contentDescription = "Назад", tint = c.text)
                         }
-                        Spacer(Modifier.width(12.dp))
                     } else if (!kicker.isNullOrBlank()) {
                         TonePill(
                             text = kicker.uppercase(),
@@ -184,28 +211,33 @@ fun ScreenHeroStage(
                         )
                     }
                 }
-                Spacer(Modifier.height(if (onBack != null) 10.dp else 8.dp))
+                Spacer(Modifier.height(if (onBack != null) 12.dp else 10.dp))
                 Text(
                     text = title,
                     color = c.text,
-                    fontSize = 24.sp,
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.5).sp,
+                    lineHeight = 29.sp,
+                    letterSpacing = (-0.6).sp,
                     modifier = if (onTitleTap != null) Modifier.clickable(onClick = onTitleTap) else Modifier,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = subtitle,
                     color = c.muted,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
                 )
             }
-            SpatialHeroArt(
-                resId = artRes,
-                modifier = Modifier.size(104.dp),
-            )
         }
+        SpatialHeroArt(
+            resId = artRes,
+            floatAmplitude = 5.dp,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .offset(x = (-2).dp)
+                .size(126.dp),
+        )
     }
 }
 
@@ -230,7 +262,7 @@ fun HolidayBannerCard(
         label = "snowSpin",
     )
 
-    val bannerShape = RoundedCornerShape(22.dp)
+    val bannerShape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -238,19 +270,19 @@ fun HolidayBannerCard(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        c.accent.copy(alpha = if (c.isLight) 0.86f else 0.74f),
                         c.deep.copy(alpha = 0.92f),
+                        c.accent.copy(alpha = if (c.isLight) 0.84f else 0.76f),
                     )
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.25f), bannerShape)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), c.accentBorder)), bannerShape)
             .clickable { if (collapsed) onToggleCollapse() },
     ) {
         if (!collapsed && (greeting.variant == "snow" || greeting.variant == "gold" || greeting.variant == "festive")) {
             HolidaySnowCanvas(modifier = Modifier.matchParentSize())
         }
 
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -372,35 +404,35 @@ fun SpatialEmptyCard(
         SpatialKind.SIGNAL -> R.drawable.art_ribbon
     }
 
-    GlassCard(tier = GlassTier.CLEAR, modifier = modifier.fillMaxWidth()) {
+    GlassCard(tier = GlassTier.CLEAR, cornerRadius = 28.dp, modifier = modifier.fillMaxWidth()) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 26.dp, vertical = 32.dp),
         ) {
             SpatialHeroArt(
                 resId = artRes,
-                modifier = Modifier.size(124.dp),
+                modifier = Modifier.size(132.dp),
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = title,
                 color = c.text,
-                fontSize = 18.sp,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = subtitle,
                 color = c.muted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
             )
             if (primaryActionText != null || secondaryActionText != null) {
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(20.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -410,6 +442,7 @@ fun SpatialEmptyCard(
                             onClick = onPrimaryAction,
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                         ) {
                             Text(primaryActionText, fontWeight = FontWeight.Bold)
                         }
@@ -418,8 +451,9 @@ fun SpatialEmptyCard(
                         OutlinedButton(
                             onClick = onSecondaryAction,
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, c.borderStrong),
+                            border = BorderStroke(1.dp, c.glassThinBorder),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             Text(secondaryActionText, fontWeight = FontWeight.SemiBold)
                         }
@@ -480,17 +514,17 @@ fun LessonSlotRow(
                 scaleX = highlightScale
                 scaleY = highlightScale
             }
-            .alpha(if (state == "done") 0.64f else 1f),
+            .alpha(if (state == "done") 0.68f else 1f),
     ) {
         // Left Time Column with Live Fluid Academic Hour Progress
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(54.dp).padding(top = 6.dp),
+            modifier = Modifier.width(56.dp).padding(top = 8.dp),
         ) {
             Text(
                 text = slot.start,
                 color = if (state == "now") c.live else c.text,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
             )
             if (hours.isNotEmpty()) {
@@ -513,7 +547,7 @@ fun LessonSlotRow(
                         Box(
                             modifier = Modifier
                                 .width(4.dp)
-                                .height(if (hours.size == 2) 24.dp else 44.dp)
+                                .height(if (hours.size == 2) 25.dp else 46.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(c.borderStrong),
                         ) {
@@ -532,16 +566,16 @@ fun LessonSlotRow(
                 Text(
                     text = slot.end,
                     color = c.muted,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                 )
             }
         }
 
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
 
         // Cards Column
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f),
         ) {
             slot.items.forEach { item ->
@@ -557,12 +591,14 @@ fun LessonSlotRow(
                 }.joinToString(" · ")
 
                 GlassCard(
-                    cornerRadius = 20.dp,
-                    tier = GlassTier.FROSTED,
-                    highlightBorder = state == "now" || item.edited || highlighted,
+                    cornerRadius = 24.dp,
+                    tier = if (state == "done") GlassTier.THIN else GlassTier.FROSTED,
+                    highlightBorder = item.edited || highlighted,
+                    tintColor = if (state == "now") c.live else null,
+                    borderColorOverride = if (state == "now") c.liveBorder else null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -582,7 +618,7 @@ fun LessonSlotRow(
                                             .background(toneColor),
                                     )
                                 }
-                                Spacer(Modifier.width(7.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = item.type ?: if (item.exam) "Зачёт" else "Пара",
                                     color = if (state == "now") c.live else toneColor,
@@ -600,7 +636,7 @@ fun LessonSlotRow(
                             if (!item.exam && item.ovKey != null) {
                                 IconButton(
                                     onClick = { onEditClick(item) },
-                                    modifier = Modifier.size(40.dp),
+                                    modifier = Modifier.size(38.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Edit,
@@ -612,13 +648,13 @@ fun LessonSlotRow(
                             }
                         }
 
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(7.dp))
                         Text(
                             text = item.subject.ifBlank { "Пара" },
                             color = c.text,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 20.sp,
+                            lineHeight = 21.sp,
                         )
 
                         val parts = remember(item.teacher) { ScheduleEngine.teacherParts(item.teacher) }
@@ -733,37 +769,27 @@ fun CustomCalendarSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = c.surface,
+        containerColor = Color.Transparent,
         contentColor = c.text,
         dragHandle = null,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            SpatialHeroArt(
-                resId = R.drawable.art_orbit,
-                interactive = false,
-                animateFloat = false,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 62.dp, top = 8.dp)
-                    .size(82.dp)
-                    .alpha(0.30f),
-            )
+        SheetGlassContainer {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .width(36.dp)
+                        .width(38.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(c.borderStrong),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
 
                 val draftDate = ScheduleEngine.fromIso(draftIso)
                 val daySchedule = remember(draftIso, groupName, langCode, overrides) {
@@ -781,10 +807,10 @@ fun CustomCalendarSheet(
                         Text(
                             text = draftDate.dayOfMonth.toString(),
                             color = c.accentStrong,
-                            fontSize = 40.sp,
+                            fontSize = 42.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(14.dp))
                         Column {
                             Text("Выбор даты", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Text(
@@ -801,16 +827,25 @@ fun CustomCalendarSheet(
                             Text(sub.trim(' ', '·'), color = c.muted, fontSize = 12.sp)
                         }
                     }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(c.surfaceStrong)
-                            .border(1.dp, c.borderStrong, CircleShape)
-                            .bounceClick(pressedScale = 0.92f, onClick = onDismiss),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = c.text, modifier = Modifier.size(18.dp))
+                        SpatialHeroArt(
+                            resId = R.drawable.art_orbit,
+                            interactive = false,
+                            animateFloat = false,
+                            modifier = Modifier.size(48.dp).alpha(0.82f),
+                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .bounceClick(pressedScale = 0.92f, onClick = onDismiss)
+                                .liquidGlassSurface(shape = CircleShape, tier = GlassTier.THIN),
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = c.text, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
 
@@ -1051,18 +1086,29 @@ fun TeacherScheduleSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = c.surface,
+        containerColor = Color.Transparent,
         contentColor = c.text,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 560.dp)
-                .navigationBarsPadding(),
-        ) {
+        SheetGlassContainer {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 12.dp)
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(c.borderStrong),
+            )
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .navigationBarsPadding(),
+            ) {
             item(key = "teacher_header") {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Image(
@@ -1161,6 +1207,7 @@ fun TeacherScheduleSheet(
                 }
             }
         }
+        }
     }
 }
 
@@ -1188,17 +1235,28 @@ fun LessonEditSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = c.surface,
+        containerColor = Color.Transparent,
         contentColor = c.text,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-        ) {
+        SheetGlassContainer {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.borderStrong),
+                )
+                Spacer(Modifier.height(12.dp))
             TonePill("ЛИЧНОЕ РАСПИСАНИЕ", c.accentStrong, c.accentSoft)
             Spacer(Modifier.height(8.dp))
             Text(
@@ -1362,6 +1420,7 @@ fun LessonEditSheet(
                 }
             }
             Spacer(Modifier.height(14.dp))
+            }
         }
     }
 }
@@ -1381,16 +1440,27 @@ fun OverridesListSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = c.surface,
+        containerColor = Color.Transparent,
         contentColor = c.text,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-        ) {
+        SheetGlassContainer {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.borderStrong),
+                )
+                Spacer(Modifier.height(12.dp))
             TonePill("ВАШИ ИЗМЕНЕНИЯ", c.accentStrong, c.accentSoft)
             Spacer(Modifier.height(8.dp))
             Text("Мои правки расписания", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
@@ -1447,6 +1517,7 @@ fun OverridesListSheet(
                 }
             }
             Spacer(Modifier.height(14.dp))
+            }
         }
     }
 }
@@ -1466,16 +1537,27 @@ fun HomeShortcutSheet(
     )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = c.surface,
+        containerColor = Color.Transparent,
         contentColor = c.text,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-        ) {
+        SheetGlassContainer {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 16.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.borderStrong),
+                )
+                Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SpatialHeroArt(
                     resId = R.drawable.art_ribbon,
@@ -1527,6 +1609,7 @@ fun HomeShortcutSheet(
                 )
             }
             Spacer(Modifier.height(10.dp))
+            }
         }
     }
 }

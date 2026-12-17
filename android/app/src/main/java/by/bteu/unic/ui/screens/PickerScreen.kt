@@ -46,6 +46,7 @@ import by.bteu.unic.ui.motion.GlassCard
 import by.bteu.unic.ui.motion.GlassTier
 import by.bteu.unic.ui.motion.SpatialHeroArt
 import by.bteu.unic.ui.motion.bounceClick
+import by.bteu.unic.ui.motion.liquidGlassSurface
 import by.bteu.unic.ui.theme.LocalUnicColors
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -90,7 +91,7 @@ fun PickerScreen(
     }
 
     val artSize by animateDpAsState(
-        targetValue = if (isSearching) 72.dp else 110.dp,
+        targetValue = if (isSearching) 74.dp else 130.dp,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
         label = "campusSize",
     )
@@ -101,8 +102,8 @@ fun PickerScreen(
     )
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -132,10 +133,8 @@ fun PickerScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(CircleShape)
-                            .background(c.surfaceGlass)
-                            .border(1.dp, c.borderStrong, CircleShape)
-                            .bounceClick(pressedScale = 0.92f, onClick = onBack),
+                            .bounceClick(pressedScale = 0.92f, onClick = onBack)
+                            .liquidGlassSurface(shape = CircleShape, tier = GlassTier.THIN),
                     ) {
                         Icon(Icons.Rounded.ChevronLeft, contentDescription = "Назад", tint = c.text)
                     }
@@ -143,60 +142,63 @@ fun PickerScreen(
             }
         }
 
-        // Campus Hero Stage
+        // Campus Hero Stage with 3D art breakout
         item(key = "picker_hero") {
-            val shape = RoundedCornerShape(28.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(c.accent.copy(alpha = if (c.isLight) 0.14f else 0.25f), c.surfaceGlass)
-                        )
-                    )
-                    .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), shape)
-                    .padding(horizontal = 20.dp, vertical = if (isSearching) 12.dp else 16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            val shape = RoundedCornerShape(30.dp)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (isSearching) 0.dp else 12.dp)
+                        .liquidGlassSurface(shape = shape, tier = GlassTier.CLEAR)
+                        .padding(
+                            start = 22.dp,
+                            end = if (isSearching) 88.dp else 132.dp,
+                            top = if (isSearching) 16.dp else 22.dp,
+                            bottom = if (isSearching) 16.dp else 22.dp,
+                        ),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         TonePill(
                             text = state.data.meta.semester.uppercase(),
                             toneColor = c.gold,
                             softColor = c.goldSoft,
                             modifier = Modifier.bounceClick(onClick = onSemesterTap),
                         )
-                        Spacer(Modifier.height(if (isSearching) 6.dp else 8.dp))
+                        Spacer(Modifier.height(if (isSearching) 6.dp else 10.dp))
                         Text(
                             text = "Расписание БТЭУ ПК",
                             color = c.text,
-                            fontSize = if (isSearching) 20.sp else 23.sp,
+                            fontSize = if (isSearching) 20.sp else 24.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.5).sp,
+                            letterSpacing = (-0.6).sp,
                         )
                         if (!isSearching) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(5.dp))
                             Text(
                                 text = "Цифровое пространство учебного кампуса",
                                 color = c.muted,
                                 fontSize = 13.sp,
+                                lineHeight = 18.sp,
                             )
                         }
                     }
-                    SpatialHeroArt(
-                        resId = R.drawable.art_campus,
-                        modifier = Modifier
-                            .size(artSize)
-                            .graphicsLayer { alpha = artAlpha },
-                    )
                 }
+                SpatialHeroArt(
+                    resId = R.drawable.art_campus,
+                    modifier = Modifier
+                        .align(if (isSearching) Alignment.CenterEnd else Alignment.TopEnd)
+                        .offset(x = 6.dp, y = if (isSearching) 0.dp else (-4).dp)
+                        .size(artSize)
+                        .graphicsLayer { alpha = artAlpha },
+                )
             }
         }
 
         // Faculty panel (equal card height via IntrinsicSize.Min)
         item(key = "picker_faculty") {
-            GlassCard(tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            GlassCard(cornerRadius = 26.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Text("Факультет", color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(10.dp))
                     Row(
@@ -207,14 +209,29 @@ fun PickerScreen(
                     ) {
                         state.data.faculties.forEach { fac ->
                             val active = fac.code == faculty?.code
+                            val facShape = RoundedCornerShape(18.dp)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(if (active) c.accentSoft else c.surfaceSoft)
-                                    .border(1.dp, if (active) c.accentBorder else c.border, RoundedCornerShape(18.dp))
                                     .bounceClick { onSelectFaculty(fac.code) }
+                                    .then(
+                                        if (active) {
+                                            Modifier
+                                                .clip(facShape)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            c.accent.copy(alpha = if (c.isLight) 0.16f else 0.28f),
+                                                            c.deep.copy(alpha = if (c.isLight) 0.10f else 0.20f),
+                                                        )
+                                                    )
+                                                )
+                                                .border(1.dp, c.accentBorder, facShape)
+                                        } else {
+                                            Modifier.liquidGlassSurface(shape = facShape, tier = GlassTier.THIN)
+                                        }
+                                    )
                                     .padding(14.dp),
                             ) {
                                 Text(
@@ -299,10 +316,10 @@ fun PickerScreen(
         } else {
             // Each course section is its own lazy item for smooth scrolling and instant filter updates
             items(courseEntries, key = { (course, _) -> "picker_course_${faculty?.code}_$course" }) { (course, groups) ->
-                GlassCard(tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                GlassCard(cornerRadius = 26.dp, tier = GlassTier.FROSTED, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("$course курс", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("$course курс", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.width(8.dp))
                             Surface(shape = RoundedCornerShape(999.dp), color = c.surfaceSoft) {
                                 Text(
@@ -314,22 +331,30 @@ fun PickerScreen(
                                 )
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         val chunked = remember(groups) { groups.chunked(4) }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             chunked.forEach { rowGroups ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     rowGroups.forEach { g ->
                                         val selected = g == state.pickerGroupCandidate
+                                        val gShape = RoundedCornerShape(15.dp)
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(44.dp)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (selected) c.accent else c.surfaceSoft)
-                                                .border(1.dp, if (selected) c.accentStrong else c.border, RoundedCornerShape(14.dp))
-                                                .clickable { onPickGroup(g) },
+                                                .height(46.dp)
+                                                .clickable { onPickGroup(g) }
+                                                .then(
+                                                    if (selected) {
+                                                        Modifier
+                                                            .clip(gShape)
+                                                            .background(Brush.verticalGradient(listOf(c.accent, c.deep)))
+                                                            .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.accentBorder)), gShape)
+                                                    } else {
+                                                        Modifier.liquidGlassSurface(shape = gShape, tier = GlassTier.THIN)
+                                                    }
+                                                ),
                                         ) {
                                             Text(
                                                 text = g,
@@ -411,17 +436,35 @@ fun PickerScreen(
         }
 
         item(key = "picker_cta") {
+            val enabled = state.pickerGroupCandidate != null
+            val ctaShape = RoundedCornerShape(22.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = onConfirm,
-                    enabled = state.pickerGroupCandidate != null,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .bounceClick(enabled = enabled, pressedScale = 0.97f, onClick = onConfirm)
+                        .clip(ctaShape)
+                        .background(
+                            if (enabled) {
+                                Brush.horizontalGradient(listOf(c.accent, c.deep))
+                            } else {
+                                Brush.horizontalGradient(listOf(c.surfaceGlass, c.surfaceGlass))
+                            }
+                        )
+                        .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, if (enabled) c.accentBorder else c.border)), ctaShape),
                 ) {
-                    Text("Показать расписание", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Показать расписание",
+                            color = if (enabled) Color.White else c.muted,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = if (enabled) Color.White else c.muted)
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(

@@ -97,11 +97,13 @@ fun ScheduleScreen(
         slots.firstOrNull()?.start?.takeIf { it.isNotBlank() }?.let { ScheduleEngine.minutesOf(it) }
     }
     val hasBeforeFirstHint = !isClassic && slots.isNotEmpty() && isToday && firstStartMin != null && nowMinutes < firstStartMin
+    val hasRailHead = !isClassic && slots.isNotEmpty()
     val slotStartOffset = (if (hasHolidayBanner) 1 else 0) +
         3 +
         (if (hasDayTimelineCard) 1 else 0) +
         (if (hasDaySteps) 1 else 0) +
         dayResult.exams.size +
+        (if (hasRailHead) 1 else 0) +
         (if (hasBeforeFirstHint) 1 else 0)
 
     // Week precomputed days
@@ -122,12 +124,12 @@ fun ScheduleScreen(
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 8.dp,
-            bottom = 112.dp,
+            start = 18.dp,
+            end = 18.dp,
+            top = 12.dp,
+            bottom = 124.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
@@ -148,7 +150,9 @@ fun ScheduleScreen(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 2.dp),
             ) {
                 if (isClassic) {
                     UnicBrandPill(onClick = onBrandTap)
@@ -157,45 +161,43 @@ fun ScheduleScreen(
                 }
 
                 val pillShape = RoundedCornerShape(999.dp)
-                Surface(
-                    shape = pillShape,
-                    color = c.surfaceGlass,
-                    border = BorderStroke(1.dp, c.borderStrong),
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
-                        .clip(pillShape)
-                        .bounceClick(onClick = onOpenPicker),
+                        .height(44.dp)
+                        .bounceClick(pressedScale = 0.96f, onClick = onOpenPicker)
+                        .liquidGlassSurface(shape = pillShape, tier = GlassTier.THIN),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     ) {
                         if (faculty != null) {
                             Text(
                                 text = faculty.displayShort,
                                 color = c.accentStrong,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                             )
-                            Text(" / ", color = c.muted, fontSize = 11.sp)
+                            Text(" / ", color = c.muted, fontSize = 12.sp)
                         }
                         Text(
                             text = groupName ?: "Выбрать",
                             color = c.text,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.width(3.dp))
+                        Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = "Сменить группу",
-                            tint = c.muted,
-                            modifier = Modifier.size(16.dp),
+                            tint = c.accentStrong,
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 }
@@ -204,7 +206,7 @@ fun ScheduleScreen(
                     options = ScheduleViewMode.entries.map { it.label },
                     selectedIndex = ScheduleViewMode.entries.indexOf(state.viewMode),
                     onSelect = { idx -> onSetViewMode(ScheduleViewMode.entries[idx]) },
-                    modifier = Modifier.width(136.dp),
+                    modifier = Modifier.width(146.dp),
                 )
             }
         }
@@ -224,17 +226,19 @@ fun ScheduleScreen(
                 )
             }
 
-            // 2. Quick Day Nav Row
+            // 2. Quick Day Nav Row (.v21-quick-nav capsule style)
             item(key = "day_nav") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    FilledTonalIconButton(
-                        onClick = { onShiftDay(-1) },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
-                        modifier = Modifier.size(44.dp),
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .bounceClick(pressedScale = 0.92f) { onShiftDay(-1) }
+                            .liquidGlassSurface(shape = CircleShape, tier = GlassTier.THIN),
                     ) {
                         Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий день", tint = c.text)
                     }
@@ -251,18 +255,17 @@ fun ScheduleScreen(
                         onClick = onJumpTomorrow,
                         modifier = Modifier.weight(1f),
                     )
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = c.surfaceGlass,
-                        border = BorderStroke(1.dp, c.border),
+                    val dateChipShape = RoundedCornerShape(999.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .height(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .bounceClick(onClick = onOpenCalendar),
+                            .bounceClick(pressedScale = 0.95f, onClick = onOpenCalendar)
+                            .liquidGlassSurface(shape = dateChipShape, tier = GlassTier.THIN),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier.padding(horizontal = 13.dp),
                         ) {
                             Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь", tint = c.accentStrong, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
@@ -270,10 +273,12 @@ fun ScheduleScreen(
                         }
                     }
 
-                    FilledTonalIconButton(
-                        onClick = { onShiftDay(1) },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceGlass),
-                        modifier = Modifier.size(44.dp),
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .bounceClick(pressedScale = 0.92f) { onShiftDay(1) }
+                            .liquidGlassSurface(shape = CircleShape, tier = GlassTier.THIN),
                     ) {
                         Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий день", tint = c.text)
                     }
@@ -363,12 +368,43 @@ fun ScheduleScreen(
                     )
                 }
             } else {
+                // V2 Rail section header (.v21-rail-head)
+                if (hasRailHead) {
+                    item(key = "v2_rail_head") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "РАСПИСАНИЕ ДНЯ",
+                                color = c.muted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                            )
+                            val firstStart = slots.firstOrNull()?.start
+                            val lastEnd = slots.lastOrNull()?.end?.takeIf { it.isNotBlank() }
+                            if (!firstStart.isNullOrBlank() && !lastEnd.isNullOrBlank()) {
+                                Text(
+                                    text = "$firstStart – $lastEnd",
+                                    color = c.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Before-first-pair hint if today and before start
                 if (hasBeforeFirstHint && firstStartMin != null) {
                     item(key = "day_before_hint") {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(start = 64.dp),
+                            modifier = Modifier.padding(start = 66.dp),
                         ) {
                             LivePulseDot(color = c.accentStrong, size = 6.dp)
                             Spacer(Modifier.width(8.dp))
@@ -444,16 +480,21 @@ fun ScheduleScreen(
 
             if (slots.isNotEmpty()) {
                 item(key = "add_custom_lesson") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(
-                            onClick = onAddCustomLesson,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, c.borderStrong),
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        val btnShape = RoundedCornerShape(20.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .bounceClick(pressedScale = 0.97f, onClick = onAddCustomLesson)
+                                .liquidGlassSurface(shape = btnShape, tier = GlassTier.THIN),
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Добавить свою пару", color = c.text, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = c.accentStrong, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Добавить свою пару", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                         Text(
                             text = "Личные изменения видны только вам",
@@ -493,8 +534,8 @@ fun ScheduleScreen(
 
             // < Date Range > Header + Legend
             item(key = "week_range_bar") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassCard(cornerRadius = 18.dp, tier = GlassTier.THIN, modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassCard(cornerRadius = 22.dp, tier = GlassTier.THIN, modifier = Modifier.fillMaxWidth()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -515,11 +556,11 @@ fun ScheduleScreen(
                         }
                     }
 
-                    // Legend (Лекция / Практика / Инфочас / Зачёт)
+                    // Legend (Лекция / Практика / Инфочас / Зачёт) in Thin Glass pills
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     ) {
                         LegendDot(c.gold, "Лекция")
                         LegendDot(c.accentStrong, "Практика")
@@ -592,23 +633,14 @@ private fun DateHeroCard(
                 )
             },
     ) {
-        val shape = RoundedCornerShape(26.dp)
+        val shape = RoundedCornerShape(30.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp)
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            c.accent.copy(alpha = if (c.isLight) 0.14f else 0.25f),
-                            c.surfaceGlass,
-                        )
-                    )
-                )
-                .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.borderStrong)), shape)
+                .padding(top = 22.dp)
+                .liquidGlassSurface(shape = shape, tier = GlassTier.CLEAR)
                 .bounceClick(pressedScale = 0.985f, onClick = onOpenCalendar)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(start = 24.dp, end = 142.dp, top = 22.dp, bottom = 22.dp),
         ) {
             AnimatedContent(
                 targetState = state.selectedDate to dayResult,
@@ -624,7 +656,7 @@ private fun DateHeroCard(
                 val rel = ScheduleEngine.relativeDayLabel(iso, today)
                 val weekdayName = ScheduleEngine.DAY_NAMES[ScheduleEngine.isoWeekday(d)] ?: ""
 
-                Column(modifier = Modifier.fillMaxWidth(0.72f)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     if (isClassic) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (isoDay.weekType != null) {
@@ -649,26 +681,27 @@ private fun DateHeroCard(
                             toneColor = if (iso == todayIso) c.live else c.teal,
                             softColor = if (iso == todayIso) c.liveSoft else c.tealSoft,
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
 
-                    // Huge editorial stacked date number (like v2 date-title)
+                    // Huge editorial stacked date number breaking with air (Mini App .date-title)
                     Text(
                         text = d.dayOfMonth.toString(),
                         color = c.text,
-                        fontSize = 42.sp,
+                        fontSize = 50.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-1.4).sp,
-                        lineHeight = 42.sp,
+                        letterSpacing = (-1.8).sp,
+                        lineHeight = 48.sp,
                     )
                     Text(
                         text = ScheduleEngine.formatMonthGenitiveCap(d),
                         color = c.text,
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
                     )
 
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -696,7 +729,7 @@ private fun DateHeroCard(
                         }
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     val summary = buildString {
                         if (isoDay.lessons.isEmpty() && isoDay.exams.isEmpty()) {
                             append("Свободный день")
@@ -722,11 +755,11 @@ private fun DateHeroCard(
 
         SpatialHeroArt(
             resId = R.drawable.art_orbit,
-            floatAmplitude = 5.dp,
+            floatAmplitude = 6.dp,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = 8.dp, top = 2.dp)
-                .size(96.dp),
+                .offset(x = 6.dp, y = (-4).dp)
+                .size(138.dp),
         )
     }
 }
@@ -775,13 +808,14 @@ private fun DaySpotlightCard(
             }
 
             GlassCard(
-                cornerRadius = 22.dp,
+                cornerRadius = 26.dp,
                 tier = GlassTier.CLEAR,
-                highlightBorder = true,
+                tintColor = c.live,
+                borderColorOverride = c.liveBorder,
                 onClick = { onJumpToSlot(currentLesson.start) },
-                modifier = Modifier.fillMaxWidth().border(1.dp, c.liveBorder, RoundedCornerShape(22.dp)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -825,35 +859,35 @@ private fun DaySpotlightCard(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = currentLesson.subject,
                         color = c.text,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!currentLesson.room.isNullOrBlank()) {
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(3.dp))
                         Text("Ауд. ${currentLesson.room}", color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     ShimmerProgressBar(
                         progress = progress,
                         fillColor = c.live,
                         trackColor = c.borderStrong,
                         height = 6.dp,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(7.dp))
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text(leftLabel, color = c.live, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         if (endStr.isNotBlank()) Text("до $endStr", color = c.muted, fontSize = 12.sp)
                     }
 
                     if (nextLesson != null) {
-                        HorizontalDivider(color = c.border, modifier = Modifier.padding(vertical = 8.dp))
+                        HorizontalDivider(color = c.border, modifier = Modifier.padding(vertical = 10.dp))
                         Text(
                             text = "Далее в ${nextLesson.start}: ${nextLesson.subject}${nextLesson.room?.let { " · ауд. $it" } ?: ""}",
                             color = c.muted,
@@ -876,13 +910,14 @@ private fun DaySpotlightCard(
             val progress = ((nowMinutes - breakStart).toFloat() / gapLen).coerceIn(0f, 1f)
 
             GlassCard(
-                cornerRadius = 22.dp,
+                cornerRadius = 26.dp,
                 tier = GlassTier.CLEAR,
+                tintColor = c.accent,
                 highlightBorder = true,
                 onClick = { onJumpToSlot(nextLesson.start) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -901,15 +936,16 @@ private fun DaySpotlightCard(
                     Text(
                         text = "Далее в ${nextLesson.start}: ${nextLesson.subject}",
                         color = c.text,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!nextLesson.room.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
                         Text("Ауд. ${nextLesson.room}", color = c.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     ShimmerProgressBar(
                         progress = progress,
                         fillColor = c.accentStrong,
@@ -925,13 +961,14 @@ private fun DaySpotlightCard(
             val left = ScheduleEngine.minutesOf(nextLesson.start) - nowMinutes
             if (left <= 180) {
                 GlassCard(
-                    cornerRadius = 22.dp,
+                    cornerRadius = 26.dp,
                     tier = GlassTier.CLEAR,
+                    tintColor = c.accent,
                     highlightBorder = true,
                     onClick = { onJumpToSlot(nextLesson.start) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(18.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -945,11 +982,11 @@ private fun DaySpotlightCard(
                             )
                             Text(nextLesson.start, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = "${nextLesson.subject}${nextLesson.room?.let { " · ауд. $it" } ?: ""}",
                             color = c.text,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -964,7 +1001,7 @@ private fun DaySpotlightCard(
             val last = pairs.last()
             val lastEnd = last.end?.takeIf { it.isNotBlank() } ?: last.start
             GlassCard(
-                cornerRadius = 20.dp,
+                cornerRadius = 24.dp,
                 tier = GlassTier.CLEAR,
                 goldBorder = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -972,7 +1009,7 @@ private fun DaySpotlightCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
                 ) {
                     Column {
                         Text(
@@ -982,7 +1019,7 @@ private fun DaySpotlightCard(
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.6.sp,
                         )
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = "На сегодня всё · ${ScheduleEngine.pairsLabel(pairs.size)} позади",
                             color = c.text,
@@ -1023,36 +1060,46 @@ private fun DayStepsRow(
             val isNext = isToday && slot.start == nextStart
             val pairNum = slot.items.firstOrNull()?.pair ?: (idx + 1)
 
-            val bg = when {
-                isNow -> c.liveSoft
-                isNext -> c.accentSoft
-                else -> c.surfaceThin
-            }
-            val borderCol = when {
-                isNow -> c.liveBorder
-                isNext -> c.accentBorder
-                else -> c.border
-            }
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = bg,
-                border = BorderStroke(1.dp, borderCol),
+            val stepShape = RoundedCornerShape(16.dp)
+            Box(
                 modifier = Modifier
                     .alpha(if (isDone) 0.56f else 1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .bounceClick(pressedScale = 0.94f) { onJumpToSlot(slot.start) },
+                    .heightIn(min = 44.dp)
+                    .bounceClick(pressedScale = 0.94f) { onJumpToSlot(slot.start) }
+                    .liquidGlassSurface(
+                        shape = stepShape,
+                        tier = GlassTier.THIN,
+                        tintColor = when {
+                            isNow -> c.live
+                            isNext -> c.accent
+                            else -> null
+                        },
+                        borderColorOverride = when {
+                            isNow -> c.liveBorder
+                            isNext -> c.accentBorder
+                            else -> null
+                        },
+                    ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
                 ) {
-                    Text(
-                        text = pairNum.toString(),
-                        color = if (isNow) c.live else c.accentStrong,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (isNow) c.liveSoft else c.accentSoft),
+                    ) {
+                        Text(
+                            text = pairNum.toString(),
+                            color = if (isNow) c.live else c.accentStrong,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
                     Text(
                         text = slot.start,
                         color = c.text,
@@ -1080,17 +1127,21 @@ private fun DayGapIndicator(
 
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.padding(start = 64.dp),
+        modifier = Modifier.padding(start = 66.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (isBig) c.goldSoft else c.surfaceThin,
-            border = BorderStroke(1.dp, if (isBig) c.goldBorder else c.border),
+        val gapShape = RoundedCornerShape(999.dp)
+        Box(
+            modifier = Modifier.liquidGlassSurface(
+                shape = gapShape,
+                tier = GlassTier.THIN,
+                tintColor = if (isBig) c.gold else null,
+                borderColorOverride = if (isBig) c.goldBorder else null,
+            ),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -1263,25 +1314,30 @@ private fun DayNavChip(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalUnicColors.current
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
-        shape = shape,
-        color = if (active) c.accentSoft else c.surfaceGlass,
-        border = BorderStroke(1.dp, if (active) c.accentBorder else c.border),
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .height(44.dp)
-            .clip(shape)
-            .bounceClick(pressedScale = 0.95f, onClick = onClick),
+            .bounceClick(pressedScale = 0.95f, onClick = onClick)
+            .then(
+                if (active) {
+                    Modifier
+                        .clip(shape)
+                        .background(Brush.verticalGradient(listOf(c.accent, c.deep)))
+                        .border(1.dp, Brush.verticalGradient(listOf(c.specularTop, c.accentBorder)), shape)
+                } else {
+                    Modifier.liquidGlassSurface(shape = shape, tier = GlassTier.THIN)
+                }
+            ),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = text,
-                color = if (active) c.accentStrong else c.text,
-                fontSize = 12.sp,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
+        Text(
+            text = text,
+            color = if (active) Color.White else c.text,
+            fontSize = 13.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -1368,9 +1424,15 @@ private fun ClassicLessonCard(
 @Composable
 private fun LegendDot(color: Color, label: String) {
     val c = LocalUnicColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .liquidGlassSurface(shape = RoundedCornerShape(999.dp), tier = GlassTier.THIN)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+    ) {
         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
-        Text(label, color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = c.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1395,13 +1457,14 @@ private fun V2WeekDayCard(
     val commonSpan = max(1, weekMaxEnd - weekMinStart)
 
     GlassCard(
-        cornerRadius = 22.dp,
+        cornerRadius = 24.dp,
         tier = GlassTier.FROSTED,
-        highlightBorder = isToday,
+        tintColor = if (isToday) c.live else null,
+        borderColorOverride = if (isToday) c.liveBorder else null,
         onClick = onOpenDay,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,

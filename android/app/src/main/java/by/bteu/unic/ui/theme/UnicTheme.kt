@@ -35,7 +35,22 @@ data class UnicColors(
     val surfaceThin: Color,
     val surfaceSoft: Color,
     val surfaceStrong: Color,
+    val glassClearTop: Color,
+    val glassClearMid: Color,
+    val glassClearBottom: Color,
+    val glassClearBorder: Color,
+    val glassFrostedTop: Color,
+    val glassFrostedMid: Color,
+    val glassFrostedBottom: Color,
+    val glassFrostedBorder: Color,
+    val glassThinBg: Color,
+    val glassThinBorder: Color,
+    val glassDockTop: Color,
+    val glassDockMid: Color,
+    val glassDockBottom: Color,
+    val glassDockBorder: Color,
     val specularTop: Color,
+    val specularLine: Color,
     val border: Color,
     val borderStrong: Color,
     val text: Color,
@@ -181,18 +196,52 @@ fun buildUnicColors(
         ThemePaletteId.AMBER -> 165f to 1.05f
     }
 
+    // Mini App cosmic-v21.css Spatial Glass materials parity (Clear / Frosted / Thin / Dock)
+    val glassClearTop = if (isLight) Color.White.copy(alpha = 0.86f) else preset.text.copy(alpha = 0.11f)
+    val glassClearMid = if (isLight) preset.accent.copy(alpha = 0.10f) else preset.accentStrong.copy(alpha = 0.055f)
+    val glassClearBottom = if (isLight) Color.White.copy(alpha = 0.66f) else preset.surface.copy(alpha = 0.30f)
+    val glassClearBorder = if (isLight) Color.White.copy(alpha = 0.92f) else preset.text.copy(alpha = 0.23f)
+
+    val glassFrostedTop = if (isLight) Color.White.copy(alpha = 0.88f) else preset.accentStrong.copy(alpha = 0.10f)
+    val glassFrostedMid = if (isLight) Color.White.copy(alpha = 0.72f) else preset.surface.copy(alpha = 0.54f)
+    val glassFrostedBottom = if (isLight) preset.bg.copy(alpha = 0.80f) else preset.bg.copy(alpha = 0.68f)
+    val glassFrostedBorder = if (isLight) deep.copy(alpha = 0.12f) else preset.accentStrong.copy(alpha = 0.19f)
+
+    val glassThinBg = if (isLight) Color.White.copy(alpha = 0.74f) else preset.surface.copy(alpha = 0.38f)
+    val glassThinBorder = if (isLight) deep.copy(alpha = 0.13f) else preset.accentStrong.copy(alpha = 0.18f)
+
+    val glassDockTop = if (isLight) Color.White.copy(alpha = 0.90f) else preset.accentStrong.copy(alpha = 0.15f)
+    val glassDockMid = if (isLight) Color.White.copy(alpha = 0.80f) else preset.surface.copy(alpha = 0.64f)
+    val glassDockBottom = if (isLight) preset.bg.copy(alpha = 0.86f) else preset.bg.copy(alpha = 0.76f)
+    val glassDockBorder = if (isLight) deep.copy(alpha = 0.14f) else preset.accentStrong.copy(alpha = 0.24f)
+
     return UnicColors(
         isLight = isLight,
         bg = preset.bg,
         surface = preset.surface,
-        surfaceGlass = preset.surface.copy(alpha = if (isLight) 0.86f else 0.72f),
-        surfaceFrosted = preset.surface.copy(alpha = if (isLight) 0.92f else 0.82f),
-        surfaceThin = preset.surface.copy(alpha = if (isLight) 0.76f else 0.62f),
-        surfaceSoft = lerp(preset.surface, preset.bg, if (isLight) 0.32f else 0.38f),
-        surfaceStrong = lerp(preset.surface, preset.text, if (isLight) 0.04f else 0.08f),
-        specularTop = Color.White.copy(alpha = if (isLight) 0.72f else 0.16f),
-        border = borderBase.copy(alpha = if (isLight) 0.12f else 0.13f),
-        borderStrong = borderBase.copy(alpha = if (isLight) 0.22f else 0.22f),
+        surfaceGlass = if (isLight) Color.White.copy(alpha = 0.76f) else preset.surface.copy(alpha = 0.42f),
+        surfaceFrosted = if (isLight) Color.White.copy(alpha = 0.84f) else preset.surface.copy(alpha = 0.58f),
+        surfaceThin = glassThinBg,
+        surfaceSoft = if (isLight) preset.bg.copy(alpha = 0.66f) else lerp(preset.surface, preset.bg, 0.32f).copy(alpha = 0.56f),
+        surfaceStrong = lerp(preset.surface, preset.text, if (isLight) 0.04f else 0.09f),
+        glassClearTop = glassClearTop,
+        glassClearMid = glassClearMid,
+        glassClearBottom = glassClearBottom,
+        glassClearBorder = glassClearBorder,
+        glassFrostedTop = glassFrostedTop,
+        glassFrostedMid = glassFrostedMid,
+        glassFrostedBottom = glassFrostedBottom,
+        glassFrostedBorder = glassFrostedBorder,
+        glassThinBg = glassThinBg,
+        glassThinBorder = glassThinBorder,
+        glassDockTop = glassDockTop,
+        glassDockMid = glassDockMid,
+        glassDockBottom = glassDockBottom,
+        glassDockBorder = glassDockBorder,
+        specularTop = Color.White.copy(alpha = if (isLight) 0.88f else 0.22f),
+        specularLine = if (isLight) Color.White.copy(alpha = 0.72f) else preset.text.copy(alpha = 0.13f),
+        border = borderBase.copy(alpha = if (isLight) 0.11f else 0.12f),
+        borderStrong = borderBase.copy(alpha = if (isLight) 0.20f else 0.21f),
         text = preset.text,
         muted = preset.muted,
         dim = dim,
@@ -228,7 +277,22 @@ private fun lerpUnicColors(a: UnicColors, b: UnicColors, fraction: Float): UnicC
         surfaceThin = lerp(a.surfaceThin, b.surfaceThin, fraction),
         surfaceSoft = lerp(a.surfaceSoft, b.surfaceSoft, fraction),
         surfaceStrong = lerp(a.surfaceStrong, b.surfaceStrong, fraction),
+        glassClearTop = lerp(a.glassClearTop, b.glassClearTop, fraction),
+        glassClearMid = lerp(a.glassClearMid, b.glassClearMid, fraction),
+        glassClearBottom = lerp(a.glassClearBottom, b.glassClearBottom, fraction),
+        glassClearBorder = lerp(a.glassClearBorder, b.glassClearBorder, fraction),
+        glassFrostedTop = lerp(a.glassFrostedTop, b.glassFrostedTop, fraction),
+        glassFrostedMid = lerp(a.glassFrostedMid, b.glassFrostedMid, fraction),
+        glassFrostedBottom = lerp(a.glassFrostedBottom, b.glassFrostedBottom, fraction),
+        glassFrostedBorder = lerp(a.glassFrostedBorder, b.glassFrostedBorder, fraction),
+        glassThinBg = lerp(a.glassThinBg, b.glassThinBg, fraction),
+        glassThinBorder = lerp(a.glassThinBorder, b.glassThinBorder, fraction),
+        glassDockTop = lerp(a.glassDockTop, b.glassDockTop, fraction),
+        glassDockMid = lerp(a.glassDockMid, b.glassDockMid, fraction),
+        glassDockBottom = lerp(a.glassDockBottom, b.glassDockBottom, fraction),
+        glassDockBorder = lerp(a.glassDockBorder, b.glassDockBorder, fraction),
         specularTop = lerp(a.specularTop, b.specularTop, fraction),
+        specularLine = lerp(a.specularLine, b.specularLine, fraction),
         border = lerp(a.border, b.border, fraction),
         borderStrong = lerp(a.borderStrong, b.borderStrong, fraction),
         text = lerp(a.text, b.text, fraction),
