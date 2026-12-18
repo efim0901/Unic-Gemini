@@ -28,6 +28,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
+import by.bteu.unic.widget.ScheduleWidgetProvider
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -47,6 +48,9 @@ class MainActivity : ComponentActivity() {
         private const val PREFS_NAME = "unic_android_shell"
         private const val PREF_SCHEDULE_ETAG = "schedule_etag"
         private const val CACHED_SCHEDULE_FILE = "schedule.json"
+        private const val PREF_WIDGET_GROUP = "widget_group_name"
+        private const val PREF_WIDGET_LANG = "widget_language"
+        private const val PREF_WIDGET_OVERRIDES = "widget_overrides_json"
         private const val BRIDGE_NAME = "AndroidUnic"
     }
 
@@ -126,6 +130,7 @@ class MainActivity : ComponentActivity() {
         if (::rootLayout.isInitialized) {
             ViewCompat.requestApplyInsets(rootLayout)
         }
+        ScheduleWidgetProvider.updateAll(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -318,6 +323,7 @@ class MainActivity : ComponentActivity() {
                                 conn.getHeaderField("ETag")?.takeIf { it.isNotBlank() }?.let { etag ->
                                     prefs.edit().putString(PREF_SCHEDULE_ETAG, etag).apply()
                                 }
+                                ScheduleWidgetProvider.updateAll(this@MainActivity)
                             }
                         }
                     }
@@ -432,6 +438,26 @@ class MainActivity : ComponentActivity() {
                     ShortcutManagerCompat.requestPinShortcut(this@MainActivity, shortcut, null)
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun saveWidgetSelection(groupName: String, languageCode: String) {
+            val cleanGroup = groupName.trim().take(24)
+            val cleanLanguage = languageCode.trim().take(32)
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putString(PREF_WIDGET_GROUP, cleanGroup)
+                .putString(PREF_WIDGET_LANG, cleanLanguage)
+                .apply()
+            runOnUiThread { ScheduleWidgetProvider.updateAll(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun saveWidgetOverrides(overridesJson: String) {
+            val safeJson = overridesJson.take(100_000)
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putString(PREF_WIDGET_OVERRIDES, safeJson)
+                .apply()
+            runOnUiThread { ScheduleWidgetProvider.updateAll(this@MainActivity) }
         }
 
         @JavascriptInterface
