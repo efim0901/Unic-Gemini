@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">UNIC · Расписание</string>
+    <string name="widget_schedule_name">Расписание UNIC</string>
+    <string name="widget_schedule_description">Текущая и следующая пара с обратным отсчётом до начала или конца занятия.</string>
 </resources>
