@@ -1,105 +1,157 @@
-/* UNIC native Android Liquid Glass treatment.
-   Rendered by the hardware-accelerated Android System WebView; widget chrome is native RemoteViews. */
-html.unic-android-shell .tabbar,
-html.unic-android-shell .sheet,
-html.unic-android-shell .calendar-sheet,
-html.unic-android-shell .ov-sheet {
-  background-color: rgba(13, 25, 45, .76) !important;
+/* UNIC Liquid Glass — Android WebView.
+   Keep the effect visible even when the device WebView has limited backdrop-filter support:
+   translucent layered fills, specular edge, inner light and depth are always rendered. */
+html.unic-android-shell[data-design="v2"] .tabbar,
+html.unic-android-shell[data-design="v2"] .sheet,
+html.unic-android-shell[data-design="v2"] .calendar-sheet,
+html.unic-android-shell[data-design="v2"] .ov-sheet,
+html.unic-android-shell[data-design="v2"] .panel,
+html.unic-android-shell[data-design="v2"] .tile,
+html.unic-android-shell[data-design="v2"] .faculty-card,
+html.unic-android-shell[data-design="v2"] .d2-slot,
+html.unic-android-shell[data-design="v2"] .w2-day:not(.is-empty),
+html.unic-android-shell[data-design="v2"] .w2-head,
+html.unic-android-shell[data-design="v2"] .v21-spot,
+html.unic-android-shell[data-design="v2"] .lesson,
+html.unic-android-shell[data-design="v2"] .call,
+html.unic-android-shell[data-design="v2"] .live-card,
+html.unic-android-shell[data-design="v2"] .date-title,
+html.unic-android-shell[data-design="v2"] .screen-hero-stage,
+html.unic-android-shell[data-design="v2"] .picker-hero-stage,
+html.unic-android-shell[data-design="v2"] .group-pill,
+html.unic-android-shell[data-design="v2"] .segmented,
+html.unic-android-shell[data-design="v2"] .quick-chip,
+html.unic-android-shell[data-design="v2"] .icon-button,
+html.unic-android-shell[data-design="v2"] .input,
+html.unic-android-shell[data-design="v2"] .textarea,
+html.unic-android-shell[data-design="v2"] .switch-row {
+  -webkit-backdrop-filter: blur(26px) saturate(185%) !important;
+  backdrop-filter: blur(26px) saturate(185%) !important;
+  background-color: rgba(15, 29, 51, .48) !important;
   background-image:
-    linear-gradient(145deg, rgba(102, 158, 232, .20), rgba(31, 55, 88, .08) 42%, rgba(5, 13, 27, .38)) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(175%);
-  backdrop-filter: blur(30px) saturate(175%);
-  border: 1px solid rgba(208, 230, 255, .22) !important;
+    linear-gradient(132deg, rgba(180, 214, 255, .20) 0%, rgba(91, 145, 211, .095) 24%, rgba(18, 38, 67, .10) 58%, rgba(4, 12, 27, .30) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.075), transparent 42%, rgba(83,139,207,.055)) !important;
+  border-color: rgba(201, 226, 255, .24) !important;
   box-shadow:
-    0 18px 48px rgba(0, 0, 0, .30),
-    0 3px 12px rgba(3, 10, 22, .28),
-    inset 0 1px 0 rgba(255, 255, 255, .25),
-    inset 0 -1px 0 rgba(131, 174, 231, .10) !important;
+    0 12px 30px rgba(0, 0, 0, .22),
+    0 2px 8px rgba(3, 10, 22, .18),
+    inset 0 1.5px 0 rgba(255, 255, 255, .27),
+    inset 1px 0 0 rgba(255, 255, 255, .075),
+    inset 0 -1px 0 rgba(119, 170, 231, .16) !important;
 }
 
-html.unic-android-shell .tabbar {
-  border-radius: 27px !important;
-}
-
-html.unic-android-shell .panel,
-html.unic-android-shell .lesson,
-html.unic-android-shell .exam,
-html.unic-android-shell .v21-slot,
-html.unic-android-shell .d2-slot {
-  background-color: rgba(18, 34, 57, .56) !important;
+/* The navigation dock and modal sheets should read as thick, floating glass. */
+html.unic-android-shell[data-design="v2"] .tabbar {
+  background-color: rgba(12, 24, 43, .64) !important;
   background-image:
-    linear-gradient(135deg, rgba(146, 190, 248, .11), rgba(36, 61, 93, .035) 48%, rgba(5, 13, 27, .15)) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(155%);
-  backdrop-filter: blur(20px) saturate(155%);
-  border-color: rgba(199, 222, 255, .14) !important;
+    linear-gradient(145deg, rgba(151, 196, 255, .28), rgba(58, 97, 151, .13) 38%, rgba(5, 13, 27, .58)) !important;
+  border: 1px solid rgba(220, 237, 255, .32) !important;
+  border-radius: 28px !important;
   box-shadow:
-    0 9px 24px rgba(0, 0, 0, .17),
-    inset 0 1px 0 rgba(255, 255, 255, .13),
-    inset 0 -1px 0 rgba(128, 171, 230, .07);
+    0 20px 48px rgba(0,0,0,.38),
+    0 4px 14px rgba(0,0,0,.22),
+    inset 0 1.5px 0 rgba(255,255,255,.34),
+    inset 0 -1px 0 rgba(117,166,226,.20) !important;
 }
 
-html.unic-android-shell .panel-label,
-html.unic-android-shell .section-title {
-  text-shadow: 0 1px 12px rgba(92, 151, 231, .16);
-}
-
-html.unic-android-shell .button,
-html.unic-android-shell .icon-button,
-html.unic-android-shell .calendar-month-button {
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
+html.unic-android-shell[data-design="v2"] .sheet,
+html.unic-android-shell[data-design="v2"] .calendar-sheet,
+html.unic-android-shell[data-design="v2"] .ov-sheet {
+  background-color: rgba(13, 27, 48, .82) !important;
+  background-image:
+    linear-gradient(145deg, rgba(138, 184, 245, .24), rgba(31, 57, 91, .16) 42%, rgba(5, 12, 25, .48)) !important;
+  border: 1px solid rgba(211, 231, 255, .28) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .16),
-    0 4px 14px rgba(0, 0, 0, .12);
+    0 24px 60px rgba(0,0,0,.42),
+    inset 0 1.5px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(115,164,224,.16) !important;
 }
 
-html.unic-android-shell .button-primary {
-  background-image: linear-gradient(135deg, rgba(120, 171, 255, .98), rgba(62, 111, 208, .94)) !important;
-  border: 1px solid rgba(226, 239, 255, .35) !important;
+/* The current lesson gets a blue crystal tint instead of a flat opaque block. */
+html.unic-android-shell[data-design="v2"] .d2-slot.is-now,
+html.unic-android-shell[data-design="v2"] .lesson.is-now,
+html.unic-android-shell[data-design="v2"] .call.is-now,
+html.unic-android-shell[data-design="v2"] .v21-spot.is-now {
+  -webkit-backdrop-filter: blur(28px) saturate(195%) !important;
+  backdrop-filter: blur(28px) saturate(195%) !important;
+  background-color: rgba(44, 91, 158, .48) !important;
+  background-image:
+    linear-gradient(135deg, rgba(190, 220, 255, .34), rgba(77, 132, 208, .18) 45%, rgba(12, 35, 75, .40)) !important;
+  border: 1px solid rgba(202, 229, 255, .42) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .32),
-    0 7px 20px rgba(48, 101, 194, .28) !important;
+    0 12px 34px rgba(30, 86, 164, .22),
+    inset 0 1.5px 0 rgba(255,255,255,.34),
+    inset 0 -1px 0 rgba(133,184,248,.22) !important;
 }
 
-html.unic-android-shell .tabbar::before,
-html.unic-android-shell .sheet::before,
-html.unic-android-shell .calendar-sheet::before,
-html.unic-android-shell .ov-sheet::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, .14),
-    rgba(202, 228, 255, .035) 28%,
-    transparent 58%,
-    rgba(91, 150, 225, .07)
-  );
-  opacity: .68;
-}
-
-html.unic-android-shell[data-effective-appearance="light"] .tabbar,
-html.unic-android-shell[data-effective-appearance="light"] .sheet,
-html.unic-android-shell[data-effective-appearance="light"] .calendar-sheet,
-html.unic-android-shell[data-effective-appearance="light"] .ov-sheet {
-  background-color: rgba(237, 245, 255, .78) !important;
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, .86), rgba(199, 219, 246, .42)) !important;
-  border-color: rgba(255, 255, 255, .82) !important;
+html.unic-android-shell[data-design="v2"] .button,
+html.unic-android-shell[data-design="v2"] .calendar-month-button,
+html.unic-android-shell[data-design="v2"] .calendar-close,
+html.unic-android-shell[data-design="v2"] .sheet-close {
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
   box-shadow:
-    0 18px 42px rgba(43, 74, 117, .15),
-    inset 0 1px 0 rgba(255, 255, 255, .92) !important;
+    inset 0 1px 0 rgba(255,255,255,.25),
+    0 5px 16px rgba(0,0,0,.18) !important;
+}
+
+html.unic-android-shell[data-design="v2"] .button-primary {
+  background-image: linear-gradient(135deg, rgba(139, 184, 255, .98), rgba(55, 105, 204, .96)) !important;
+  border: 1px solid rgba(229, 241, 255, .48) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.42),
+    0 8px 24px rgba(48,101,194,.34) !important;
+}
+
+html.unic-android-shell[data-design="v2"] .tabbar,
+html.unic-android-shell[data-design="v2"] .sheet,
+html.unic-android-shell[data-design="v2"] .calendar-sheet,
+html.unic-android-shell[data-design="v2"] .ov-sheet,
+html.unic-android-shell[data-design="v2"] .panel,
+html.unic-android-shell[data-design="v2"] .tile,
+html.unic-android-shell[data-design="v2"] .faculty-card,
+html.unic-android-shell[data-design="v2"] .d2-slot,
+html.unic-android-shell[data-design="v2"] .w2-day,
+html.unic-android-shell[data-design="v2"] .v21-spot,
+html.unic-android-shell[data-design="v2"] .lesson,
+html.unic-android-shell[data-design="v2"] .call,
+html.unic-android-shell[data-design="v2"] .live-card {
+  background-clip: padding-box;
+}
+
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .tabbar,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .sheet,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .calendar-sheet,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .ov-sheet,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .panel,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .tile,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .faculty-card,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .d2-slot,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .w2-day:not(.is-empty),
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .v21-spot,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .lesson,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .call,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .live-card {
+  background-color: rgba(232, 242, 255, .58) !important;
+  background-image:
+    linear-gradient(135deg, rgba(255,255,255,.82), rgba(190,215,247,.34) 48%, rgba(126,165,216,.16)) !important;
+  border-color: rgba(255,255,255,.76) !important;
+  box-shadow:
+    0 12px 30px rgba(43,74,117,.14),
+    inset 0 1.5px 0 rgba(255,255,255,.92),
+    inset 0 -1px 0 rgba(113,153,204,.14) !important;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html.unic-android-shell .tabbar,
-  html.unic-android-shell .sheet,
-  html.unic-android-shell .calendar-sheet,
-  html.unic-android-shell .ov-sheet,
-  html.unic-android-shell .panel,
-  html.unic-android-shell .lesson,
-  html.unic-android-shell .exam {
-    background-color: rgba(17, 31, 52, .94) !important;
+  html.unic-android-shell[data-design="v2"] .tabbar,
+  html.unic-android-shell[data-design="v2"] .sheet,
+  html.unic-android-shell[data-design="v2"] .calendar-sheet,
+  html.unic-android-shell[data-design="v2"] .ov-sheet,
+  html.unic-android-shell[data-design="v2"] .panel,
+  html.unic-android-shell[data-design="v2"] .tile,
+  html.unic-android-shell[data-design="v2"] .d2-slot,
+  html.unic-android-shell[data-design="v2"] .lesson,
+  html.unic-android-shell[data-design="v2"] .call {
+    background-color: rgba(19, 36, 61, .90) !important;
   }
 }
