@@ -821,6 +821,8 @@ object ScheduleEngine {
     }
 
     private val overridesJson = Json {
+        // Preserve the portable format marker and version in exported JSON.
+        encodeDefaults = true
         ignoreUnknownKeys = true
         isLenient = true
         prettyPrint = true
