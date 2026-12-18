@@ -43,6 +43,24 @@
     return root.AndroidUnic || null;
   }
 
+  function syncWidgetSelection(group, lang) {
+    try {
+      var b = bridge();
+      if (b && typeof b.saveWidgetSelection === 'function') {
+        b.saveWidgetSelection(String(group || ''), String(lang || ''));
+      }
+    } catch (e) {}
+  }
+
+  function syncWidgetOverrides(raw) {
+    try {
+      var b = bridge();
+      if (b && typeof b.saveWidgetOverrides === 'function') {
+        b.saveWidgetOverrides(String(raw || '{"items":[]}'));
+      }
+    } catch (e) {}
+  }
+
   function applySafeInsets(topPx, bottomPx) {
     var doc = root.document;
     if (!doc || !doc.documentElement || !doc.documentElement.style) return;
@@ -260,6 +278,7 @@
             if (body.group) lsSet(GROUP_KEY, body.group);
             if (body.lang) lsSet(LANG_KEY, body.lang);
             else lsRemove(LANG_KEY);
+            syncWidgetSelection(body.group || '', body.lang || '');
           } catch (e) {}
           return Promise.resolve(jsonResponse(200, { ok: true }));
         }
@@ -282,6 +301,7 @@
             if (putBody && putBody.overrides && typeof putBody.overrides === 'object') {
               current = putBody.overrides;
               lsSet(OVERRIDES_KEY, JSON.stringify(current));
+              syncWidgetOverrides(JSON.stringify(current));
             }
           } catch (e) {}
           return Promise.resolve(jsonResponse(200, { ok: true, overrides: current }));
@@ -319,6 +339,8 @@
   root.Telegram = root.Telegram || {};
   root.Telegram.WebApp = buildTelegramWebApp();
   installFetchShim();
+  syncWidgetSelection(lsGet(GROUP_KEY) || '', lsGet(LANG_KEY) || '');
+  syncWidgetOverrides(lsGet(OVERRIDES_KEY) || '{"items":[]}');
 
   try {
     if (typeof root.MutationObserver === 'function' && root.document && root.document.documentElement) {
