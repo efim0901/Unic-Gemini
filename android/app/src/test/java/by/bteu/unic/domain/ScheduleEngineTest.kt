@@ -5,6 +5,7 @@ import by.bteu.unic.model.LessonItem
 import by.bteu.unic.model.OverrideFields
 import by.bteu.unic.model.PersonalOverride
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
