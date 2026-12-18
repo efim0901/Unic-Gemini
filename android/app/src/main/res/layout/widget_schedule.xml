@@ -4,7 +4,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_liquid_glass_bg"
-    android:clipToOutline="true"
     android:padding="16dp">
 
     <LinearLayout
@@ -136,10 +135,11 @@
             android:layout_marginTop="11dp"
             android:orientation="vertical">
 
-            <View
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="#26D9E8FF" />
+                android:background="#3AD9E8FF"
+                android:text="" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -176,9 +176,10 @@
         </LinearLayout>
     </LinearLayout>
 
-    <View
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_gravity="top"
-        android:background="#35FFFFFF" />
+        android:background="#45FFFFFF"
+        android:text="" />
 </FrameLayout>
