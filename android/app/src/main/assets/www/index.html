@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <script src="/android-bridge.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#070A14">
+<meta name="theme-color" content="#0c1220">
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="Расписание занятий БТЭУ ПК: пары, звонки, группы ФЭУ и ФКИФ с поддержкой недель над и под чертой.">
 <meta property="og:title" content="Расписание БТЭУ ПК">
@@ -17,6 +17,7 @@
   var design = 'v2';
   var appearance = 'dark';
   var palette = 'bteu';
+  var compactDay = false;
   try {
     if (localStorage.getItem('unic.design.v1') === 'classic') design = 'classic';
     var savedApp = localStorage.getItem('unic.theme.appearance.v1');
@@ -24,6 +25,7 @@
     var savedPal = localStorage.getItem('unic.theme.palette.v1');
     if (savedPal === 'ocean') savedPal = 'teal2026';
     if (savedPal === 'custom' || ['bteu', 'teal2026', 'emerald', 'violet', 'rose', 'amber'].indexOf(savedPal) >= 0) palette = savedPal;
+    compactDay = localStorage.getItem('unic.pref.compactDay.v1') === 'true';
   } catch (e) {}
   try { ['bteu.data.v2','unic.offline.ready.v1','unic.offline.saved-at.v1','unic.offline.persistent.v1'].forEach(function (key) { localStorage.removeItem(key); }); } catch (e) {}
   var eff = appearance;
@@ -38,31 +40,32 @@
   document.documentElement.setAttribute('data-appearance', appearance);
   document.documentElement.setAttribute('data-effective-appearance', eff);
   document.documentElement.setAttribute('data-palette', palette);
+  if (compactDay) document.documentElement.setAttribute('data-compact-day', 'true');
 })();
 </script>
 <link rel="stylesheet" href="/style.css?v=unic-0.6.4-1">
 <link rel="stylesheet" href="/winter-edition-v8.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/motion-v2.css?v=2026-12-01-3">
 <link rel="stylesheet" href="/design-v2.css?v=2026-12-01-3">
-<link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-08-5">
-<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-08-9">
-<link rel="stylesheet" href="/overrides.css?v=0.7.0-2">
+<link rel="stylesheet" href="/theme-system-v1.css?v=2026-12-18-4">
+<link rel="stylesheet" href="/cosmic-v21.css?v=2026-12-18-7">
+<link rel="stylesheet" href="/overrides.css?v=0.7.1-2">
 <link rel="stylesheet" href="/android-shell.css">
-<link rel="stylesheet" href="/android-liquid-glass.css?v=1.2.2">
-<script src="/theme-system-v1.js?v=2026-12-08-4"></script>
+<link rel="stylesheet" href="/android-liquid-glass.css">
+<script src="/theme-system-v1.js?v=2026-12-18-1"></script>
 <style>
 /* стартовая заставка и экран сбоя: не зависят от style.css и работают в старых WebView (без gap/inset/var) */
-.boot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:24px;text-align:center;background:#070a14;color:#8b96b4;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-.boot-spin{width:34px;height:34px;border:3px solid rgba(139,150,180,.25);border-top-color:#6d97ff;border-radius:50%;-webkit-animation:bootspin .9s linear infinite;animation:bootspin .9s linear infinite}
+.boot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:24px;text-align:center;background:#0c1220;color:#8d9bb3;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.boot-spin{width:34px;height:34px;border:3px solid rgba(141,155,179,.22);border-top-color:#3b74d6;border-radius:50%;-webkit-animation:bootspin .9s linear infinite;animation:bootspin .9s linear infinite}
 @-webkit-keyframes bootspin{to{-webkit-transform:rotate(360deg)}}@keyframes bootspin{to{transform:rotate(360deg)}}
 @-webkit-keyframes bootfloat{0%,100%{-webkit-transform:translate3d(0,0,0)}50%{-webkit-transform:translate3d(0,-5px,0)}}
 @keyframes bootfloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-5px,0)}}
 .boot-text{margin:14px 0 0}
 .boot-form{width:108px;height:108px;margin:0 auto 12px;-webkit-animation:bootfloat 3.4s ease-in-out infinite;animation:bootfloat 3.4s ease-in-out infinite}
 .boot-form svg{width:100%;height:100%;display:block}
-.boot-err{max-width:340px}.boot-err b{display:block;margin-bottom:8px;color:#e8ecf8;font-size:19px}
+.boot-err{max-width:340px}.boot-err b{display:block;margin-bottom:8px;color:#eef2f8;font-size:19px}
 .boot-err p{margin:0 0 8px}.boot-err small{display:block;margin-bottom:16px;opacity:.7;word-break:break-word}
-.boot-err button{padding:12px 24px;border:0;border-radius:12px;background:#6d97ff;color:#fff;font-size:15px;font-weight:600}
+.boot-err button{padding:12px 24px;border:0;border-radius:12px;background:#3b74d6;color:#fff;font-size:15px;font-weight:600}
 </style>
 </head>
 <body>
@@ -248,33 +251,37 @@
       <div class="holiday-ornament" aria-hidden="true"><img class="icon holiday-crystal-3d" src="/assets/3d/winter-crystal.webp" alt="" decoding="async"></div>
       <div class="holiday-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
-    <header class="topbar">
-      <div class="topbar-left">
-        <span class="unic-topbar-mark" aria-hidden="true" title="UNIC">
-          <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
-        </span>
-        <button class="group-pill" id="groupPill" type="button">
-          <svg class="icon icon-sm"><use href="#i-grad"/></svg>
-          <span id="groupPillText">Группа</span>
-          <svg class="icon icon-sm chevron"><use href="#i-chevron-down"/></svg>
-        </button>
-      </div>
-      <div class="segmented" id="viewSwitch" role="tablist">
-        <span class="segmented-thumb" id="viewSwitchThumb" aria-hidden="true"></span>
-        <button class="segmented-item is-active" data-view="day" type="button" role="tab" aria-selected="true">День</button>
-        <button class="segmented-item" data-view="week" type="button" role="tab" aria-selected="false" tabindex="-1">Неделя</button>
-      </div>
-    </header>
+    <div class="pull-refresh" id="pullRefreshIndicator" aria-hidden="true">
+      <span class="pull-refresh-ring"></span>
+      <span class="pull-refresh-label">Обновить расписание</span>
+    </div>
+    <div class="schedule-sticky-dock" id="scheduleStickyDock">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="unic-topbar-mark" aria-hidden="true" title="UNIC">
+            <img class="unic-ribbon-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
+          </span>
+          <button class="group-pill" id="groupPill" type="button">
+            <svg class="icon icon-sm"><use href="#i-grad"/></svg>
+            <span id="groupPillText">Группа</span>
+            <svg class="icon icon-sm chevron"><use href="#i-chevron-down"/></svg>
+          </button>
+          <button class="dock-date-chip" id="dockDateChip" type="button" aria-label="Вернуться к началу дня"></button>
+        </div>
+        <div class="segmented" id="viewSwitch" role="tablist">
+          <span class="segmented-thumb" id="viewSwitchThumb" aria-hidden="true"></span>
+          <button class="segmented-item is-active" data-view="day" type="button" role="tab" aria-selected="true">День</button>
+          <button class="segmented-item" data-view="week" type="button" role="tab" aria-selected="false" tabindex="-1">Неделя</button>
+        </div>
+      </header>
 
-    <div class="datebar" id="dateNav">
-      <div class="hero-stage hero-stage-back" aria-hidden="true">
-        <img class="hero-sphere" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
-      </div>
-      <button class="date-title" id="dateTitle" type="button" aria-label="Выбрать дату в календаре">
-        <span class="hero-day-num" id="heroDayNum">—</span>
-        <span class="hero-month" id="heroMonth"></span>
-        <span class="date-main" id="dateMain">—</span>
-        <span class="date-sub" id="dateSub">—</span>
+      <button type="button" class="live-island" id="liveStatusIsland" hidden aria-live="polite">
+        <span class="live-island-main">
+          <span class="live-island-dot" aria-hidden="true"></span>
+          <span class="live-island-label" id="liveIslandLabel"></span>
+        </span>
+        <span class="live-island-meta" id="liveIslandMeta"></span>
+        <span class="live-island-track" aria-hidden="true"><span class="live-island-fill" id="liveIslandFill"></span></span>
       </button>
     </div>
 
@@ -290,6 +297,18 @@
       </button>
       <button class="icon-button quick-nav-arrow" id="nextDay" type="button" aria-label="Следующий день">
         <svg class="icon"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+
+    <div class="datebar" id="dateNav">
+      <div class="hero-stage hero-stage-back" aria-hidden="true">
+        <img class="hero-sphere" src="/assets/3d/orbit.webp" alt="" decoding="async" onerror="this.style.display='none'">
+      </div>
+      <button class="date-title" id="dateTitle" type="button" aria-label="Выбрать дату в календаре">
+        <span class="hero-day-num" id="heroDayNum">—</span>
+        <span class="hero-month" id="heroMonth"></span>
+        <span class="date-main" id="dateMain">—</span>
+        <span class="date-sub" id="dateSub">—</span>
       </button>
     </div>
 
@@ -359,6 +378,34 @@
         <img class="screen-hero-3d" src="/assets/3d/ribbon.webp" alt="" decoding="async" onerror="this.style.display='none'">
       </div>
     </div>
+    <div class="tg-profile-card" id="profileIdentityCard" hidden>
+      <div class="tg-profile-top">
+        <div class="tg-avatar" id="tgProfileAvatar" aria-hidden="true">
+          <span class="tg-avatar-initials" id="tgProfileInitials">T</span>
+          <img class="tg-avatar-img" id="tgProfilePhoto" alt="" referrerpolicy="no-referrer" hidden>
+        </div>
+        <div class="tg-profile-copy">
+          <div class="tg-profile-name-row">
+            <h2 class="tg-profile-name" id="tgProfileName">Telegram</h2>
+            <span class="tg-sync-pill" id="tgSyncBadge">Синхронизация</span>
+          </div>
+          <p class="tg-profile-username" id="tgProfileUsername" hidden></p>
+          <p class="tg-profile-meta" id="tgProfileMeta">Расписание БТЭУ ПК</p>
+        </div>
+      </div>
+      <div class="tg-profile-actions">
+        <button class="tg-stat-chip" id="tgStatGroup" type="button">
+          <span id="tgStatGroupText">Группа</span>
+        </button>
+        <button class="tg-stat-chip" id="tgStatActivity" type="button">
+          <span id="tgStatActivityText">0 правок</span>
+        </button>
+        <button class="tg-stat-chip is-primary" id="tgShareGroupBtn" type="button">
+          <svg class="icon icon-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          <span>Поделиться</span>
+        </button>
+      </div>
+    </div>
     <p class="dns-warning" hidden>⚠️ Если расписание не загружается, отключите «Частный DNS» (AdGuard, Intra, NextDNS) или VPN.</p>
     <h2 class="section-title profile-settings-title"><svg class="icon icon-sm"><use href="#i-user"/></svg>Настройки</h2>
     <div class="profile-settings-stack">
@@ -387,6 +434,50 @@
         </span>
         <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
       </button>
+      <button class="row" id="rowShareSchedule" type="button">
+        <span class="row-icon tone-blue"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
+        <span class="row-text">
+          <span class="row-title">Поделиться расписанием</span>
+          <span class="row-sub" id="profileShareSub">скопировать ссылку на свою группу</span>
+        </span>
+        <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+    <p class="tg-sync-note" id="tgSyncNote" hidden>Откройте приложение через Telegram, чтобы видеть свой профиль и синхронизировать расписание между устройствами.</p>
+    <div class="panel tg-prefs-panel">
+      <div class="theme-settings-head">
+        <div>
+          <div class="theme-settings-title">Поведение и отклик</div>
+          <p class="theme-settings-description">Плотность расписания, статус-бар и тактильный отклик.</p>
+        </div>
+      </div>
+      <div class="tg-pref-row">
+        <span class="tg-pref-copy">
+          <span class="tg-pref-title">Живой статус-бар</span>
+          <span class="tg-pref-sub">Сколько осталось до конца пары или перемены в шапке</span>
+        </span>
+        <button class="tg-switch" id="prefLiveIslandSwitch" type="button" role="switch" aria-checked="true" aria-label="Живой статус-бар">
+          <span class="tg-switch-knob"></span>
+        </button>
+      </div>
+      <div class="tg-pref-row">
+        <span class="tg-pref-copy">
+          <span class="tg-pref-title">Компактная лента дня</span>
+          <span class="tg-pref-sub">Уплотнить карточки, чтобы на экране помещалось больше пар</span>
+        </span>
+        <button class="tg-switch" id="prefCompactDaySwitch" type="button" role="switch" aria-checked="false" aria-label="Компактная лента дня">
+          <span class="tg-switch-knob"></span>
+        </button>
+      </div>
+      <div class="tg-pref-row">
+        <span class="tg-pref-copy">
+          <span class="tg-pref-title">Тактильный отклик</span>
+          <span class="tg-pref-sub">Лёгкая вибрация при переключении дней и вкладок</span>
+        </span>
+        <button class="tg-switch" id="prefHapticsSwitch" type="button" role="switch" aria-checked="true" aria-label="Тактильный отклик">
+          <span class="tg-switch-knob"></span>
+        </button>
+      </div>
     </div>
 <div class="panel theme-settings design-settings">
       <div class="theme-settings-head">
@@ -447,7 +538,7 @@
         <div class="theme-palette-grid">
           <button class="theme-palette-option is-active" type="button" data-theme-palette="bteu" aria-pressed="true">
             <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="theme-palette-copy"><strong>БТЭУ</strong><small>Сапфир</small></span>
+            <span class="theme-palette-copy"><strong>БТЭУ</strong><small>Фирменная</small></span>
             <span class="theme-palette-check" aria-hidden="true">✓</span>
           </button>
           <button class="theme-palette-option" type="button" data-theme-palette="teal2026" aria-pressed="false">
@@ -457,22 +548,22 @@
           </button>
           <button class="theme-palette-option" type="button" data-theme-palette="emerald" aria-pressed="false">
             <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="theme-palette-copy"><strong>Изумруд</strong><small>Хвойный</small></span>
+            <span class="theme-palette-copy"><strong>Хвоя</strong><small>Природный</small></span>
             <span class="theme-palette-check" aria-hidden="true">✓</span>
           </button>
           <button class="theme-palette-option" type="button" data-theme-palette="violet" aria-pressed="false">
             <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="theme-palette-copy"><strong>Лаванда</strong><small>Космос</small></span>
+            <span class="theme-palette-copy"><strong>Дымка</strong><small>Сдержанный</small></span>
             <span class="theme-palette-check" aria-hidden="true">✓</span>
           </button>
           <button class="theme-palette-option" type="button" data-theme-palette="rose" aria-pressed="false">
             <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="theme-palette-copy"><strong>Розовый кварц</strong><small>Тёплый</small></span>
+            <span class="theme-palette-copy"><strong>Терракота</strong><small>Тёплый</small></span>
             <span class="theme-palette-check" aria-hidden="true">✓</span>
           </button>
           <button class="theme-palette-option" type="button" data-theme-palette="amber" aria-pressed="false">
             <span class="theme-palette-swatches" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="theme-palette-copy"><strong>Янтарь</strong><small>Золото</small></span>
+            <span class="theme-palette-copy"><strong>Песок</strong><small>Мягкий</small></span>
             <span class="theme-palette-check" aria-hidden="true">✓</span>
           </button>
         </div>
@@ -649,10 +740,16 @@
   </section>
 
   <!-- ============ НИЖНЯЯ НАВИГАЦИЯ ============ -->
+<div class="scroll-date-pill" id="scrollDatePill" aria-hidden="true"></div>
+<div class="unic-toast" id="unicToast" role="status" aria-live="polite" hidden>
+  <span class="unic-toast-text" id="unicToastText"></span>
+  <button class="unic-toast-undo" id="unicToastUndo" type="button" hidden>Отменить</button>
+  <span class="unic-toast-track" aria-hidden="true"><span class="unic-toast-fill" id="unicToastFill"></span></span>
+</div>
 <nav class="tabbar" id="tabbar" aria-label="Основная навигация">
   <span class="tabbar-glider" id="tabbarGlider" aria-hidden="true"></span>
   <button class="tabbar-item is-active" data-target="schedule" type="button" aria-current="page" aria-controls="screen-schedule"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span class="tabbar-label">Расписание</span></button>
-  <button class="tabbar-item" data-target="exams" type="button" aria-controls="screen-exams"><svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg><span class="tabbar-label">Сессия</span></button>
+  <button class="tabbar-item" data-target="exams" type="button" aria-controls="screen-exams"><svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg><span class="tabbar-label">Сессия</span><span class="tabbar-badge" id="examsTabBadge" hidden></span></button>
   <button class="tabbar-item" data-target="profile" type="button" aria-controls="screen-profile"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tabbar-label">Настройки</span></button>
 </nav>
 
@@ -663,12 +760,19 @@
 <!-- Личные правки: сохраняются отдельно для Telegram-пользователя -->
 <div class="sheet-backdrop ov-backdrop" id="ovBackdrop" hidden>
   <section class="sheet ov-sheet" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <span class="sheet-drag-handle" aria-hidden="true"></span>
     <button class="sheet-close" id="ovClose" type="button" aria-label="Закрыть"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
     <div class="ov-sheet-kicker"><span class="pill pill-blue">ЛИЧНОЕ РАСПИСАНИЕ</span></div>
     <h2 class="sheet-title" id="ovTitle">Изменить пару</h2>
     <p class="ov-hint" id="ovHint">Эти изменения видны только вам.</p>
     <div class="ov-form">
       <label class="ov-field"><span>Предмет</span><input class="input" id="ovSubject" type="text" maxlength="120" autocomplete="off"></label>
+      <div class="ov-quick-tags" id="ovQuickTags" aria-label="Быстрые пометки">
+        <button class="ov-tag-chip" type="button" data-quick-tag="Взять ноутбук">Взять ноутбук</button>
+        <button class="ov-tag-chip" type="button" data-quick-tag="Контрольная">Контрольная</button>
+        <button class="ov-tag-chip" type="button" data-quick-tag="Важно">Важно</button>
+        <button class="ov-tag-chip" type="button" data-quick-tag="Сдать работу">Сдать работу</button>
+      </div>
       <div class="ov-row2">
         <label class="ov-field"><span>Начало</span><input class="input" id="ovStart" type="time"></label>
         <label class="ov-field"><span>Конец</span><input class="input" id="ovEnd" type="time"></label>
@@ -690,6 +794,7 @@
 </div>
 <div class="sheet-backdrop ov-backdrop" id="ovListBackdrop" hidden>
   <section class="sheet ov-sheet ov-list-sheet" role="dialog" aria-modal="true" aria-labelledby="ovListTitle">
+    <span class="sheet-drag-handle" aria-hidden="true"></span>
     <button class="sheet-close" id="ovListClose" type="button" aria-label="Закрыть"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
     <div class="ov-sheet-kicker"><span class="pill pill-blue">ВАШИ ИЗМЕНЕНИЯ</span></div>
     <h2 class="sheet-title" id="ovListTitle">Мои правки расписания</h2>
@@ -742,6 +847,7 @@
 <!-- ============ НИЖНЯЯ ШТОРКА С ПОДСКАЗКОЙ ============ -->
 <div class="sheet-backdrop" id="sheetBackdrop" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <span class="sheet-drag-handle" aria-hidden="true"></span>
     <button class="sheet-close" id="sheetClose" type="button" aria-label="Закрыть">
       <svg class="icon icon-sm"><use href="#i-close"/></svg>
     </button>
@@ -761,6 +867,7 @@
 <!-- ============ ШТОРКА: РАСПИСАНИЕ ПРЕПОДАВАТЕЛЯ ============ -->
 <div class="sheet-backdrop" id="teacherBackdrop" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="teacherTitle">
+    <span class="sheet-drag-handle" aria-hidden="true"></span>
     <button class="sheet-close" id="teacherClose" type="button" aria-label="Закрыть">
       <svg class="icon icon-sm"><use href="#i-close"/></svg>
     </button>
@@ -772,13 +879,43 @@
   </div>
 </div>
 
+<!-- ============ КОНТЕКСТНОЕ МЕНЮ ПАРЫ (как сообщение в Telegram) ============ -->
+<div class="ctx-backdrop" id="lessonCtxBackdrop" hidden>
+  <div class="ctx-stack" role="dialog" aria-modal="true" aria-labelledby="lessonCtxTitle">
+    <div class="ctx-reactions" id="lessonCtxReactions" role="group" aria-label="Быстрые метки">
+      <button class="ctx-react-btn" type="button" data-ctx-react="seen">✓ Был</button>
+      <button class="ctx-react-btn" type="button" data-ctx-react="hw">⚠ ДЗ</button>
+      <button class="ctx-react-btn" type="button" data-ctx-react="pin">📌 Важно</button>
+    </div>
+    <div class="ctx-preview">
+      <div class="ctx-preview-kicker" id="lessonCtxMeta"></div>
+      <div class="ctx-preview-title" id="lessonCtxTitle"></div>
+      <div class="ctx-preview-sub" id="lessonCtxSub"></div>
+    </div>
+    <div class="ctx-menu" role="menu">
+      <button class="ctx-action" type="button" data-ctx-action="edit" role="menuitem">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg>
+        <span>Заметка или правка</span>
+      </button>
+      <button class="ctx-action" type="button" data-ctx-action="copy" role="menuitem">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"/></svg>
+        <span>Скопировать пару</span>
+      </button>
+      <button class="ctx-action" type="button" data-ctx-action="share" role="menuitem">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        <span>Поделиться</span>
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* Загрузчик и сторожок. Классический ES5-скрипт: исполняется даже там, где приложение (современный JS) не запустится.
    1) подгружает Telegram SDK, но ждёт его не дольше 4 секунд (иначе медленный telegram.org вешал запуск);
    2) сразу сообщает Telegram, что страница жива (Telegram.WebApp.ready), чтобы клиент не крутил свою «вечную» загрузку;
    3) грузит приложение и, если оно не стартовало или молчит дольше 25 секунд, показывает причину и кнопку «Обновить». */
 (function () {
-  var BUNDLE = '/app.bundle-0e83e75c.js?v=0e83e75c';
+  var BUNDLE = '/app.bundle-db00a45c.js?v=db00a45c';
   var byId = function (id) { return document.getElementById(id); };
   var chrome = parseInt((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1], 10) || 0;
 

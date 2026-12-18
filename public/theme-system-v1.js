@@ -8,41 +8,41 @@
   var PALETTE_IDS = ['bteu', 'teal2026', 'emerald', 'violet', 'rose', 'amber'];
   var FIELDS = ['background', 'surface', 'accent', 'text', 'muted'];
   var APPEARANCE_LABELS = { system: 'Авто', dark: 'Тёмная', light: 'Светлая' };
-  /* [background, surface, accent, accentStrong, text, muted, gold, info] */
+  /* [background, surface, accent, accentStrong, text, muted, gold, info] — Calm Studio Matte */
   var PRESETS = {
     bteu: {
       label: 'БТЭУ',
-      dark: ['#060b17', '#111b2e', '#3d7ee6', '#8bb9ff', '#f1f5ff', '#9db4dc', '#f2c24f', '#57d6bd'],
-      light: ['#eef3fb', '#ffffff', '#2962c9', '#1e4ec2', '#12203a', '#4d6185', '#b57f1f', '#128571']
+      dark: ['#0c1220', '#141c2e', '#3b74d6', '#78aef5', '#eef2f8', '#8d9bb3', '#dcb458', '#5aa8d8'],
+      light: ['#edf1f7', '#f7f9fc', '#2459b8', '#173f8c', '#141d2e', '#5b6b84', '#a97d22', '#2d6ea3']
     },
     teal2026: {
       label: 'Морской 2026',
-      /* WGSN & Coloro Color of the Year 2026: Transformative Teal (092-37-14) */
-      dark: ['#04151a', '#0b252d', '#13848c', '#4ed6d1', '#eaf9fa', '#8ec0c5', '#ecc46c', '#5ce0b8'],
-      light: ['#eaf6f7', '#ffffff', '#0b6e75', '#10848c', '#0b292e', '#446d73', '#ae7d1e', '#11876e']
+      /* Desaturated Transformative Teal matte variant */
+      dark: ['#11171a', '#182126', '#3b787f', '#67a5ad', '#e9eeef', '#85969b', '#b89b6a', '#5c989e'],
+      light: ['#eaeef0', '#f5f7f8', '#336b72', '#265359', '#192225', '#5e6e73', '#967b4c', '#3d767d']
     },
     emerald: {
-      label: 'Изумруд',
-      dark: ['#061611', '#0e281f', '#188862', '#64dbb0', '#eaf8f2', '#95bfb0', '#e8c477', '#5ad4a4'],
-      light: ['#eef8f3', '#ffffff', '#127351', '#0e5e42', '#123023', '#496e5e', '#ad8433', '#158662']
+      label: 'Хвоя',
+      dark: ['#121714', '#1a211d', '#487c63', '#73aa8f', '#eaece9', '#87958c', '#b59b69', '#61967b'],
+      light: ['#ecefe9', '#f5f7f3', '#3e6c56', '#2e5442', '#1b231e', '#627067', '#947b4b', '#4b7b63']
     },
     violet: {
-      label: 'Лаванда',
-      dark: ['#0e0b1c', '#1e1836', '#7b61d9', '#b8a6ff', '#f3efff', '#aea2d4', '#e9c27c', '#70cdb9'],
-      light: ['#f3f0fa', '#ffffff', '#684cc4', '#563cb0', '#251c42', '#635688', '#ab8136', '#1e8873']
+      label: 'Дымка',
+      dark: ['#151419', '#1e1c24', '#6e6396', '#9d92c4', '#eceaef', '#8e8b99', '#b69a6b', '#6e8e88'],
+      light: ['#eeedf2', '#f7f6fa', '#5e5384', '#4a406b', '#201e28', '#6b6778', '#967b4d', '#547873']
     },
     rose: {
-      label: 'Розовый кварц',
-      dark: ['#180b13', '#2b1623', '#be5c86', '#f2a4c2', '#fff0f6', '#c9a1b3', '#e9c17b', '#6ec9b8'],
-      light: ['#fcf1f5', '#ffffff', '#a94872', '#91385f', '#381e2b', '#7a5968', '#ae7f36', '#1c8674']
+      label: 'Терракота',
+      dark: ['#181416', '#231d1f', '#8f606d', '#bf8e9b', '#efeaec', '#99898e', '#b89b6a', '#6d928b'],
+      light: ['#f2ecee', '#faf6f7', '#7d4f5c', '#633d48', '#271e21', '#756469', '#997b4d', '#547871']
     },
     amber: {
-      label: 'Янтарь',
-      dark: ['#161007', '#291e12', '#bf7a22', '#f2bd64', '#fff6e8', '#c6b194', '#f2bd64', '#6bc9b1'],
-      light: ['#fbf5eb', '#ffffff', '#9c6218', '#83500f', '#362512', '#786349', '#a66d20', '#1f876f']
+      label: 'Песок',
+      dark: ['#171512', '#211e1a', '#94774b', '#c2a373', '#efece6', '#948d82', '#c2a373', '#6a9185'],
+      light: ['#f2efe9', '#faf8f3', '#7e6239', '#634c2b', '#25211b', '#736b60', '#947442', '#4f776b']
     }
   };
-  var DEFAULT_CUSTOM = { background: '#080e1b', surface: '#121e32', accent: '#5d8dff', text: '#f1f5ff', muted: '#9eabc4' };
+  var DEFAULT_CUSTOM = { background: '#0c1220', surface: '#141c2e', accent: '#3b74d6', text: '#eef2f8', muted: '#8d9bb3' };
 
   function normalizeAppearance(value) { return APPEARANCES.indexOf(value) >= 0 ? value : 'dark'; }
   function normalizePalette(value) {
@@ -144,11 +144,11 @@
         background: c.background,
         surface: c.surface,
         accent: c.accent,
-        accentStrong: mix(c.accent, mode === 'dark' ? '#ffffff' : '#000000', mode === 'dark' ? 0.25 : 0.14),
+        accentStrong: mix(c.accent, mode === 'dark' ? '#ffffff' : '#000000', mode === 'dark' ? 0.22 : 0.14),
         text: c.text,
         muted: c.muted,
-        gold: '#d9b36b',
-        info: mix(c.accent, '#36b995', 0.58)
+        gold: '#dcb458',
+        info: mix(c.accent, '#5aa8d8', 0.45)
       };
     }
     var preset = PRESETS[state.palette] || PRESETS.bteu;
@@ -167,42 +167,42 @@
 
   function makeTokens(c, mode) {
     var light = mode === 'light';
-    var deep = mix(c.accent, light ? '#061520' : c.background, light ? 0.28 : 0.54);
-    var dim = mix(c.muted, c.background, light ? 0.18 : 0.22);
-    var live = light ? '#108556' : '#39d995';
-    var exam = light ? '#c74757' : '#ff8b98';
-    var border = light ? deep : '#d9e5ff';
+    var deep = mix(c.accent, light ? '#101b30' : c.background, light ? 0.28 : 0.52);
+    var dim = mix(c.muted, c.background, light ? 0.14 : 0.18);
+    var live = light ? '#356f55' : '#5da382';
+    var exam = light ? '#a84b44' : '#d27e76';
+    var border = light ? '#141d2e' : '#eef2f8';
     return {
       '--bg': c.background,
       '--ink': c.text,
       '--surface': c.surface,
-      '--surface-soft': mix(c.surface, c.background, light ? 0.32 : 0.38),
-      '--surface-strong': mix(c.surface, c.text, light ? 0.04 : 0.08),
-      '--border': rgba(border, light ? 0.12 : 0.12),
-      '--border-strong': rgba(border, light ? 0.20 : 0.20),
+      '--surface-soft': mix(c.surface, c.background, light ? 0.28 : 0.32),
+      '--surface-strong': mix(c.surface, c.text, light ? 0.03 : 0.05),
+      '--border': rgba(border, light ? 0.09 : 0.08),
+      '--border-strong': rgba(border, light ? 0.15 : 0.14),
       '--text': c.text,
       '--mut': c.muted,
       '--muted': c.muted,
       '--dim': dim,
       '--accent': c.accent,
       '--accent-strong': c.accentStrong,
-      '--accent-soft': rgba(c.accent, light ? 0.13 : 0.18),
-      '--accent-border': rgba(c.accentStrong, light ? 0.36 : 0.42),
+      '--accent-soft': rgba(c.accent, light ? 0.12 : 0.16),
+      '--accent-border': rgba(c.accentStrong, light ? 0.30 : 0.32),
       '--gold': c.gold,
-      '--gold-soft': rgba(c.gold, light ? 0.14 : 0.15),
-      '--gold-border': rgba(c.gold, light ? 0.34 : 0.36),
+      '--gold-soft': rgba(c.gold, light ? 0.13 : 0.14),
+      '--gold-border': rgba(c.gold, light ? 0.28 : 0.30),
       '--teal': c.info,
-      '--teal-soft': rgba(c.info, light ? 0.14 : 0.15),
+      '--teal-soft': rgba(c.info, light ? 0.13 : 0.14),
       '--exam': exam,
       '--exam-soft': rgba(exam, 0.14),
       '--live': live,
       '--live-soft': rgba(live, 0.14),
-      '--live-border': rgba(live, light ? 0.32 : 0.36),
+      '--live-border': rgba(live, light ? 0.30 : 0.32),
       '--brand-blue': c.accent,
       '--brand-deep': deep,
       '--brand-sky': c.accentStrong,
       '--brand-gold': c.gold,
-      '--brand-silver': mix(c.surface, c.text, 0.42),
+      '--brand-silver': mix(c.surface, c.text, 0.38),
       '--tone-lecture': c.gold,
       '--tone-practice': c.accentStrong,
       '--tone-info': c.info,

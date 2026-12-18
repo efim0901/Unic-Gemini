@@ -64,9 +64,10 @@ test('история изменений расписания удалена из
   assert.ok(!worker.includes('apiChanges') && !worker.includes('syncScheduleChanges') && !worker.includes('/api/changes'));
 });
 
-test('в текущей теме восстановлен фирменный фоновый слой', () => {
+test('в текущей теме используется матовый бархатный фон с зернистостью и мягким светом', () => {
   const css = read('public/theme-system-v1.css');
-  assert.ok(css.includes("url('/bg.webp')"));
+  assert.ok(css.includes('/assets/velvet-bg-dark.jpg'));
+  assert.ok(css.includes('/assets/velvet-bg-light.jpg'));
   assert.ok(css.includes('theme-bg-rgb'));
 });
 

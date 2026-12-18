@@ -99,7 +99,7 @@
       if (!bg && html && root.getComputedStyle) {
         bg = root.getComputedStyle(html).getPropertyValue('--bg').trim();
       }
-      if (!bg) bg = isLight ? '#F3F6FD' : '#070A14';
+      if (!bg) bg = isLight ? '#EFECE6' : '#131518';
       if (bg === lastBarColor && isLight === lastBarLight) return;
       lastBarColor = bg;
       lastBarLight = isLight;

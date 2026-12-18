@@ -36,8 +36,12 @@ html.unic-android-shell #easterEggToast {
 
 /* Светлая заставка, если выбрана светлая тема, чтобы не было тёмной вспышки */
 html.unic-android-shell[data-effective-appearance="light"] .boot {
-  background: #f3f6fd;
-  color: #5b6885;
+  background: #efece6;
+  color: #6b7078;
+}
+
+html.unic-android-shell .schedule-sticky-dock {
+  padding-top: max(10px, var(--android-safe-top, env(safe-area-inset-top, 0px)));
 }
 
 /* Изолируем перерисовку карточек при быстром скролле в Android System WebView */

@@ -27,8 +27,13 @@ run_worker_first = ["/data/*"]
 # Если не задано, обращения всё равно сохраняются и доступны через
 # GET /admin/feedback?secret=<WEBHOOK_SECRET>.
 #
-# [vars]
-# FEEDBACK_CHAT_ID = "123456789"
+# ID основателя для команд /web on и /web off задаётся секретом:
+#   npx wrangler secret put FOUNDER_ID
+# (Если не задан, используется личный FEEDBACK_CHAT_ID.)
+#
+# На время тестов открываем доступ вне Telegram (закрывается в любой момент командой /web off в боте).
+[vars]
+ALLOW_EXTERNAL_WEB = "true"
 
 # Хранилище: выбранная группа и язык пользователей, обращения.
 # Реальный ID namespace задаётся в GitHub Secret CLOUDFLARE_BOT_KV_NAMESPACE_ID

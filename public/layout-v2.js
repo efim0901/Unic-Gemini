@@ -94,12 +94,24 @@ function lessonBlock(item, { live, minutes, notes }) {
   const edit = item._ovKey && !item.exam ? `<button class="ov-edit" type="button" data-ov-edit="${escapeHtml(item._ovKey)}" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>` : '';
   const ownNote = item.custom ? 'моя пара' : item.edited ? 'изменено вами' : '';
   const noteText = [notes, ownNote].filter(Boolean).join(' · ');
-  return `<article class="l2-card${live ? ' is-now' : ''}${item.edited ? ' is-edited' : ''}" data-tone="${tone}">
+  const ctxAttr = [
+    `data-ctx-subject="${escapeHtml(item.subject || 'Пара')}"`,
+    `data-ctx-pair="${escapeHtml(item.pair || '')}"`,
+    `data-ctx-start="${escapeHtml(item.start || '')}"`,
+    `data-ctx-end="${escapeHtml(item.end || '')}"`,
+    `data-ctx-room="${escapeHtml(item.room || '')}"`,
+    `data-ctx-teacher="${escapeHtml(item.teacher || '')}"`,
+    `data-ctx-type="${escapeHtml(item.type || '')}"`,
+    `data-ctx-sub="${escapeHtml(item.subgroup || '')}"`,
+    item._ovKey && !item.exam ? `data-ctx-ov="${escapeHtml(item._ovKey)}"` : '',
+  ].filter(Boolean).join(' ');
+  return `<article class="l2-card${live ? ' is-now' : ''}${item.edited ? ' is-edited' : ''}" data-tone="${tone}" ${ctxAttr}>
       ${edit}
       <div class="l2-kicker">${itemKicker(item)}</div>
       <h3 class="l2-subject">${escapeHtml(item.subject || 'Пара')}</h3>
       ${room || teacher || extra ? `<div class="l2-meta">${room}${teacher}${extra}</div>` : ''}
       ${noteText ? `<span class="note-chip">${escapeHtml(noteText)}</span>` : ''}
+      <div class="l2-reactions" hidden></div>
       ${live && item.end ? pairProgress(item, minutes) : ''}
     </article>`;
 }

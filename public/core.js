@@ -589,3 +589,173 @@ export function teacherStatus(todayItems, now = new Date()) {
   const next = todayItems.find((item) => minutesOf(item.start) > current);
   return next ? { kind: 'next', item: next } : null;
 }
+
+/**
+ * Компактное состояние липкой строки «Live-острова» для текущего дня.
+ * Без привязки к DOM — используется и на клиенте, и в модульных тестах.
+ */
+export function computeLiveIslandState(lessons, nowMinutes, options = {}) {
+  const { groupName = '', isToday = false } = options;
+  const timed = (lessons || [])
+    .filter((item) => item && item.start && item.end)
+    .slice()
+    .sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+  if (!isToday || !timed.length) {
+    return { visible: false, kind: 'idle', label: '', meta: '', progress: 0, pair: null };
+  }
+
+  const prefix = groupName ? `${groupName} · ` : '';
+  const active = timed.find(
+    (item) => nowMinutes >= minutesOf(item.start) && nowMinutes < minutesOf(item.end),
+  );
+  if (active) {
+    const start = minutesOf(active.start);
+    const end = minutesOf(active.end);
+    const progress = Math.max(0, Math.min(100, Math.round(((nowMinutes - start) / Math.max(1, end - start)) * 100)));
+    const pairLabel = active.pair ? `${active.pair}-я пара` : active.subject;
+    const roomLabel = active.room ? ` · ${active.room}` : '';
+    return {
+      visible: true,
+      kind: 'now',
+      label: `${prefix}${pairLabel}${roomLabel}`,
+      meta: `ещё ${formatMinutes(end - nowMinutes)}`,
+      progress,
+      pair: active.pair || null,
+    };
+  }
+
+  const firstStart = minutesOf(timed[0].start);
+  const next = timed.find((item) => minutesOf(item.start) > nowMinutes);
+  if (next) {
+    const nextStart = minutesOf(next.start);
+    const wait = nextStart - nowMinutes;
+    const isBefore = nowMinutes < firstStart;
+    const prev = timed.filter((item) => minutesOf(item.end) <= nowMinutes).pop();
+    const breakProgress = !isBefore && prev
+      ? Math.max(0, Math.min(100, Math.round(((nowMinutes - minutesOf(prev.end)) / Math.max(1, nextStart - minutesOf(prev.end))) * 100)))
+      : 0;
+    const roomLabel = next.room ? ` · ${next.room}` : '';
+    return {
+      visible: true,
+      kind: isBefore ? 'before' : 'break',
+      label: `Далее: ${next.subject}${roomLabel}`,
+      meta: wait <= 90 ? `через ${formatMinutes(wait)}` : `в ${next.start}`,
+      progress: breakProgress,
+      pair: next.pair || null,
+    };
+  }
+
+  return {
+    visible: true,
+    kind: 'done',
+    label: `${prefix}На сегодня пары всё`,
+    meta: 'свободно',
+    progress: 100,
+    pair: null,
+  };
+}
+
+/** Добавляет или убирает быстрый тег [Тег] в строке названия пары/заметки. */
+export function toggleQuickTag(subjectText, tag) {
+  const cleanTag = String(tag || '').trim();
+  const base = String(subjectText || '').trim();
+  if (!cleanTag) return base;
+  const escaped = cleanTag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tokenRe = new RegExp(`(?:^|\\s*)\\[${escaped}\\](?:\\s*|$)`, 'i');
+  if (tokenRe.test(base)) {
+    return base.replace(tokenRe, ' ').replace(/\s{2,}/g, ' ').trim();
+  }
+  return base ? `${base} [${cleanTag}]` : `[${cleanTag}]`;
+}
+
+/** Считает ближайшие события сессии в окне maxDays (по умолчанию 3 дня) для бейджа вкладки «Сессия». */
+export function computeUpcomingExamBadge(exams, todayIso, maxDays = 3) {
+  if (!Array.isArray(exams) || !todayIso || !/^\d{4}-\d{2}-\d{2}$/.test(todayIso)) {
+    return { count: 0, daysLeft: null, label: '' };
+  }
+  const todayUtc = Date.parse(`${todayIso}T00:00:00Z`);
+  let count = 0;
+  let minDays = null;
+  for (const item of exams) {
+    if (!item || !item.date || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
+    const diff = Math.round((Date.parse(`${item.date}T00:00:00Z`) - todayUtc) / 86400000);
+    if (diff >= 0 && diff <= maxDays) {
+      count += 1;
+      if (minDays === null || diff < minDays) minDays = diff;
+    }
+  }
+  if (!count) return { count: 0, daysLeft: null, label: '' };
+  const label = minDays === 0 ? '!' : `${minDays}д`;
+  return { count, daysLeft: minDays, label };
+}
+
+/** Стабильный локальный ключ для реакций-меток на карточке пары. */
+export function lessonReactionKey(dateIso, lesson) {
+  const date = String(dateIso || '').trim();
+  const start = String(lesson?.start || '').trim();
+  const subject = String(lesson?.subject || '').trim().toLowerCase().slice(0, 60);
+  const subgroup = String(lesson?.subgroup || '').trim().toLowerCase();
+  return `${date}|${start}|${subject}|${subgroup}`;
+}
+
+/** Форматирует пару для копирования и пересылки в Telegram. */
+export function formatLessonShareText(lesson, { dateLabel = '', groupName = '' } = {}) {
+  const lines = [];
+  const head = [groupName, dateLabel].filter(Boolean).join(' · ');
+  if (head) lines.push(head);
+  const time = [lesson?.start, lesson?.end].filter(Boolean).join('–');
+  const pairNum = lesson?.pair ? `${lesson.pair}-я пара` : '';
+  const type = lesson?.type || '';
+  const subject = lesson?.subject || 'Пара';
+  lines.push(`${pairNum ? `${pairNum} · ` : ''}${time ? `${time} · ` : ''}${subject}`);
+  const meta = [];
+  if (type) meta.push(type);
+  if (lesson?.room) meta.push(`ауд. ${lesson.room}`);
+  if (lesson?.teacher) meta.push(lesson.teacher);
+  if (meta.length) lines.push(meta.join(' · '));
+  return lines.join('\n');
+}
+
+/** Безопасно извлекает профиль пользователя из Telegram WebApp initDataUnsafe.user. */
+export function parseTelegramUser(user) {
+  if (!user || typeof user !== 'object') return null;
+  const firstName = String(user.first_name || '').trim();
+  const lastName = String(user.last_name || '').trim();
+  const username = String(user.username || '').trim().replace(/^@+/, '');
+  const fullName = [firstName, lastName].filter(Boolean).join(' ') || (username ? `@${username}` : '');
+  if (!fullName) return null;
+  const rawPhoto = String(user.photo_url || '').trim();
+  const photoUrl = /^https:\/\//i.test(rawPhoto) ? rawPhoto : '';
+  const initialParts = [firstName, lastName].filter(Boolean).map((part) => part.charAt(0).toUpperCase());
+  const initials = (initialParts.join('') || username.charAt(0).toUpperCase() || 'T').slice(0, 2);
+  return {
+    id: user.id ?? null,
+    firstName,
+    lastName,
+    fullName,
+    username,
+    photoUrl,
+    initials,
+  };
+}
+
+/** Считает количество активных пользовательских меток-реакций на парах. */
+export function countStoredReactions(reactionsMap) {
+  if (!reactionsMap || typeof reactionsMap !== 'object') return 0;
+  let total = 0;
+  for (const val of Object.values(reactionsMap)) {
+    if (Array.isArray(val)) total += val.length;
+    else if (typeof val === 'string' && val.trim()) total += 1;
+  }
+  return total;
+}
+
+/** Формирует аккуратное сообщение для пересылки расписания своей группы. */
+export function formatGroupShareText({ group = '', facultyShort = '', weekType = '', url = '' } = {}) {
+  const parts = [];
+  if (group) parts.push(`Расписание группы ${group}${facultyShort ? ` (${facultyShort})` : ''} — БТЭУ ПК`);
+  else parts.push('Расписание занятий БТЭУ ПК — UNIC');
+  if (weekType) parts.push(`Текущая неделя: ${weekType}`);
+  if (url && /^https?:\/\//i.test(url)) parts.push(url);
+  return parts.join('\n');
+}

@@ -22,7 +22,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="UNIC"
-                android:textColor="#E6F0FF"
+                android:textColor="#ECEBE8"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.16" />
@@ -36,7 +36,7 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:text="Р-11"
-                android:textColor="#B9C9E4"
+                android:textColor="#A8AEB8"
                 android:textSize="11sp" />
 
             <TextView
@@ -46,7 +46,7 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:text="Понедельник, 14 декабря"
-                android:textColor="#A8B9D5"
+                android:textColor="#8A8F98"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -61,7 +61,7 @@
             android:paddingEnd="9dp"
             android:paddingBottom="4dp"
             android:text="ИДЁТ СЕЙЧАС"
-            android:textColor="#BBD7FF"
+            android:textColor="#A3CBB7"
             android:textSize="9sp"
             android:textStyle="bold"
             android:letterSpacing="0.08" />
@@ -74,7 +74,7 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:text="Маркетинг"
-            android:textColor="#F4F7FF"
+            android:textColor="#ECEBE8"
             android:textSize="19sp"
             android:textStyle="bold" />
 
@@ -86,7 +86,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="2-я пара · 10:50–12:25 · ауд. 1-14"
-            android:textColor="#B7C6DF"
+            android:textColor="#A8AEB8"
             android:textSize="10sp" />
 
         <LinearLayout
@@ -103,7 +103,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="До конца пары"
-                android:textColor="#AFC2E3"
+                android:textColor="#8A8F98"
                 android:textSize="10sp" />
 
             <Chronometer
@@ -112,7 +112,7 @@
                 android:layout_height="wrap_content"
                 android:countDown="true"
                 android:format="%s"
-                android:textColor="#F3F7FF"
+                android:textColor="#ECEBE8"
                 android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -138,7 +138,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="#3AD9E8FF"
+                android:background="#1EECEBE8"
                 android:text="" />
 
             <TextView
@@ -146,7 +146,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="ДАЛЕЕ"
-                android:textColor="#8EA9D3"
+                android:textColor="#7BA891"
                 android:textSize="9sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.14" />
@@ -159,7 +159,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Экономика"
-                android:textColor="#E5EDFA"
+                android:textColor="#ECEBE8"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -171,15 +171,8 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="3-я пара · 12:40–14:15 · ауд. 2-10"
-                android:textColor="#9EAFCC"
+                android:textColor="#8A8F98"
                 android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_gravity="top"
-        android:background="#45FFFFFF"
-        android:text="" />
 </FrameLayout>

@@ -24,7 +24,7 @@ const STATIC_FILES = [
   'newyear-v7.js',
 ];
 
-const SHELL_KEEP = new Set(['android-bridge.js', 'android-shell.css']);
+const SHELL_KEEP = new Set(['android-bridge.js', 'android-shell.css', 'android-liquid-glass.css']);
 
 await mkdir(wwwDir, { recursive: true });
 
@@ -51,12 +51,12 @@ await cp(new URL('assets/3d', publicDir), new URL('assets/3d', wwwDir), { recurs
 await mkdir(new URL('data', wwwDir), { recursive: true });
 await cp(new URL('data/schedule.json', publicDir), new URL('data/schedule.json', wwwDir));
 
-// В android www/index.html подключаем android-bridge.js (до стартового скрипта) и android-shell.css
+// В android www/index.html подключаем android-bridge.js (до стартового скрипта), android-shell.css и android-liquid-glass.css
 let androidHtml = rawHtml
   .replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n<script src="/android-bridge.js"></script>')
   .replace(
-    '<link rel="stylesheet" href="/overrides.css?v=0.7.0-2">',
-    '<link rel="stylesheet" href="/overrides.css?v=0.7.0-2">\n<link rel="stylesheet" href="/android-shell.css">',
+    /(<link rel="stylesheet" href="\/overrides\.css\?v=[^"]+">)/,
+    '$1\n<link rel="stylesheet" href="/android-shell.css">\n<link rel="stylesheet" href="/android-liquid-glass.css">',
   )
   .replace(
     '  var hasTgContext = false;',

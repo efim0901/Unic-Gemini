@@ -82,6 +82,8 @@ const env = {
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN || '',
   WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || '',
   FEEDBACK_CHAT_ID: process.env.FEEDBACK_CHAT_ID || '',
+  FOUNDER_ID: process.env.FOUNDER_ID || '',
+  ALLOW_EXTERNAL_WEB: process.env.ALLOW_EXTERNAL_WEB ?? '1',
   ASSETS: createAssetsBinding(PUBLIC_DIR),
   // BOT_KV omitted in Node runtime; worker/store.js uses its in-memory Map fallback.
 };

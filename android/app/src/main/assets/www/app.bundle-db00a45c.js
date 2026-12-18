@@ -1,4 +1,4 @@
-/* build-src-hash: 393a319208f3a859 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
+/* build-src-hash: 166626a2a2711e36 · target chrome58 · НЕ РЕДАКТИРОВАТЬ: npm run build:client */
 /* Мелкие полифилы для старых Android WebView (Chrome < 73). Подмешиваются в public/app.bundle.js при сборке. */
 (function () {
   var A = Array.prototype;
@@ -469,6 +469,150 @@
     const next = todayItems.find((item) => minutesOf(item.start) > current);
     return next ? { kind: "next", item: next } : null;
   }
+  function computeLiveIslandState(lessons, nowMinutes, options = {}) {
+    const { groupName = "", isToday = false } = options;
+    const timed = (lessons || []).filter((item) => item && item.start && item.end).slice().sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+    if (!isToday || !timed.length) {
+      return { visible: false, kind: "idle", label: "", meta: "", progress: 0, pair: null };
+    }
+    const prefix = groupName ? "".concat(groupName, " · ") : "";
+    const active = timed.find(
+      (item) => nowMinutes >= minutesOf(item.start) && nowMinutes < minutesOf(item.end)
+    );
+    if (active) {
+      const start = minutesOf(active.start);
+      const end = minutesOf(active.end);
+      const progress = Math.max(0, Math.min(100, Math.round((nowMinutes - start) / Math.max(1, end - start) * 100)));
+      const pairLabel = active.pair ? "".concat(active.pair, "-я пара") : active.subject;
+      const roomLabel = active.room ? " · ".concat(active.room) : "";
+      return {
+        visible: true,
+        kind: "now",
+        label: "".concat(prefix).concat(pairLabel).concat(roomLabel),
+        meta: "ещё ".concat(formatMinutes(end - nowMinutes)),
+        progress,
+        pair: active.pair || null
+      };
+    }
+    const firstStart = minutesOf(timed[0].start);
+    const next = timed.find((item) => minutesOf(item.start) > nowMinutes);
+    if (next) {
+      const nextStart = minutesOf(next.start);
+      const wait = nextStart - nowMinutes;
+      const isBefore = nowMinutes < firstStart;
+      const prev = timed.filter((item) => minutesOf(item.end) <= nowMinutes).pop();
+      const breakProgress = !isBefore && prev ? Math.max(0, Math.min(100, Math.round((nowMinutes - minutesOf(prev.end)) / Math.max(1, nextStart - minutesOf(prev.end)) * 100))) : 0;
+      const roomLabel = next.room ? " · ".concat(next.room) : "";
+      return {
+        visible: true,
+        kind: isBefore ? "before" : "break",
+        label: "Далее: ".concat(next.subject).concat(roomLabel),
+        meta: wait <= 90 ? "через ".concat(formatMinutes(wait)) : "в ".concat(next.start),
+        progress: breakProgress,
+        pair: next.pair || null
+      };
+    }
+    return {
+      visible: true,
+      kind: "done",
+      label: "".concat(prefix, "На сегодня пары всё"),
+      meta: "свободно",
+      progress: 100,
+      pair: null
+    };
+  }
+  function toggleQuickTag(subjectText, tag) {
+    const cleanTag = String(tag || "").trim();
+    const base = String(subjectText || "").trim();
+    if (!cleanTag) return base;
+    const escaped = cleanTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const tokenRe = new RegExp("(?:^|\\s*)\\[".concat(escaped, "\\](?:\\s*|$)"), "i");
+    if (tokenRe.test(base)) {
+      return base.replace(tokenRe, " ").replace(/\s{2,}/g, " ").trim();
+    }
+    return base ? "".concat(base, " [").concat(cleanTag, "]") : "[".concat(cleanTag, "]");
+  }
+  function computeUpcomingExamBadge(exams, todayIso, maxDays = 3) {
+    if (!Array.isArray(exams) || !todayIso || !/^\d{4}-\d{2}-\d{2}$/.test(todayIso)) {
+      return { count: 0, daysLeft: null, label: "" };
+    }
+    const todayUtc = Date.parse("".concat(todayIso, "T00:00:00Z"));
+    let count = 0;
+    let minDays = null;
+    for (const item of exams) {
+      if (!item || !item.date || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
+      const diff = Math.round((Date.parse("".concat(item.date, "T00:00:00Z")) - todayUtc) / 864e5);
+      if (diff >= 0 && diff <= maxDays) {
+        count += 1;
+        if (minDays === null || diff < minDays) minDays = diff;
+      }
+    }
+    if (!count) return { count: 0, daysLeft: null, label: "" };
+    const label = minDays === 0 ? "!" : "".concat(minDays, "д");
+    return { count, daysLeft: minDays, label };
+  }
+  function lessonReactionKey(dateIso, lesson) {
+    const date = String(dateIso || "").trim();
+    const start = String((lesson == null ? void 0 : lesson.start) || "").trim();
+    const subject = String((lesson == null ? void 0 : lesson.subject) || "").trim().toLowerCase().slice(0, 60);
+    const subgroup = String((lesson == null ? void 0 : lesson.subgroup) || "").trim().toLowerCase();
+    return "".concat(date, "|").concat(start, "|").concat(subject, "|").concat(subgroup);
+  }
+  function formatLessonShareText(lesson, { dateLabel = "", groupName = "" } = {}) {
+    const lines = [];
+    const head = [groupName, dateLabel].filter(Boolean).join(" · ");
+    if (head) lines.push(head);
+    const time = [lesson == null ? void 0 : lesson.start, lesson == null ? void 0 : lesson.end].filter(Boolean).join("–");
+    const pairNum = (lesson == null ? void 0 : lesson.pair) ? "".concat(lesson.pair, "-я пара") : "";
+    const type = (lesson == null ? void 0 : lesson.type) || "";
+    const subject = (lesson == null ? void 0 : lesson.subject) || "Пара";
+    lines.push("".concat(pairNum ? "".concat(pairNum, " · ") : "").concat(time ? "".concat(time, " · ") : "").concat(subject));
+    const meta = [];
+    if (type) meta.push(type);
+    if (lesson == null ? void 0 : lesson.room) meta.push("ауд. ".concat(lesson.room));
+    if (lesson == null ? void 0 : lesson.teacher) meta.push(lesson.teacher);
+    if (meta.length) lines.push(meta.join(" · "));
+    return lines.join("\n");
+  }
+  function parseTelegramUser(user) {
+    var _a2;
+    if (!user || typeof user !== "object") return null;
+    const firstName = String(user.first_name || "").trim();
+    const lastName = String(user.last_name || "").trim();
+    const username = String(user.username || "").trim().replace(/^@+/, "");
+    const fullName = [firstName, lastName].filter(Boolean).join(" ") || (username ? "@".concat(username) : "");
+    if (!fullName) return null;
+    const rawPhoto = String(user.photo_url || "").trim();
+    const photoUrl = /^https:\/\//i.test(rawPhoto) ? rawPhoto : "";
+    const initialParts = [firstName, lastName].filter(Boolean).map((part) => part.charAt(0).toUpperCase());
+    const initials = (initialParts.join("") || username.charAt(0).toUpperCase() || "T").slice(0, 2);
+    return {
+      id: (_a2 = user.id) != null ? _a2 : null,
+      firstName,
+      lastName,
+      fullName,
+      username,
+      photoUrl,
+      initials
+    };
+  }
+  function countStoredReactions(reactionsMap) {
+    if (!reactionsMap || typeof reactionsMap !== "object") return 0;
+    let total = 0;
+    for (const val of Object.values(reactionsMap)) {
+      if (Array.isArray(val)) total += val.length;
+      else if (typeof val === "string" && val.trim()) total += 1;
+    }
+    return total;
+  }
+  function formatGroupShareText({ group = "", facultyShort = "", weekType = "", url = "" } = {}) {
+    const parts = [];
+    if (group) parts.push("Расписание группы ".concat(group).concat(facultyShort ? " (".concat(facultyShort, ")") : "", " — БТЭУ ПК"));
+    else parts.push("Расписание занятий БТЭУ ПК — UNIC");
+    if (weekType) parts.push("Текущая неделя: ".concat(weekType));
+    if (url && /^https?:\/\//i.test(url)) parts.push(url);
+    return parts.join("\n");
+  }
 
   // public/layout-v2.js
   var DESIGN_KEY = "unic.design.v1";
@@ -533,7 +677,18 @@
     const edit = item._ovKey && !item.exam ? '<button class="ov-edit" type="button" data-ov-edit="'.concat(escapeHtml(item._ovKey), '" aria-label="Изменить пару"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-edit"/></svg></button>') : "";
     const ownNote = item.custom ? "моя пара" : item.edited ? "изменено вами" : "";
     const noteText = [notes, ownNote].filter(Boolean).join(" · ");
-    return '<article class="l2-card'.concat(live ? " is-now" : "").concat(item.edited ? " is-edited" : "", '" data-tone="').concat(tone, '">\n      ').concat(edit, '\n      <div class="l2-kicker">').concat(itemKicker(item), '</div>\n      <h3 class="l2-subject">').concat(escapeHtml(item.subject || "Пара"), "</h3>\n      ").concat(room || teacher || extra ? '<div class="l2-meta">'.concat(room).concat(teacher).concat(extra, "</div>") : "", "\n      ").concat(noteText ? '<span class="note-chip">'.concat(escapeHtml(noteText), "</span>") : "", "\n      ").concat(live && item.end ? pairProgress(item, minutes2) : "", "\n    </article>");
+    const ctxAttr = [
+      'data-ctx-subject="'.concat(escapeHtml(item.subject || "Пара"), '"'),
+      'data-ctx-pair="'.concat(escapeHtml(item.pair || ""), '"'),
+      'data-ctx-start="'.concat(escapeHtml(item.start || ""), '"'),
+      'data-ctx-end="'.concat(escapeHtml(item.end || ""), '"'),
+      'data-ctx-room="'.concat(escapeHtml(item.room || ""), '"'),
+      'data-ctx-teacher="'.concat(escapeHtml(item.teacher || ""), '"'),
+      'data-ctx-type="'.concat(escapeHtml(item.type || ""), '"'),
+      'data-ctx-sub="'.concat(escapeHtml(item.subgroup || ""), '"'),
+      item._ovKey && !item.exam ? 'data-ctx-ov="'.concat(escapeHtml(item._ovKey), '"') : ""
+    ].filter(Boolean).join(" ");
+    return '<article class="l2-card'.concat(live ? " is-now" : "").concat(item.edited ? " is-edited" : "", '" data-tone="').concat(tone, '" ').concat(ctxAttr, ">\n      ").concat(edit, '\n      <div class="l2-kicker">').concat(itemKicker(item), '</div>\n      <h3 class="l2-subject">').concat(escapeHtml(item.subject || "Пара"), "</h3>\n      ").concat(room || teacher || extra ? '<div class="l2-meta">'.concat(room).concat(teacher).concat(extra, "</div>") : "", "\n      ").concat(noteText ? '<span class="note-chip">'.concat(escapeHtml(noteText), "</span>") : "", '\n      <div class="l2-reactions" hidden></div>\n      ').concat(live && item.end ? pairProgress(item, minutes2) : "", "\n    </article>");
   }
   function timeColumn(start, end, { state: state2 = "", minutes: minutes2 = 0 } = {}) {
     let track = "";
@@ -1342,10 +1497,23 @@
       el2("ovHide").querySelector("span").textContent = (lesson == null ? void 0 : lesson.custom) ? "Удалить мою пару" : "Убрать пару";
       el2("ovReset").hidden = add || !lesson || !lesson.edited || Boolean(lesson.custom);
       showError("");
+      syncQuickTags();
       returnFocus = document.activeElement;
       showOverlay2(dom2.ovBackdrop);
       syncTelegramBackButton2();
       el2("ovSubject").focus();
+    }
+    function syncQuickTags() {
+      const container = el2("ovQuickTags");
+      const input = el2("ovSubject");
+      if (!container || !input) return;
+      const text = String(input.value || "").toLowerCase();
+      container.querySelectorAll("[data-quick-tag]").forEach((chip) => {
+        const tag = String(chip.dataset.quickTag || "").toLowerCase();
+        const active = Boolean(tag) && text.includes("[".concat(tag, "]"));
+        chip.classList.toggle("is-active", active);
+        chip.setAttribute("aria-pressed", String(active));
+      });
     }
     function closeList() {
       hideOverlay2(dom2.ovListBackdrop);
@@ -1462,12 +1630,22 @@
       return false;
     }
     function wire() {
+      var _a2, _b;
       if (wired) return;
       wired = true;
       el2("ovClose").addEventListener("click", closeSheet2);
       dom2.ovBackdrop.addEventListener("click", (event) => {
         if (event.target === dom2.ovBackdrop) closeSheet2();
       });
+      (_a2 = el2("ovQuickTags")) == null ? void 0 : _a2.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-quick-tag]");
+        const input = el2("ovSubject");
+        if (!chip || !input) return;
+        input.value = toggleQuickTag(input.value, chip.dataset.quickTag);
+        haptic2();
+        syncQuickTags();
+      });
+      (_b = el2("ovSubject")) == null ? void 0 : _b.addEventListener("input", syncQuickTags);
       el2("ovSave").addEventListener("click", saveForm);
       el2("ovHide").addEventListener("click", hideLesson);
       el2("ovReset").addEventListener("click", resetLesson);
@@ -1559,6 +1737,7 @@
       overrideController.addControls();
     } else if (state.screen === "schedule") {
       renderLiveCard({ quiet: true });
+      renderLiveIsland();
       refreshLessonTimeStates(now);
       if (state.view === "day" && state.dayTimelineSource) {
         renderDayTimeline(state.dayTimelineSource.lessons, state.dayTimelineSource.iso, { quiet: true });
@@ -1569,6 +1748,15 @@
   var LANG_KEY = "bteu.lang";
   var VIEW_KEY = "bteu.view";
   var PENDING_KEY = "bteu.sync";
+  var PREF_LIVE_ISLAND = "unic.pref.liveIsland.v1";
+  var PREF_COMPACT_DAY = "unic.pref.compactDay.v1";
+  var PREF_HAPTICS = "unic.pref.haptics.v1";
+  var REACTIONS_KEY = "unic.reactions.v1";
+  var REACTION_META = [
+    { id: "seen", label: "✓ Был" },
+    { id: "hw", label: "⚠ ДЗ" },
+    { id: "pin", label: "📌 Важно" }
+  ];
   var memoryStore = {};
   var store = {
     get(key) {
@@ -1788,8 +1976,27 @@
   function tgSupports(version) {
     return Boolean(tg) && (typeof tg.isVersionAtLeast !== "function" || tg.isVersionAtLeast(version));
   }
+  function readBoolPref(key, fallback) {
+    const raw = store.get(key);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+    return fallback;
+  }
+  function applyBehaviorPrefs() {
+    var _a2, _b, _c;
+    const liveOn = readBoolPref(PREF_LIVE_ISLAND, true);
+    const compactOn = readBoolPref(PREF_COMPACT_DAY, false);
+    const hapticsOn = readBoolPref(PREF_HAPTICS, true);
+    if (compactOn) document.documentElement.setAttribute("data-compact-day", "true");
+    else document.documentElement.removeAttribute("data-compact-day");
+    (_a2 = el("prefLiveIslandSwitch")) == null ? void 0 : _a2.setAttribute("aria-checked", String(liveOn));
+    (_b = el("prefCompactDaySwitch")) == null ? void 0 : _b.setAttribute("aria-checked", String(compactOn));
+    (_c = el("prefHapticsSwitch")) == null ? void 0 : _c.setAttribute("aria-checked", String(hapticsOn));
+    renderLiveIsland();
+  }
   function haptic(style = "light") {
     var _a2, _b;
+    if (!readBoolPref(PREF_HAPTICS, true)) return;
     if (!tgSupports("6.1")) return;
     try {
       (_b = (_a2 = tg == null ? void 0 : tg.HapticFeedback) == null ? void 0 : _a2.impactOccurred) == null ? void 0 : _b.call(_a2, style);
@@ -1798,6 +2005,7 @@
   }
   function hapticResult(type = "success") {
     var _a2, _b;
+    if (!readBoolPref(PREF_HAPTICS, true)) return;
     if (!tgSupports("6.1")) return;
     try {
       (_b = (_a2 = tg == null ? void 0 : tg.HapticFeedback) == null ? void 0 : _a2.notificationOccurred) == null ? void 0 : _b.call(_a2, type);
@@ -1814,8 +2022,8 @@
         if ((_a2 = window.UnicTheme) == null ? void 0 : _a2.apply) {
           window.UnicTheme.apply();
         } else {
-          (_b = tg.setHeaderColor) == null ? void 0 : _b.call(tg, "#070A14");
-          (_c = tg.setBackgroundColor) == null ? void 0 : _c.call(tg, "#070A14");
+          (_b = tg.setHeaderColor) == null ? void 0 : _b.call(tg, "#0c1220");
+          (_c = tg.setBackgroundColor) == null ? void 0 : _c.call(tg, "#0c1220");
         }
         (_d = tg.BackButton) == null ? void 0 : _d.onClick(() => {
           if (overrideController.closeTop()) return;
@@ -2067,6 +2275,7 @@
     });
     moveGlider(TAB_BY_SCREEN[name]);
     if (name === "schedule") moveViewThumb();
+    if (name === "profile") syncProfileHero();
     syncTelegramBackButton();
     window.scrollTo(0, 0);
   }
@@ -2177,6 +2386,9 @@
     renderSchedule();
     overrideController.addControls();
     overrideController.updateRow();
+    paintCardReactions();
+    syncDockDateChip();
+    syncExamsTabBadge();
     LAZY_SCREENS.forEach((name) => {
       if (!state.screen || state.screen === name) renderLazyScreen(name);
       else staleScreens.add(name);
@@ -2352,6 +2564,38 @@
     }
     dom.liveCard.innerHTML = '\n    <div class="live-card">\n      <span class="live-dot"'.concat(color, '></span>\n      <span class="live-text">\n        <span class="live-title">').concat(escapeHtml(title), '</span>\n        <span class="live-sub">').concat(escapeHtml(sub), "</span>\n      </span>\n    </div>");
   }
+  function renderLiveIsland() {
+    const island = el("liveStatusIsland");
+    if (!island) return;
+    if (!readBoolPref(PREF_LIVE_ISLAND, true) || !state.data || !state.group || state.error || state.view !== "day") {
+      island.hidden = true;
+      return;
+    }
+    const now = minskNow();
+    const isToday = state.date === toISODate(now);
+    if (!isToday) {
+      island.hidden = true;
+      return;
+    }
+    const info = dayData(state.date);
+    const items = info.lessons.concat(info.exams);
+    const status = computeLiveIslandState(items, now.getHours() * 60 + now.getMinutes(), {
+      groupName: state.group,
+      isToday
+    });
+    if (!status.visible) {
+      island.hidden = true;
+      return;
+    }
+    island.hidden = false;
+    island.dataset.kind = status.kind;
+    const label = el("liveIslandLabel");
+    const meta = el("liveIslandMeta");
+    const fill = el("liveIslandFill");
+    if (label) label.textContent = status.label;
+    if (meta) meta.textContent = status.meta;
+    if (fill) fill.style.width = "".concat(status.progress, "%");
+  }
   function teacherMeta(raw) {
     return teacherParts(raw).map((part) => part.key ? '<button class="teacher-link" type="button" data-teacher="'.concat(escapeHtml(part.key), '" data-label="').concat(escapeHtml(part.text), '">').concat(escapeHtml(part.text), "</button>") : escapeHtml(part.text)).join("");
   }
@@ -2450,16 +2694,19 @@
     state.swapDir = null;
     if (state.error) {
       dom.liveCard.innerHTML = "";
+      renderLiveIsland();
       dom.scheduleBody.innerHTML = emptyState("Нет связи с сервером", "Не удалось загрузить расписание — проверьте сеть или отключите VPN.", true, "signal");
       return;
     }
     if (!state.group) {
       dom.liveCard.innerHTML = "";
+      renderLiveIsland();
       dom.scheduleBody.innerHTML = emptyState("Группа не выбрана", "Выберите факультет и группу, чтобы увидеть пары на каждый день.", "picker", "search");
       return;
     }
     if (state.view === "week") {
       dom.liveCard.innerHTML = "";
+      renderLiveIsland();
       const box = document.getElementById("dayTimeline");
       if (box) box.hidden = true;
       if (isV2()) renderWeekV2();
@@ -2468,6 +2715,7 @@
     }
     if (isV2()) dom.liveCard.innerHTML = "";
     else renderLiveCard();
+    renderLiveIsland();
     const info = dayData(state.date);
     const todayIso = toISODate(minskNow());
     if (info.weekday === 7 && !info.exams.length && !info.lessons.length) {
@@ -2701,9 +2949,130 @@
       return '\n      <div class="call'.concat(running && running.pair === call.pair ? " is-now" : "", '" style="--i:').concat(index, '">\n        <div class="call-num">').concat(call.pair, '</div>\n        <div class="call-body">\n          <div class="call-time">').concat(escapeHtml(call.start), " — ").concat(escapeHtml(call.end), '</div>\n          <div class="call-rows">').concat(rows, '</div>\n          <div class="call-break').concat(call.break === "30 мин" ? " is-big" : "", '">').concat(index === calls.length - 1 ? "Окончание занятий" : "Перерыв ".concat(escapeHtml(call.break)), "</div>\n        </div>\n      </div>");
     }).join("");
   }
+  function syncProfileHero() {
+    var _a2, _b, _c;
+    const card = el("profileIdentityCard");
+    const syncNote = el("tgSyncNote");
+    const tgUser = parseTelegramUser((_a2 = tg == null ? void 0 : tg.initDataUnsafe) == null ? void 0 : _a2.user);
+    const inTelegram = Boolean(tgUser);
+    if (card) card.hidden = !inTelegram;
+    if (syncNote) syncNote.hidden = inTelegram;
+    const shareRow = el("rowShareSchedule");
+    if (shareRow) shareRow.hidden = inTelegram;
+    const shareSub = el("profileShareSub");
+    if (shareSub) {
+      shareSub.textContent = state.group ? "скопировать ссылку для группы ".concat(state.group) : "скопировать ссылку на расписание";
+    }
+    if (!inTelegram) return;
+    const nameEl = el("tgProfileName");
+    const userEl = el("tgProfileUsername");
+    const metaEl = el("tgProfileMeta");
+    const badgeEl = el("tgSyncBadge");
+    const initialsEl = el("tgProfileInitials");
+    const photoEl = el("tgProfilePhoto");
+    const groupChipText = el("tgStatGroupText");
+    const activityText = el("tgStatActivityText");
+    if (nameEl) nameEl.textContent = tgUser.fullName;
+    if (userEl) {
+      userEl.textContent = tgUser.username ? "@".concat(tgUser.username) : "";
+      userEl.hidden = !tgUser.username;
+    }
+    if (initialsEl) initialsEl.textContent = tgUser.initials;
+    if (photoEl) {
+      if (tgUser.photoUrl) {
+        photoEl.onerror = () => {
+          photoEl.hidden = true;
+          if (initialsEl) initialsEl.hidden = false;
+        };
+        photoEl.onload = () => {
+          photoEl.hidden = false;
+          if (initialsEl) initialsEl.hidden = true;
+        };
+        if (photoEl.getAttribute("src") !== tgUser.photoUrl) {
+          photoEl.setAttribute("src", tgUser.photoUrl);
+        } else if (photoEl.complete && photoEl.naturalWidth > 0) {
+          photoEl.hidden = false;
+          if (initialsEl) initialsEl.hidden = true;
+        }
+      } else {
+        photoEl.removeAttribute("src");
+        photoEl.hidden = true;
+        if (initialsEl) initialsEl.hidden = false;
+      }
+    }
+    if (badgeEl) {
+      const synced = Boolean(initData);
+      badgeEl.textContent = synced ? "Синхронизация TG" : "Telegram";
+      badgeEl.classList.toggle("is-synced", synced);
+    }
+    const faculty = state.data && state.group ? facultyOf(state.data, state.group) : null;
+    const weekType = state.data ? resolveWeekType(toISODate(minskNow()), state.data.weekCalendar, (_b = state.data.meta) == null ? void 0 : _b.semesterStart) : "";
+    if (metaEl) {
+      const parts = [
+        (faculty == null ? void 0 : faculty.short) || "",
+        state.group ? courseLabel(state.group) : "",
+        weekType ? "неделя ".concat(weekType) : ""
+      ].filter(Boolean);
+      metaEl.textContent = parts.length ? parts.join(" · ") : "Расписание БТЭУ ПК";
+    }
+    if (groupChipText) {
+      groupChipText.textContent = state.group ? "".concat(state.group).concat((faculty == null ? void 0 : faculty.short) ? " · ".concat(faculty.short) : "") : "Выбрать группу";
+    }
+    if (activityText) {
+      const reactionsCount = countStoredReactions(readReactions());
+      const ovSub = ((_c = el("profileOvSub")) == null ? void 0 : _c.textContent) || "";
+      const ovMatch = ovSub.match(/\d+/);
+      const editsCount = ovMatch ? Number(ovMatch[0]) : 0;
+      const stats = [];
+      stats.push(editsCount > 0 ? "".concat(editsCount, " прав.") : "0 правок");
+      if (reactionsCount > 0) stats.push("".concat(reactionsCount, " мет."));
+      activityText.textContent = stats.join(" · ");
+    }
+  }
+  async function shareCurrentSchedule() {
+    var _a2, _b;
+    haptic("light");
+    const faculty = state.data && state.group ? facultyOf(state.data, state.group) : null;
+    const weekType = state.data ? resolveWeekType(toISODate(minskNow()), state.data.weekCalendar, (_a2 = state.data.meta) == null ? void 0 : _a2.semesterStart) : "";
+    const shareUrl = (() => {
+      try {
+        const u = new URL(window.location.href);
+        u.search = "";
+        u.hash = "";
+        if (state.group) u.searchParams.set("group", state.group);
+        return u.toString();
+      } catch (e) {
+        return "";
+      }
+    })();
+    const text = formatGroupShareText({
+      group: state.group || "",
+      facultyShort: (faculty == null ? void 0 : faculty.short) || "",
+      weekType,
+      url: shareUrl
+    });
+    try {
+      if (navigator.share && typeof navigator.share === "function") {
+        await navigator.share({ title: "Расписание БТЭУ ПК", text });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+    try {
+      if ((_b = navigator.clipboard) == null ? void 0 : _b.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast("Ссылка скопирована");
+        return;
+      }
+    } catch (e) {
+    }
+    showToast("Не удалось скопировать");
+  }
   function renderProfile() {
     var _a2;
     if (!state.data) return;
+    syncProfileHero();
     dom.faqPanel.innerHTML = FAQ.map(
       (item, index) => '\n    <div class="faq-item'.concat(index === 0 ? " is-open" : "", '">\n      <button class="faq-q" type="button" aria-expanded="').concat(index === 0, '" aria-controls="faq-answer-').concat(index, '">\n        <span>').concat(escapeHtml(item.q), '</span>\n        <svg class="icon chevron"><use href="#i-chevron-down"/></svg>\n      </button>\n      <div class="faq-a" id="faq-answer-').concat(index, '" aria-hidden="').concat(index !== 0, '">').concat(escapeHtml(item.a), "</div>\n    </div>")
     ).join("");
@@ -3098,7 +3467,7 @@
     renderAll();
   }
   function bindEvents() {
-    var _a2, _b, _c, _d;
+    var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j;
     const sessionFilters = el("sessionFilters");
     sessionFilters == null ? void 0 : sessionFilters.addEventListener("click", (event) => {
       const button = event.target.closest("[data-session-filter]");
@@ -3429,7 +3798,495 @@
         loadData();
       }
     });
+    (_e = el("liveStatusIsland")) == null ? void 0 : _e.addEventListener("click", () => {
+      var _a3;
+      haptic();
+      const island = el("liveStatusIsland");
+      if ((island == null ? void 0 : island.dataset.kind) === "done") {
+        showScreen("calls");
+        return;
+      }
+      const nowSlot = (_a3 = dom.scheduleBody) == null ? void 0 : _a3.querySelector(".d2-slot.is-now, .lesson.is-now, .d2-gap.is-next, .d2-slot");
+      if (nowSlot) {
+        nowSlot.scrollIntoView({ behavior: "smooth", block: "center" });
+        nowSlot.classList.add("is-highlighted");
+        setTimeout(() => nowSlot.classList.remove("is-highlighted"), 1100);
+      }
+    });
+    (_f = el("tgStatGroup")) == null ? void 0 : _f.addEventListener("click", () => {
+      var _a3;
+      haptic("light");
+      (_a3 = el("rowGroup")) == null ? void 0 : _a3.click();
+    });
+    (_g = el("tgStatActivity")) == null ? void 0 : _g.addEventListener("click", () => {
+      var _a3;
+      haptic("light");
+      (_a3 = el("rowOverrides")) == null ? void 0 : _a3.click();
+    });
+    (_h = el("tgShareGroupBtn")) == null ? void 0 : _h.addEventListener("click", () => {
+      void shareCurrentSchedule();
+    });
+    (_i = el("rowShareSchedule")) == null ? void 0 : _i.addEventListener("click", () => {
+      void shareCurrentSchedule();
+    });
+    const bindPrefToggle = (id, key, fallback, rerender = false) => {
+      var _a3;
+      (_a3 = el(id)) == null ? void 0 : _a3.addEventListener("click", () => {
+        const next = !readBoolPref(key, fallback);
+        store.set(key, String(next));
+        applyBehaviorPrefs();
+        haptic();
+        if (rerender && state.data && isV2()) renderSchedule({ quiet: true });
+      });
+    };
+    bindPrefToggle("prefLiveIslandSwitch", PREF_LIVE_ISLAND, true, false);
+    bindPrefToggle("prefCompactDaySwitch", PREF_COMPACT_DAY, false, true);
+    bindPrefToggle("prefHapticsSwitch", PREF_HAPTICS, true, false);
+    (_j = el("dockDateChip")) == null ? void 0 : _j.addEventListener("click", () => {
+      haptic("light");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    bindStickyScroll();
+    bindSheetSwipeDismiss();
     bindSwipes();
+    bindPullToRefresh();
+    bindLessonContextMenu();
+    bindToast();
+  }
+  function syncDockDateChip() {
+    const chip = el("dockDateChip");
+    if (!chip || !state.date) return;
+    const date = fromISODate(state.date);
+    const shortMonths = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+    const label = state.view === "week" ? "Неделя" : "".concat(date.getDate(), " ").concat(shortMonths[date.getMonth()]);
+    chip.textContent = label;
+  }
+  function syncExamsTabBadge() {
+    const badge = el("examsTabBadge");
+    if (!badge) return;
+    const group = state.data && state.group ? groupData(state.group) : null;
+    const info = computeUpcomingExamBadge((group == null ? void 0 : group.exams) || [], toISODate(minskNow()), 3);
+    if (!info.count) {
+      badge.hidden = true;
+      badge.textContent = "";
+      return;
+    }
+    badge.hidden = false;
+    badge.textContent = info.label;
+    badge.dataset.urgent = info.daysLeft === 0 ? "true" : "false";
+  }
+  var toastTimer = 0;
+  var toastUndoFn = null;
+  function hideToast() {
+    const node = el("unicToast");
+    if (!node) return;
+    window.clearTimeout(toastTimer);
+    toastUndoFn = null;
+    node.classList.remove("is-visible");
+    window.setTimeout(() => {
+      if (!node.classList.contains("is-visible")) node.hidden = true;
+    }, 220);
+  }
+  function showToast(message, { undo = null, duration = 3e3 } = {}) {
+    const node = el("unicToast");
+    const textNode = el("unicToastText");
+    const undoBtn = el("unicToastUndo");
+    const fill = el("unicToastFill");
+    if (!node || !textNode) return;
+    window.clearTimeout(toastTimer);
+    textNode.textContent = message;
+    toastUndoFn = typeof undo === "function" ? undo : null;
+    if (undoBtn) undoBtn.hidden = !toastUndoFn;
+    if (fill) {
+      fill.style.transition = "none";
+      fill.style.transform = "scaleX(1)";
+    }
+    node.hidden = false;
+    void node.offsetWidth;
+    node.classList.add("is-visible");
+    if (fill) {
+      fill.style.transition = "transform ".concat(duration, "ms linear");
+      fill.style.transform = "scaleX(0)";
+    }
+    toastTimer = window.setTimeout(hideToast, duration);
+  }
+  function bindToast() {
+    var _a2;
+    (_a2 = el("unicToastUndo")) == null ? void 0 : _a2.addEventListener("click", () => {
+      const fn = toastUndoFn;
+      hideToast();
+      if (fn) {
+        haptic("light");
+        fn();
+      }
+    });
+  }
+  function readReactions() {
+    try {
+      const parsed = JSON.parse(store.get(REACTIONS_KEY) || "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function writeReactions(map) {
+    store.set(REACTIONS_KEY, JSON.stringify(map));
+  }
+  function cardLessonMeta(card) {
+    return {
+      subject: card.dataset.ctxSubject || "Пара",
+      pair: card.dataset.ctxPair || "",
+      start: card.dataset.ctxStart || "",
+      end: card.dataset.ctxEnd || "",
+      room: card.dataset.ctxRoom || "",
+      teacher: card.dataset.ctxTeacher || "",
+      type: card.dataset.ctxType || "",
+      subgroup: card.dataset.ctxSub || "",
+      ovKey: card.dataset.ctxOv || ""
+    };
+  }
+  function paintCardReactions() {
+    if (!dom.scheduleBody) return;
+    const map = readReactions();
+    dom.scheduleBody.querySelectorAll(".l2-card[data-ctx-subject]").forEach((card) => {
+      const box = card.querySelector(".l2-reactions");
+      if (!box) return;
+      const key = lessonReactionKey(state.date, cardLessonMeta(card));
+      const list = Array.isArray(map[key]) ? map[key] : [];
+      const active = REACTION_META.filter((item) => list.includes(item.id));
+      if (!active.length) {
+        box.hidden = true;
+        box.innerHTML = "";
+        return;
+      }
+      box.hidden = false;
+      box.innerHTML = active.map((item) => '<button class="l2-react-chip" type="button" data-inline-react="'.concat(escapeHtml(item.id), '" data-react-key="').concat(escapeHtml(key), '">').concat(escapeHtml(item.label), "</button>")).join("");
+    });
+  }
+  function toggleReaction(key, reactId) {
+    var _a2;
+    const map = readReactions();
+    const prev = Array.isArray(map[key]) ? map[key].slice() : [];
+    const next = prev.includes(reactId) ? prev.filter((id) => id !== reactId) : [...prev, reactId];
+    if (next.length) map[key] = next;
+    else delete map[key];
+    writeReactions(map);
+    paintCardReactions();
+    const label = ((_a2 = REACTION_META.find((item) => item.id === reactId)) == null ? void 0 : _a2.label) || reactId;
+    const added = next.includes(reactId);
+    showToast(added ? "Метка «".concat(label, "» добавлена") : "Метка «".concat(label, "» снята"), {
+      undo: () => {
+        const cur = readReactions();
+        if (prev.length) cur[key] = prev;
+        else delete cur[key];
+        writeReactions(cur);
+        paintCardReactions();
+      }
+    });
+  }
+  var ctxCard = null;
+  var ctxMeta = null;
+  function openLessonCtx(card) {
+    const backdrop = el("lessonCtxBackdrop");
+    if (!backdrop || !card) return;
+    ctxCard = card;
+    ctxMeta = cardLessonMeta(card);
+    const key = lessonReactionKey(state.date, ctxMeta);
+    const active = readReactions()[key] || [];
+    el("lessonCtxMeta").textContent = [
+      ctxMeta.pair ? "".concat(ctxMeta.pair, "-я пара") : "",
+      [ctxMeta.start, ctxMeta.end].filter(Boolean).join("–"),
+      ctxMeta.type
+    ].filter(Boolean).join(" · ");
+    el("lessonCtxTitle").textContent = ctxMeta.subject;
+    el("lessonCtxSub").textContent = [
+      ctxMeta.room ? "ауд. ".concat(ctxMeta.room) : "",
+      ctxMeta.teacher
+    ].filter(Boolean).join(" · ");
+    backdrop.querySelectorAll("[data-ctx-react]").forEach((btn) => {
+      const on = active.includes(btn.dataset.ctxReact);
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    const editBtn = backdrop.querySelector('[data-ctx-action="edit"]');
+    if (editBtn) editBtn.hidden = !ctxMeta.ovKey;
+    haptic("medium");
+    backdrop.hidden = false;
+    void backdrop.offsetWidth;
+    backdrop.classList.add("is-open");
+  }
+  function closeLessonCtx() {
+    const backdrop = el("lessonCtxBackdrop");
+    if (!backdrop || backdrop.hidden) return;
+    backdrop.classList.remove("is-open");
+    window.setTimeout(() => {
+      if (!backdrop.classList.contains("is-open")) backdrop.hidden = true;
+    }, 180);
+  }
+  async function copyLessonText(text, successMsg) {
+    var _a2;
+    try {
+      if ((_a2 = navigator.clipboard) == null ? void 0 : _a2.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      hapticResult("success");
+      showToast(successMsg);
+    } catch (e) {
+      showToast("Не удалось скопировать");
+    }
+  }
+  function bindLessonContextMenu() {
+    var _a2, _b, _c, _d, _e, _f;
+    const backdrop = el("lessonCtxBackdrop");
+    let pressTimer = 0;
+    let startX = 0;
+    let startY = 0;
+    (_a2 = dom.scheduleBody) == null ? void 0 : _a2.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-inline-react]");
+      if (!chip) return;
+      event.stopPropagation();
+      haptic("light");
+      toggleReaction(chip.dataset.reactKey, chip.dataset.inlineReact);
+    });
+    (_b = dom.scheduleBody) == null ? void 0 : _b.addEventListener("contextmenu", (event) => {
+      const card = event.target.closest(".l2-card[data-ctx-subject]");
+      if (!card) return;
+      event.preventDefault();
+      openLessonCtx(card);
+    });
+    (_c = dom.scheduleBody) == null ? void 0 : _c.addEventListener("touchstart", (event) => {
+      if (event.touches.length !== 1) return;
+      const card = event.target.closest(".l2-card[data-ctx-subject]");
+      if (!card || event.target.closest("button")) return;
+      startX = event.touches[0].clientX;
+      startY = event.touches[0].clientY;
+      window.clearTimeout(pressTimer);
+      pressTimer = window.setTimeout(() => {
+        openLessonCtx(card);
+      }, 420);
+    }, { passive: true });
+    const cancelPress = () => window.clearTimeout(pressTimer);
+    (_d = dom.scheduleBody) == null ? void 0 : _d.addEventListener("touchmove", (event) => {
+      if (!event.touches[0]) return;
+      if (Math.hypot(event.touches[0].clientX - startX, event.touches[0].clientY - startY) > 10) {
+        cancelPress();
+      }
+    }, { passive: true });
+    (_e = dom.scheduleBody) == null ? void 0 : _e.addEventListener("touchend", cancelPress, { passive: true });
+    (_f = dom.scheduleBody) == null ? void 0 : _f.addEventListener("touchcancel", cancelPress, { passive: true });
+    backdrop == null ? void 0 : backdrop.addEventListener("click", (event) => {
+      var _a3;
+      if (event.target === backdrop) {
+        closeLessonCtx();
+        return;
+      }
+      const reactBtn = event.target.closest("[data-ctx-react]");
+      if (reactBtn && ctxMeta) {
+        const key = lessonReactionKey(state.date, ctxMeta);
+        haptic("light");
+        toggleReaction(key, reactBtn.dataset.ctxReact);
+        closeLessonCtx();
+        return;
+      }
+      const actionBtn = event.target.closest("[data-ctx-action]");
+      if (!actionBtn || !ctxMeta) return;
+      const action = actionBtn.dataset.ctxAction;
+      const meta = ctxMeta;
+      const card = ctxCard;
+      closeLessonCtx();
+      if (action === "edit") {
+        (_a3 = card == null ? void 0 : card.querySelector(".ov-edit")) == null ? void 0 : _a3.click();
+        return;
+      }
+      const text = formatLessonShareText(meta, {
+        dateLabel: state.date ? ruDate(state.date) : "",
+        groupName: state.group || ""
+      });
+      if (action === "copy") {
+        void copyLessonText(text, "Пара скопирована ✓");
+      } else if (action === "share") {
+        if (navigator.share) {
+          navigator.share({ text }).catch(() => {
+            void copyLessonText(text, "Текст готов для пересылки");
+          });
+        } else {
+          void copyLessonText(text, "Текст готов для пересылки");
+        }
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeLessonCtx();
+    });
+  }
+  function bindPullToRefresh() {
+    const indicator = el("pullRefreshIndicator");
+    if (!indicator) return;
+    let tracking = false;
+    let startY = 0;
+    let pull = 0;
+    let refreshing = false;
+    document.addEventListener("touchstart", (event) => {
+      if (refreshing || event.touches.length !== 1 || state.screen !== "schedule") return;
+      if (window.scrollY > 2 || event.target.closest(".sheet-backdrop, .calendar-backdrop, .ctx-backdrop")) return;
+      tracking = true;
+      startY = event.touches[0].clientY;
+      pull = 0;
+    }, { passive: true });
+    document.addEventListener("touchmove", (event) => {
+      if (!tracking || !event.touches[0]) return;
+      const dy = event.touches[0].clientY - startY;
+      if (dy <= 0 || window.scrollY > 2) {
+        if (pull > 0) {
+          pull = 0;
+          indicator.style.transform = "";
+          indicator.classList.remove("is-pulling", "is-armed");
+        }
+        return;
+      }
+      pull = Math.min(82, dy * 0.45);
+      indicator.classList.add("is-pulling");
+      indicator.classList.toggle("is-armed", pull >= 50);
+      indicator.style.transform = "translate3d(0, ".concat(pull - 44, "px, 0)");
+      indicator.style.opacity = String(Math.min(1, pull / 48));
+    }, { passive: true });
+    const endPull = () => {
+      if (!tracking) return;
+      tracking = false;
+      const armed = pull >= 50 && !refreshing;
+      pull = 0;
+      indicator.classList.remove("is-armed");
+      if (armed) {
+        refreshing = true;
+        haptic("medium");
+        indicator.classList.add("is-refreshing");
+        indicator.style.transform = "translate3d(0, 8px, 0)";
+        indicator.style.opacity = "1";
+        Promise.resolve(loadData()).finally(() => {
+          refreshing = false;
+          indicator.classList.remove("is-pulling", "is-refreshing");
+          indicator.style.transform = "";
+          indicator.style.opacity = "";
+          showToast("Расписание обновлено");
+        });
+        return;
+      }
+      indicator.classList.remove("is-pulling");
+      indicator.style.transform = "";
+      indicator.style.opacity = "";
+    };
+    document.addEventListener("touchend", endPull, { passive: true });
+    document.addEventListener("touchcancel", endPull, { passive: true });
+  }
+  function bindStickyScroll() {
+    const dock = el("scheduleStickyDock");
+    const pill = el("scrollDatePill");
+    let lastStuck = false;
+    let hidePillTimer = 0;
+    const updateScrollPill = () => {
+      if (!pill) return;
+      let text = "";
+      if (state.screen === "schedule" && state.view === "week") {
+        const headings = [...document.querySelectorAll("#scheduleBody .w2-day .w2-name b")];
+        const active = headings.filter((h) => h.getBoundingClientRect().top <= 130).pop();
+        text = active ? active.textContent.trim() : "";
+      }
+      if (!text || window.scrollY < 160) {
+        pill.classList.remove("is-visible");
+        return;
+      }
+      pill.textContent = text;
+      pill.classList.add("is-visible");
+      window.clearTimeout(hidePillTimer);
+      hidePillTimer = window.setTimeout(() => pill.classList.remove("is-visible"), 950);
+    };
+    let scrollTick = false;
+    const runSync = () => {
+      scrollTick = false;
+      const y = window.scrollY;
+      if (dock) {
+        const stuck = lastStuck ? y > 24 : y > 56;
+        if (stuck !== lastStuck) {
+          lastStuck = stuck;
+          dock.classList.toggle("is-stuck", stuck);
+        }
+      }
+      updateScrollPill();
+    };
+    const sync = () => {
+      if (scrollTick) return;
+      scrollTick = true;
+      requestAnimationFrame(runSync);
+    };
+    window.addEventListener("scroll", sync, { passive: true });
+    runSync();
+  }
+  function bindSheetSwipeDismiss() {
+    let activeSheet = null;
+    let startY = 0;
+    let startX = 0;
+    let deltaY = 0;
+    let dragging = false;
+    document.addEventListener("touchstart", (event) => {
+      if (event.touches.length !== 1) return;
+      const target = event.target;
+      const sheet = target.closest(".sheet, .calendar-sheet");
+      if (!sheet) return;
+      const fromHandle = Boolean(target.closest(".sheet-drag-handle, .cal-sheet-handle"));
+      if (!fromHandle && sheet.scrollTop > 0) return;
+      activeSheet = sheet;
+      startY = event.touches[0].clientY;
+      startX = event.touches[0].clientX;
+      deltaY = 0;
+      dragging = false;
+    }, { passive: true });
+    document.addEventListener("touchmove", (event) => {
+      if (!activeSheet) return;
+      const dy = event.touches[0].clientY - startY;
+      const dx = event.touches[0].clientX - startX;
+      if (!dragging) {
+        if (dy < 8 || Math.abs(dx) > dy) {
+          if (Math.abs(dx) > 16 || dy < -8) activeSheet = null;
+          return;
+        }
+        if (activeSheet.scrollTop > 0) {
+          activeSheet = null;
+          return;
+        }
+        dragging = true;
+        activeSheet.classList.add("is-dragging");
+      }
+      deltaY = Math.max(0, dy);
+      activeSheet.style.transform = "translate3d(0, ".concat(deltaY, "px, 0)");
+    }, { passive: true });
+    const settle = () => {
+      var _a2;
+      if (!activeSheet) return;
+      const sheet = activeSheet;
+      const moved = deltaY;
+      const wasDragging = dragging;
+      activeSheet = null;
+      dragging = false;
+      deltaY = 0;
+      sheet.classList.remove("is-dragging");
+      if (wasDragging && moved > 76) {
+        sheet.style.transform = "";
+        haptic();
+        (_a2 = sheet.querySelector(".sheet-close, .calendar-close")) == null ? void 0 : _a2.click();
+        return;
+      }
+      sheet.style.transform = "";
+    };
+    document.addEventListener("touchend", settle, { passive: true });
+    document.addEventListener("touchcancel", settle, { passive: true });
   }
   var SWIPE_THRESHOLD = 64;
   var SWIPE_EDGE = 24;
@@ -3557,20 +4414,17 @@
       fatal(error);
     }
   }
-  function startApp() {
-    initTelegram();
-    cleanupLegacyOfflineArtifacts();
-    applyDesign(store.get(DESIGN_KEY));
-    bindEvents();
-    if (!initData) {
-      renderSkeletons();
-      showScreen("gate");
-      renderGate("missing_init_data");
-      markReady();
-      return;
+  async function isExternalAccessEnabled() {
+    try {
+      const result = await fetchJson("/api/access", {}, 3500);
+      return Boolean(result.ok && result.data && result.data.externalAccess === true);
+    } catch (e) {
+      return false;
     }
+  }
+  function bootMain() {
     overrideController.wire();
-    void overrideController.sync();
+    if (initData) void overrideController.sync();
     const params = new URLSearchParams(location.search);
     const urlGroup = params.get("group");
     const urlLang = params.get("lang");
@@ -3595,6 +4449,27 @@
     const dataLoading = loadData({ fromBoot: true });
     markReady();
     dataLoading.then(() => finalizeLoadedData({ targetScreen, restoring, pendingSync })).catch(fatal);
+  }
+  function startApp() {
+    initTelegram();
+    cleanupLegacyOfflineArtifacts();
+    applyDesign(store.get(DESIGN_KEY));
+    applyBehaviorPrefs();
+    bindEvents();
+    if (!initData) {
+      renderSkeletons();
+      isExternalAccessEnabled().then((allowed) => {
+        if (allowed) {
+          bootMain();
+          return;
+        }
+        showScreen("gate");
+        renderGate("missing_init_data");
+        markReady();
+      });
+      return;
+    }
+    bootMain();
   }
   function openPickerScreen() {
     var _a2, _b, _c, _d;

@@ -38,10 +38,12 @@ import {
   FEEDBACK_LIMIT_PER_DAY,
   addFeedback,
   feedbackLeftToday,
+  getExternalAccess,
   getSettings,
   getState,
   saveGroup,
   saveLang,
+  setExternalAccess,
   setState,
   userKey,
   getWidgetState,
@@ -83,6 +85,52 @@ export const FEEDBACK_TOPICS = [
 const TOPIC_LABEL = Object.fromEntries(FEEDBACK_TOPICS.map((topic) => [topic.code, topic.label]));
 
 const NO_LANG = 'none';
+
+/** Проверяет, что команду управления доступом отправил основатель в личном чате. */
+function isFounder(env, userId, chat) {
+  if (!userId || (chat && chat.type && chat.type !== 'private')) return false;
+  const uid = String(userId).trim();
+  if (!/^\d+$/.test(uid)) return false;
+
+  const configured = String(env?.FOUNDER_ID || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => /^\d+$/.test(item));
+  if (configured.length > 0) return configured.includes(uid);
+
+  // Резерв: если FOUNDER_ID не задан, разрешаем только личный чат FEEDBACK_CHAT_ID
+  const feedbackChat = String(env?.FEEDBACK_CHAT_ID || '').trim();
+  if (/^\d+$/.test(feedbackChat) && feedbackChat === uid && (!chat || String(chat.id) === uid)) {
+    return true;
+  }
+  return false;
+}
+
+function externalAccessKeyboard(enabled) {
+  return {
+    inline_keyboard: [[
+      {
+        text: enabled ? '🔒 Закрыть доступ вне ТГ' : '🔓 Открыть доступ вне ТГ',
+        callback_data: enabled ? 'extaccess:off' : 'extaccess:on',
+      },
+    ]],
+  };
+}
+
+function externalAccessText(enabled) {
+  return [
+    enabled
+      ? '🔓 <b>Доступ вне Telegram: ОТКРЫТ</b>'
+      : '🔒 <b>Доступ вне Telegram: ЗАКРЫТ</b>',
+    '',
+    enabled
+      ? 'Сейчас расписание можно открывать в обычном браузере (режим тестирования).'
+      : 'Сейчас расписание открывается только внутри Telegram Mini App.',
+    '<i>Личные настройки, правки и обратная связь всегда защищены подписью Telegram.</i>',
+    '',
+    'Команды: <code>/web on</code> · <code>/web off</code> · <code>/web status</code>',
+  ].join('\n');
+}
 
 // Telegram API
 async function call(env, method, payload) {
@@ -582,6 +630,34 @@ async function handleMessage(env, data, message, base, now, request) {
     return;
   }
 
+  const webCmd = text.match(/^\/(?:web|external)(?:@\w+)?(?:\s+(\S+))?$/i);
+  if (webCmd) {
+    if (!isFounder(env, userId, message.chat)) {
+      await sendMessage(env, chatId, '⛔ Команда доступна только основателю.');
+      return;
+    }
+    const arg = (webCmd[1] || 'status').toLowerCase();
+    let enabled;
+    if (['on', 'open', '1', 'true', 'открыть'].includes(arg)) {
+      enabled = true;
+      await setExternalAccess(env, true);
+    } else if (['off', 'close', '0', 'false', 'закрыть'].includes(arg)) {
+      enabled = false;
+      await setExternalAccess(env, false);
+    } else if (['status', 'статус'].includes(arg)) {
+      enabled = await getExternalAccess(env);
+    } else {
+      await sendMessage(
+        env,
+        chatId,
+        'Использование: <code>/web on</code>, <code>/web off</code> или <code>/web status</code>.',
+      );
+      return;
+    }
+    await sendMessage(env, chatId, externalAccessText(enabled), externalAccessKeyboard(enabled));
+    return;
+  }
+
   if (text === BTN.widget || text.startsWith('/widget')) {
     if (!group) return askGroup(env, data, chatId, userId);
     await sendScheduleWidget(env, data, message, base, now, request, settings);
@@ -723,6 +799,18 @@ async function handleCallback(env, data, callback, base, now) {
 
   if (value === 'noop' || value === 'close') {
     await answerCallback(env, callback.id);
+    return;
+  }
+
+  if (value === 'extaccess:on' || value === 'extaccess:off') {
+    if (!isFounder(env, userId, callback.message?.chat)) {
+      await answerCallback(env, callback.id, 'Только для основателя');
+      return;
+    }
+    const enabled = value === 'extaccess:on';
+    await setExternalAccess(env, enabled);
+    await answerCallback(env, callback.id, enabled ? 'Доступ вне ТГ открыт' : 'Доступ вне ТГ закрыт');
+    await editMessage(env, chatId, messageId, externalAccessText(enabled), externalAccessKeyboard(enabled));
     return;
   }
 

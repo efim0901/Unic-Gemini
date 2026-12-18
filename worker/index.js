@@ -24,7 +24,7 @@
 import { currentPair, facultyOf, findGroup, scheduleFor, toISODate } from '../public/core.js';
 import { MAX_BODY_BYTES, sanitizeOverrides } from '../public/overrides.js';
 import { FEEDBACK_TOPICS, handleUpdate, registerWebhook, submitFeedback } from './bot.js';
-import { getOverrides, getSettings, listFeedback, saveGroup, saveLang, saveOverrides } from './store.js';
+import { getExternalAccess, getOverrides, getSettings, listFeedback, saveGroup, saveLang, saveOverrides } from './store.js';
 import { verifyInitData } from './telegram-auth.js';
 
 /** Темы обращений, которые принимает API, - те же, что рисует мини-приложение. */
@@ -96,15 +96,22 @@ async function apiHealth(request, env) {
   );
 }
 
+async function apiAccess(env) {
+  const externalAccess = await getExternalAccess(env);
+  return json({ externalAccess }, 200, 'no-store');
+}
+
 async function requireTelegram(request, env) {
   const auth = await telegramAuth(request, env);
-  if (!auth.ok) {
-    return {
-      auth: null,
-      response: json({ error: 'telegram_only', reason: auth.reason }, 401),
-    };
+  if (auth.ok) return { auth, external: false, response: null };
+  if (await getExternalAccess(env)) {
+    return { auth: null, external: true, response: null };
   }
-  return { auth, response: null };
+  return {
+    auth: null,
+    external: false,
+    response: json({ error: 'telegram_only', reason: auth.reason }, 401),
+  };
 }
 
 async function apiGroups(request, env) {
@@ -124,7 +131,7 @@ async function apiGroups(request, env) {
       })),
     },
     200,
-    'public, max-age=3600',
+    access.external ? 'no-store' : 'public, max-age=3600',
   );
 }
 
@@ -169,7 +176,7 @@ async function apiSchedule(request, env, url) {
       updatedAt: data.meta?.updated_at,
     },
     200,
-    'private, max-age=60',
+    access.external ? 'no-store' : 'private, max-age=60',
   );
 }
 
@@ -466,7 +473,9 @@ async function protectedAsset(request, env) {
   const asset = await env.ASSETS.fetch(new Request(request.url, { method: 'GET' }));
   const headers = new Headers({
     // no-transform: Cloudflare не перекодирует ответ (zstd/br), клиент получает простой JSON
-    'cache-control': 'private, max-age=300, must-revalidate, no-transform',
+    'cache-control': access.external
+      ? 'no-store, must-revalidate, no-transform'
+      : 'private, max-age=300, must-revalidate, no-transform',
     'x-content-type-options': 'nosniff',
     vary: 'Accept-Encoding',
   });
@@ -494,6 +503,10 @@ export default {
 
     try {
       if (path === '/api/health') return await apiHealth(request, env);
+      if (path === '/api/access') {
+        if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
+        return await apiAccess(env);
+      }
       if (path === '/api/groups') return await apiGroups(request, env);
       if (path === '/api/schedule') return await apiSchedule(request, env, url);
       if (path === '/api/native/schedule') return await apiNativeSchedule(request, env);

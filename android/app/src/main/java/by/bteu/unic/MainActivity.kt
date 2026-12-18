@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         rootLayout = FrameLayout(this).apply {
-            setBackgroundColor(AndroidColor.parseColor("#070A14"))
+            setBackgroundColor(AndroidColor.parseColor("#131518"))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, backCallback)
         setupInsetsListener()
-        syncSystemBars("#070A14", isLight = false)
+        syncSystemBars("#131518", isLight = false)
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)

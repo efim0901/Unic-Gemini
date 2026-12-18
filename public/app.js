@@ -38,6 +38,13 @@ import {
   toISODate,
   typeTone,
   upcomingPair,
+  parseTelegramUser,
+  countStoredReactions,
+  formatGroupShareText,
+  computeLiveIslandState,
+  computeUpcomingExamBadge,
+  formatLessonShareText,
+  lessonReactionKey,
 } from './core.js';
 import { DESIGN_KEY, calendarMarks, callsRail, dayRail, daySpotlight, examsList, groupPicker, normalizeDesign, pairsWord, spatialForm, teacherDays, weekStrips } from './layout-v2.js';
 import { createOverridesController } from './overrides-ui.js';
@@ -62,6 +69,7 @@ setInterval(() => {
     overrideController.addControls();
   } else if (state.screen === 'schedule') {
     renderLiveCard({ quiet: true });
+    renderLiveIsland();
     refreshLessonTimeStates(now);
     if (state.view === 'day' && state.dayTimelineSource) {
       renderDayTimeline(state.dayTimelineSource.lessons, state.dayTimelineSource.iso, { quiet: true });
@@ -72,6 +80,15 @@ const GROUP_KEY = 'bteu.group';
 const LANG_KEY = 'bteu.lang';
 const VIEW_KEY = 'bteu.view';
 const PENDING_KEY = 'bteu.sync';
+const PREF_LIVE_ISLAND = 'unic.pref.liveIsland.v1';
+const PREF_COMPACT_DAY = 'unic.pref.compactDay.v1';
+const PREF_HAPTICS = 'unic.pref.haptics.v1';
+const REACTIONS_KEY = 'unic.reactions.v1';
+const REACTION_META = [
+  { id: 'seen', label: '✓ Был' },
+  { id: 'hw', label: '⚠ ДЗ' },
+  { id: 'pin', label: '📌 Важно' },
+];
 
 // localStorage в WebView бывает недоступен или очищается: ни одна операция не должна падать
 const memoryStore = {};
@@ -310,7 +327,27 @@ function tgSupports(version) {
   return Boolean(tg) && (typeof tg.isVersionAtLeast !== 'function' || tg.isVersionAtLeast(version));
 }
 
+function readBoolPref(key, fallback) {
+  const raw = store.get(key);
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  return fallback;
+}
+
+function applyBehaviorPrefs() {
+  const liveOn = readBoolPref(PREF_LIVE_ISLAND, true);
+  const compactOn = readBoolPref(PREF_COMPACT_DAY, false);
+  const hapticsOn = readBoolPref(PREF_HAPTICS, true);
+  if (compactOn) document.documentElement.setAttribute('data-compact-day', 'true');
+  else document.documentElement.removeAttribute('data-compact-day');
+  el('prefLiveIslandSwitch')?.setAttribute('aria-checked', String(liveOn));
+  el('prefCompactDaySwitch')?.setAttribute('aria-checked', String(compactOn));
+  el('prefHapticsSwitch')?.setAttribute('aria-checked', String(hapticsOn));
+  renderLiveIsland();
+}
+
 function haptic(style = 'light') {
+  if (!readBoolPref(PREF_HAPTICS, true)) return;
   if (!tgSupports('6.1')) return;
   try {
     tg?.HapticFeedback?.impactOccurred?.(style);
@@ -320,6 +357,7 @@ function haptic(style = 'light') {
 }
 
 function hapticResult(type = 'success') {
+  if (!readBoolPref(PREF_HAPTICS, true)) return;
   if (!tgSupports('6.1')) return;
   try {
     tg?.HapticFeedback?.notificationOccurred?.(type);
@@ -337,8 +375,8 @@ function initTelegram() {
       if (window.UnicTheme?.apply) {
         window.UnicTheme.apply();
       } else {
-        tg.setHeaderColor?.('#070A14');
-        tg.setBackgroundColor?.('#070A14');
+        tg.setHeaderColor?.('#0c1220');
+        tg.setBackgroundColor?.('#0c1220');
       }
       tg.BackButton?.onClick(() => {
         if (overrideController.closeTop()) return;
@@ -619,6 +657,7 @@ function showScreen(name) {
   });
   moveGlider(TAB_BY_SCREEN[name]);
   if (name === 'schedule') moveViewThumb();
+  if (name === 'profile') syncProfileHero();
 
   syncTelegramBackButton();
   window.scrollTo(0, 0);
@@ -770,6 +809,9 @@ function renderAll() {
   renderSchedule();
   overrideController.addControls();
   overrideController.updateRow();
+  paintCardReactions();
+  syncDockDateChip();
+  syncExamsTabBadge();
   // Скрытые экраны не перерисовываем при каждом листании дня: помечаем устаревшими
   // и строим заново в момент открытия (showScreen). Раньше каждое нажатие «вперёд/назад»
   // пересобирало все пять экранов, а профиль ещё и сбрасывал раскрытый вопрос FAQ.
@@ -1020,6 +1062,39 @@ function renderLiveCard({ quiet = false } = {}) {
     </div>`;
 }
 
+function renderLiveIsland() {
+  const island = el('liveStatusIsland');
+  if (!island) return;
+  if (!readBoolPref(PREF_LIVE_ISLAND, true) || !state.data || !state.group || state.error || state.view !== 'day') {
+    island.hidden = true;
+    return;
+  }
+  const now = minskNow();
+  const isToday = state.date === toISODate(now);
+  if (!isToday) {
+    island.hidden = true;
+    return;
+  }
+  const info = dayData(state.date);
+  const items = info.lessons.concat(info.exams);
+  const status = computeLiveIslandState(items, now.getHours() * 60 + now.getMinutes(), {
+    groupName: state.group,
+    isToday,
+  });
+  if (!status.visible) {
+    island.hidden = true;
+    return;
+  }
+  island.hidden = false;
+  island.dataset.kind = status.kind;
+  const label = el('liveIslandLabel');
+  const meta = el('liveIslandMeta');
+  const fill = el('liveIslandFill');
+  if (label) label.textContent = status.label;
+  if (meta) meta.textContent = status.meta;
+  if (fill) fill.style.width = `${status.progress}%`;
+}
+
 /** Имя преподавателя в карточке — кнопка, открывающая его расписание; остальной текст (звания, пометки) обычный. */
 function teacherMeta(raw) {
   return teacherParts(raw)
@@ -1166,17 +1241,20 @@ function renderSchedule({ quiet = false } = {}) {
   state.swapDir = null;
   if (state.error) {
     dom.liveCard.innerHTML = '';
+    renderLiveIsland();
     dom.scheduleBody.innerHTML = emptyState('Нет связи с сервером', 'Не удалось загрузить расписание — проверьте сеть или отключите VPN.', true, 'signal');
     return;
   }
   if (!state.group) {
     dom.liveCard.innerHTML = '';
+    renderLiveIsland();
     dom.scheduleBody.innerHTML = emptyState('Группа не выбрана', 'Выберите факультет и группу, чтобы увидеть пары на каждый день.', 'picker', 'search');
     return;
   }
 
   if (state.view === 'week') {
     dom.liveCard.innerHTML = '';
+    renderLiveIsland();
     const box = document.getElementById('dayTimeline');
     if (box) box.hidden = true;
     if (isV2()) renderWeekV2();
@@ -1186,6 +1264,7 @@ function renderSchedule({ quiet = false } = {}) {
 
   if (isV2()) dom.liveCard.innerHTML = '';
   else renderLiveCard();
+  renderLiveIsland();
 
   const info = dayData(state.date);
   const todayIso = toISODate(minskNow());
@@ -1490,8 +1569,144 @@ function renderCalls({ quiet = false } = {}) {
     .join('');
 }
 
+function syncProfileHero() {
+  const card = el('profileIdentityCard');
+  const syncNote = el('tgSyncNote');
+  const tgUser = parseTelegramUser(tg?.initDataUnsafe?.user);
+  const inTelegram = Boolean(tgUser);
+
+  if (card) card.hidden = !inTelegram;
+  if (syncNote) syncNote.hidden = inTelegram;
+  const shareRow = el('rowShareSchedule');
+  if (shareRow) shareRow.hidden = inTelegram;
+
+  const shareSub = el('profileShareSub');
+  if (shareSub) {
+    shareSub.textContent = state.group
+      ? `скопировать ссылку для группы ${state.group}`
+      : 'скопировать ссылку на расписание';
+  }
+
+  if (!inTelegram) return;
+
+  const nameEl = el('tgProfileName');
+  const userEl = el('tgProfileUsername');
+  const metaEl = el('tgProfileMeta');
+  const badgeEl = el('tgSyncBadge');
+  const initialsEl = el('tgProfileInitials');
+  const photoEl = el('tgProfilePhoto');
+  const groupChipText = el('tgStatGroupText');
+  const activityText = el('tgStatActivityText');
+
+  if (nameEl) nameEl.textContent = tgUser.fullName;
+  if (userEl) {
+    userEl.textContent = tgUser.username ? `@${tgUser.username}` : '';
+    userEl.hidden = !tgUser.username;
+  }
+  if (initialsEl) initialsEl.textContent = tgUser.initials;
+  if (photoEl) {
+    if (tgUser.photoUrl) {
+      photoEl.onerror = () => {
+        photoEl.hidden = true;
+        if (initialsEl) initialsEl.hidden = false;
+      };
+      photoEl.onload = () => {
+        photoEl.hidden = false;
+        if (initialsEl) initialsEl.hidden = true;
+      };
+      if (photoEl.getAttribute('src') !== tgUser.photoUrl) {
+        photoEl.setAttribute('src', tgUser.photoUrl);
+      } else if (photoEl.complete && photoEl.naturalWidth > 0) {
+        photoEl.hidden = false;
+        if (initialsEl) initialsEl.hidden = true;
+      }
+    } else {
+      photoEl.removeAttribute('src');
+      photoEl.hidden = true;
+      if (initialsEl) initialsEl.hidden = false;
+    }
+  }
+  if (badgeEl) {
+    const synced = Boolean(initData);
+    badgeEl.textContent = synced ? 'Синхронизация TG' : 'Telegram';
+    badgeEl.classList.toggle('is-synced', synced);
+  }
+
+  const faculty = state.data && state.group ? facultyOf(state.data, state.group) : null;
+  const weekType = state.data
+    ? resolveWeekType(toISODate(minskNow()), state.data.weekCalendar, state.data.meta?.semesterStart)
+    : '';
+  if (metaEl) {
+    const parts = [
+      faculty?.short || '',
+      state.group ? courseLabel(state.group) : '',
+      weekType ? `неделя ${weekType}` : '',
+    ].filter(Boolean);
+    metaEl.textContent = parts.length ? parts.join(' · ') : 'Расписание БТЭУ ПК';
+  }
+  if (groupChipText) {
+    groupChipText.textContent = state.group
+      ? `${state.group}${faculty?.short ? ` · ${faculty.short}` : ''}`
+      : 'Выбрать группу';
+  }
+  if (activityText) {
+    const reactionsCount = countStoredReactions(readReactions());
+    const ovSub = el('profileOvSub')?.textContent || '';
+    const ovMatch = ovSub.match(/\d+/);
+    const editsCount = ovMatch ? Number(ovMatch[0]) : 0;
+    const stats = [];
+    stats.push(editsCount > 0 ? `${editsCount} прав.` : '0 правок');
+    if (reactionsCount > 0) stats.push(`${reactionsCount} мет.`);
+    activityText.textContent = stats.join(' · ');
+  }
+}
+
+async function shareCurrentSchedule() {
+  haptic('light');
+  const faculty = state.data && state.group ? facultyOf(state.data, state.group) : null;
+  const weekType = state.data
+    ? resolveWeekType(toISODate(minskNow()), state.data.weekCalendar, state.data.meta?.semesterStart)
+    : '';
+  const shareUrl = (() => {
+    try {
+      const u = new URL(window.location.href);
+      u.search = '';
+      u.hash = '';
+      if (state.group) u.searchParams.set('group', state.group);
+      return u.toString();
+    } catch {
+      return '';
+    }
+  })();
+  const text = formatGroupShareText({
+    group: state.group || '',
+    facultyShort: faculty?.short || '',
+    weekType,
+    url: shareUrl,
+  });
+  try {
+    if (navigator.share && typeof navigator.share === 'function') {
+      await navigator.share({ title: 'Расписание БТЭУ ПК', text });
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      showToast('Ссылка скопирована');
+      return;
+    }
+  } catch {
+    /* fallback below */
+  }
+  showToast('Не удалось скопировать');
+}
+
 function renderProfile() {
   if (!state.data) return;
+  syncProfileHero();
 
   dom.faqPanel.innerHTML = FAQ.map(
     (item, index) => `
@@ -2341,7 +2556,527 @@ function bindEvents() {
     }
   });
 
+  el('liveStatusIsland')?.addEventListener('click', () => {
+    haptic();
+    const island = el('liveStatusIsland');
+    if (island?.dataset.kind === 'done') {
+      showScreen('calls');
+      return;
+    }
+    const nowSlot = dom.scheduleBody?.querySelector('.d2-slot.is-now, .lesson.is-now, .d2-gap.is-next, .d2-slot');
+    if (nowSlot) {
+      nowSlot.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      nowSlot.classList.add('is-highlighted');
+      setTimeout(() => nowSlot.classList.remove('is-highlighted'), 1100);
+    }
+  });
+
+  el('tgStatGroup')?.addEventListener('click', () => {
+    haptic('light');
+    el('rowGroup')?.click();
+  });
+  el('tgStatActivity')?.addEventListener('click', () => {
+    haptic('light');
+    el('rowOverrides')?.click();
+  });
+  el('tgShareGroupBtn')?.addEventListener('click', () => { void shareCurrentSchedule(); });
+  el('rowShareSchedule')?.addEventListener('click', () => { void shareCurrentSchedule(); });
+
+  const bindPrefToggle = (id, key, fallback, rerender = false) => {
+    el(id)?.addEventListener('click', () => {
+      const next = !readBoolPref(key, fallback);
+      store.set(key, String(next));
+      applyBehaviorPrefs();
+      haptic();
+      if (rerender && state.data && isV2()) renderSchedule({ quiet: true });
+    });
+  };
+  bindPrefToggle('prefLiveIslandSwitch', PREF_LIVE_ISLAND, true, false);
+  bindPrefToggle('prefCompactDaySwitch', PREF_COMPACT_DAY, false, true);
+  bindPrefToggle('prefHapticsSwitch', PREF_HAPTICS, true, false);
+
+  el('dockDateChip')?.addEventListener('click', () => {
+    haptic('light');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  bindStickyScroll();
+  bindSheetSwipeDismiss();
   bindSwipes();
+  bindPullToRefresh();
+  bindLessonContextMenu();
+  bindToast();
+}
+
+function syncDockDateChip() {
+  const chip = el('dockDateChip');
+  if (!chip || !state.date) return;
+  const date = fromISODate(state.date);
+  const shortMonths = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const label = state.view === 'week'
+    ? 'Неделя'
+    : `${date.getDate()} ${shortMonths[date.getMonth()]}`;
+  chip.textContent = label;
+}
+
+function syncExamsTabBadge() {
+  const badge = el('examsTabBadge');
+  if (!badge) return;
+  const group = state.data && state.group ? groupData(state.group) : null;
+  const info = computeUpcomingExamBadge(group?.exams || [], toISODate(minskNow()), 3);
+  if (!info.count) {
+    badge.hidden = true;
+    badge.textContent = '';
+    return;
+  }
+  badge.hidden = false;
+  badge.textContent = info.label;
+  badge.dataset.urgent = info.daysLeft === 0 ? 'true' : 'false';
+}
+
+/* ── Плавающий тост с отменой (Undo) ── */
+let toastTimer = 0;
+let toastUndoFn = null;
+
+function hideToast() {
+  const node = el('unicToast');
+  if (!node) return;
+  window.clearTimeout(toastTimer);
+  toastUndoFn = null;
+  node.classList.remove('is-visible');
+  window.setTimeout(() => {
+    if (!node.classList.contains('is-visible')) node.hidden = true;
+  }, 220);
+}
+
+function showToast(message, { undo = null, duration = 3000 } = {}) {
+  const node = el('unicToast');
+  const textNode = el('unicToastText');
+  const undoBtn = el('unicToastUndo');
+  const fill = el('unicToastFill');
+  if (!node || !textNode) return;
+  window.clearTimeout(toastTimer);
+  textNode.textContent = message;
+  toastUndoFn = typeof undo === 'function' ? undo : null;
+  if (undoBtn) undoBtn.hidden = !toastUndoFn;
+  if (fill) {
+    fill.style.transition = 'none';
+    fill.style.transform = 'scaleX(1)';
+  }
+  node.hidden = false;
+  void node.offsetWidth;
+  node.classList.add('is-visible');
+  if (fill) {
+    fill.style.transition = `transform ${duration}ms linear`;
+    fill.style.transform = 'scaleX(0)';
+  }
+  toastTimer = window.setTimeout(hideToast, duration);
+}
+
+function bindToast() {
+  el('unicToastUndo')?.addEventListener('click', () => {
+    const fn = toastUndoFn;
+    hideToast();
+    if (fn) {
+      haptic('light');
+      fn();
+    }
+  });
+}
+
+/* ── Локальные реакции-метки на карточках пар ── */
+function readReactions() {
+  try {
+    const parsed = JSON.parse(store.get(REACTIONS_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeReactions(map) {
+  store.set(REACTIONS_KEY, JSON.stringify(map));
+}
+
+function cardLessonMeta(card) {
+  return {
+    subject: card.dataset.ctxSubject || 'Пара',
+    pair: card.dataset.ctxPair || '',
+    start: card.dataset.ctxStart || '',
+    end: card.dataset.ctxEnd || '',
+    room: card.dataset.ctxRoom || '',
+    teacher: card.dataset.ctxTeacher || '',
+    type: card.dataset.ctxType || '',
+    subgroup: card.dataset.ctxSub || '',
+    ovKey: card.dataset.ctxOv || '',
+  };
+}
+
+function paintCardReactions() {
+  if (!dom.scheduleBody) return;
+  const map = readReactions();
+  dom.scheduleBody.querySelectorAll('.l2-card[data-ctx-subject]').forEach((card) => {
+    const box = card.querySelector('.l2-reactions');
+    if (!box) return;
+    const key = lessonReactionKey(state.date, cardLessonMeta(card));
+    const list = Array.isArray(map[key]) ? map[key] : [];
+    const active = REACTION_META.filter((item) => list.includes(item.id));
+    if (!active.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = active
+      .map((item) => `<button class="l2-react-chip" type="button" data-inline-react="${escapeHtml(item.id)}" data-react-key="${escapeHtml(key)}">${escapeHtml(item.label)}</button>`)
+      .join('');
+  });
+}
+
+function toggleReaction(key, reactId) {
+  const map = readReactions();
+  const prev = Array.isArray(map[key]) ? map[key].slice() : [];
+  const next = prev.includes(reactId) ? prev.filter((id) => id !== reactId) : [...prev, reactId];
+  if (next.length) map[key] = next;
+  else delete map[key];
+  writeReactions(map);
+  paintCardReactions();
+  const label = REACTION_META.find((item) => item.id === reactId)?.label || reactId;
+  const added = next.includes(reactId);
+  showToast(added ? `Метка «${label}» добавлена` : `Метка «${label}» снята`, {
+    undo: () => {
+      const cur = readReactions();
+      if (prev.length) cur[key] = prev;
+      else delete cur[key];
+      writeReactions(cur);
+      paintCardReactions();
+    },
+  });
+}
+
+/* ── Контекстное меню пары по долгому тапу / правому клику ── */
+let ctxCard = null;
+let ctxMeta = null;
+
+function openLessonCtx(card) {
+  const backdrop = el('lessonCtxBackdrop');
+  if (!backdrop || !card) return;
+  ctxCard = card;
+  ctxMeta = cardLessonMeta(card);
+  const key = lessonReactionKey(state.date, ctxMeta);
+  const active = readReactions()[key] || [];
+  el('lessonCtxMeta').textContent = [
+    ctxMeta.pair ? `${ctxMeta.pair}-я пара` : '',
+    [ctxMeta.start, ctxMeta.end].filter(Boolean).join('–'),
+    ctxMeta.type,
+  ].filter(Boolean).join(' · ');
+  el('lessonCtxTitle').textContent = ctxMeta.subject;
+  el('lessonCtxSub').textContent = [
+    ctxMeta.room ? `ауд. ${ctxMeta.room}` : '',
+    ctxMeta.teacher,
+  ].filter(Boolean).join(' · ');
+  backdrop.querySelectorAll('[data-ctx-react]').forEach((btn) => {
+    const on = active.includes(btn.dataset.ctxReact);
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  const editBtn = backdrop.querySelector('[data-ctx-action="edit"]');
+  if (editBtn) editBtn.hidden = !ctxMeta.ovKey;
+  haptic('medium');
+  backdrop.hidden = false;
+  void backdrop.offsetWidth;
+  backdrop.classList.add('is-open');
+}
+
+function closeLessonCtx() {
+  const backdrop = el('lessonCtxBackdrop');
+  if (!backdrop || backdrop.hidden) return;
+  backdrop.classList.remove('is-open');
+  window.setTimeout(() => {
+    if (!backdrop.classList.contains('is-open')) backdrop.hidden = true;
+  }, 180);
+}
+
+async function copyLessonText(text, successMsg) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    hapticResult('success');
+    showToast(successMsg);
+  } catch {
+    showToast('Не удалось скопировать');
+  }
+}
+
+function bindLessonContextMenu() {
+  const backdrop = el('lessonCtxBackdrop');
+  let pressTimer = 0;
+  let startX = 0;
+  let startY = 0;
+
+  dom.scheduleBody?.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-inline-react]');
+    if (!chip) return;
+    event.stopPropagation();
+    haptic('light');
+    toggleReaction(chip.dataset.reactKey, chip.dataset.inlineReact);
+  });
+
+  dom.scheduleBody?.addEventListener('contextmenu', (event) => {
+    const card = event.target.closest('.l2-card[data-ctx-subject]');
+    if (!card) return;
+    event.preventDefault();
+    openLessonCtx(card);
+  });
+
+  dom.scheduleBody?.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1) return;
+    const card = event.target.closest('.l2-card[data-ctx-subject]');
+    if (!card || event.target.closest('button')) return;
+    startX = event.touches[0].clientX;
+    startY = event.touches[0].clientY;
+    window.clearTimeout(pressTimer);
+    pressTimer = window.setTimeout(() => {
+      openLessonCtx(card);
+    }, 420);
+  }, { passive: true });
+
+  const cancelPress = () => window.clearTimeout(pressTimer);
+  dom.scheduleBody?.addEventListener('touchmove', (event) => {
+    if (!event.touches[0]) return;
+    if (Math.hypot(event.touches[0].clientX - startX, event.touches[0].clientY - startY) > 10) {
+      cancelPress();
+    }
+  }, { passive: true });
+  dom.scheduleBody?.addEventListener('touchend', cancelPress, { passive: true });
+  dom.scheduleBody?.addEventListener('touchcancel', cancelPress, { passive: true });
+
+  backdrop?.addEventListener('click', (event) => {
+    if (event.target === backdrop) {
+      closeLessonCtx();
+      return;
+    }
+    const reactBtn = event.target.closest('[data-ctx-react]');
+    if (reactBtn && ctxMeta) {
+      const key = lessonReactionKey(state.date, ctxMeta);
+      haptic('light');
+      toggleReaction(key, reactBtn.dataset.ctxReact);
+      closeLessonCtx();
+      return;
+    }
+    const actionBtn = event.target.closest('[data-ctx-action]');
+    if (!actionBtn || !ctxMeta) return;
+    const action = actionBtn.dataset.ctxAction;
+    const meta = ctxMeta;
+    const card = ctxCard;
+    closeLessonCtx();
+    if (action === 'edit') {
+      card?.querySelector('.ov-edit')?.click();
+      return;
+    }
+    const text = formatLessonShareText(meta, {
+      dateLabel: state.date ? ruDate(state.date) : '',
+      groupName: state.group || '',
+    });
+    if (action === 'copy') {
+      void copyLessonText(text, 'Пара скопирована ✓');
+    } else if (action === 'share') {
+      if (navigator.share) {
+        navigator.share({ text }).catch(() => {
+          void copyLessonText(text, 'Текст готов для пересылки');
+        });
+      } else {
+        void copyLessonText(text, 'Текст готов для пересылки');
+      }
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeLessonCtx();
+  });
+}
+
+/* ── Pull-to-refresh сверху ленты расписания ── */
+function bindPullToRefresh() {
+  const indicator = el('pullRefreshIndicator');
+  if (!indicator) return;
+  let tracking = false;
+  let startY = 0;
+  let pull = 0;
+  let refreshing = false;
+
+  document.addEventListener('touchstart', (event) => {
+    if (refreshing || event.touches.length !== 1 || state.screen !== 'schedule') return;
+    if (window.scrollY > 2 || event.target.closest('.sheet-backdrop, .calendar-backdrop, .ctx-backdrop')) return;
+    tracking = true;
+    startY = event.touches[0].clientY;
+    pull = 0;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (event) => {
+    if (!tracking || !event.touches[0]) return;
+    const dy = event.touches[0].clientY - startY;
+    if (dy <= 0 || window.scrollY > 2) {
+      if (pull > 0) {
+        pull = 0;
+        indicator.style.transform = '';
+        indicator.classList.remove('is-pulling', 'is-armed');
+      }
+      return;
+    }
+    pull = Math.min(82, dy * 0.45);
+    indicator.classList.add('is-pulling');
+    indicator.classList.toggle('is-armed', pull >= 50);
+    indicator.style.transform = `translate3d(0, ${pull - 44}px, 0)`;
+    indicator.style.opacity = String(Math.min(1, pull / 48));
+  }, { passive: true });
+
+  const endPull = () => {
+    if (!tracking) return;
+    tracking = false;
+    const armed = pull >= 50 && !refreshing;
+    pull = 0;
+    indicator.classList.remove('is-armed');
+    if (armed) {
+      refreshing = true;
+      haptic('medium');
+      indicator.classList.add('is-refreshing');
+      indicator.style.transform = 'translate3d(0, 8px, 0)';
+      indicator.style.opacity = '1';
+      Promise.resolve(loadData()).finally(() => {
+        refreshing = false;
+        indicator.classList.remove('is-pulling', 'is-refreshing');
+        indicator.style.transform = '';
+        indicator.style.opacity = '';
+        showToast('Расписание обновлено');
+      });
+      return;
+    }
+    indicator.classList.remove('is-pulling');
+    indicator.style.transform = '';
+    indicator.style.opacity = '';
+  };
+
+  document.addEventListener('touchend', endPull, { passive: true });
+  document.addEventListener('touchcancel', endPull, { passive: true });
+}
+
+function bindStickyScroll() {
+  const dock = el('scheduleStickyDock');
+  const pill = el('scrollDatePill');
+  let lastStuck = false;
+  let hidePillTimer = 0;
+
+  const updateScrollPill = () => {
+    if (!pill) return;
+    let text = '';
+    if (state.screen === 'schedule' && state.view === 'week') {
+      const headings = [...document.querySelectorAll('#scheduleBody .w2-day .w2-name b')];
+      const active = headings.filter((h) => h.getBoundingClientRect().top <= 130).pop();
+      text = active ? active.textContent.trim() : '';
+    }
+    if (!text || window.scrollY < 160) {
+      pill.classList.remove('is-visible');
+      return;
+    }
+    pill.textContent = text;
+    pill.classList.add('is-visible');
+    window.clearTimeout(hidePillTimer);
+    hidePillTimer = window.setTimeout(() => pill.classList.remove('is-visible'), 950);
+  };
+
+  let scrollTick = false;
+  const runSync = () => {
+    scrollTick = false;
+    const y = window.scrollY;
+    if (dock) {
+      const stuck = lastStuck ? y > 24 : y > 56;
+      if (stuck !== lastStuck) {
+        lastStuck = stuck;
+        dock.classList.toggle('is-stuck', stuck);
+      }
+    }
+    updateScrollPill();
+  };
+  const sync = () => {
+    if (scrollTick) return;
+    scrollTick = true;
+    requestAnimationFrame(runSync);
+  };
+  window.addEventListener('scroll', sync, { passive: true });
+  runSync();
+}
+
+function bindSheetSwipeDismiss() {
+  let activeSheet = null;
+  let startY = 0;
+  let startX = 0;
+  let deltaY = 0;
+  let dragging = false;
+
+  document.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1) return;
+    const target = event.target;
+    const sheet = target.closest('.sheet, .calendar-sheet');
+    if (!sheet) return;
+    const fromHandle = Boolean(target.closest('.sheet-drag-handle, .cal-sheet-handle'));
+    if (!fromHandle && sheet.scrollTop > 0) return;
+    activeSheet = sheet;
+    startY = event.touches[0].clientY;
+    startX = event.touches[0].clientX;
+    deltaY = 0;
+    dragging = false;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (event) => {
+    if (!activeSheet) return;
+    const dy = event.touches[0].clientY - startY;
+    const dx = event.touches[0].clientX - startX;
+    if (!dragging) {
+      if (dy < 8 || Math.abs(dx) > dy) {
+        if (Math.abs(dx) > 16 || dy < -8) activeSheet = null;
+        return;
+      }
+      if (activeSheet.scrollTop > 0) {
+        activeSheet = null;
+        return;
+      }
+      dragging = true;
+      activeSheet.classList.add('is-dragging');
+    }
+    deltaY = Math.max(0, dy);
+    activeSheet.style.transform = `translate3d(0, ${deltaY}px, 0)`;
+  }, { passive: true });
+
+  const settle = () => {
+    if (!activeSheet) return;
+    const sheet = activeSheet;
+    const moved = deltaY;
+    const wasDragging = dragging;
+    activeSheet = null;
+    dragging = false;
+    deltaY = 0;
+    sheet.classList.remove('is-dragging');
+    if (wasDragging && moved > 76) {
+      sheet.style.transform = '';
+      haptic();
+      sheet.querySelector('.sheet-close, .calendar-close')?.click();
+      return;
+    }
+    sheet.style.transform = '';
+  };
+  document.addEventListener('touchend', settle, { passive: true });
+  document.addEventListener('touchcancel', settle, { passive: true });
 }
 
 /**
@@ -2496,23 +3231,18 @@ function boot() {
   }
 }
 
-function startApp() {
-  initTelegram();
-  cleanupLegacyOfflineArtifacts();
-  applyDesign(store.get(DESIGN_KEY));
-  bindEvents();
-
-  // Не запускаем запросы к расписанию и личным API в обычном браузере.
-  if (!initData) {
-    renderSkeletons();
-    showScreen('gate');
-    renderGate('missing_init_data');
-    markReady();
-    return;
+async function isExternalAccessEnabled() {
+  try {
+    const result = await fetchJson('/api/access', {}, 3500);
+    return Boolean(result.ok && result.data && result.data.externalAccess === true);
+  } catch {
+    return false;
   }
+}
 
+function bootMain() {
   overrideController.wire();
-  void overrideController.sync();
+  if (initData) void overrideController.sync();
 
   // Диплинк из бота: /?group=Р-11&lang=de&tab=calls&view=week
   const params = new URLSearchParams(location.search);
@@ -2546,6 +3276,31 @@ function startApp() {
   dataLoading
     .then(() => finalizeLoadedData({ targetScreen, restoring, pendingSync }))
     .catch(fatal);
+}
+
+function startApp() {
+  initTelegram();
+  cleanupLegacyOfflineArtifacts();
+  applyDesign(store.get(DESIGN_KEY));
+  applyBehaviorPrefs();
+  bindEvents();
+
+  // Вне Telegram проверяем серверный флаг доступа (управляется основателем через /web в боте).
+  if (!initData) {
+    renderSkeletons();
+    isExternalAccessEnabled().then((allowed) => {
+      if (allowed) {
+        bootMain();
+        return;
+      }
+      showScreen('gate');
+      renderGate('missing_init_data');
+      markReady();
+    });
+    return;
+  }
+
+  bootMain();
 }
 
 /** Открывает экран выбора группы с предзаполненным текущим выбором. */

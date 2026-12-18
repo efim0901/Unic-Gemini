@@ -4,7 +4,7 @@ import {
   emptyOverrides, exportOverridesJson, importOverridesJson, localOverridesStorageKey, newId, removeOverride,
   sanitizeItem, sanitizeOverrides, upsertOverride,
 } from './overrides.js';
-import { fromISODate, isoWeekday, resolveWeekType } from './core.js';
+import { fromISODate, isoWeekday, resolveWeekType, toggleQuickTag } from './core.js';
 
 const DAY_LABELS = ['', 'по понедельникам', 'по вторникам', 'по средам', 'по четвергам', 'по пятницам', 'по субботам', 'по воскресеньям'];
 
@@ -169,10 +169,24 @@ export function createOverridesController(ctx) {
     el('ovHide').querySelector('span').textContent = lesson?.custom ? 'Удалить мою пару' : 'Убрать пару';
     el('ovReset').hidden = add || !lesson || !lesson.edited || Boolean(lesson.custom);
     showError('');
+    syncQuickTags();
     returnFocus = document.activeElement;
     showOverlay(dom.ovBackdrop);
     syncTelegramBackButton();
     el('ovSubject').focus();
+  }
+
+  function syncQuickTags() {
+    const container = el('ovQuickTags');
+    const input = el('ovSubject');
+    if (!container || !input) return;
+    const text = String(input.value || '').toLowerCase();
+    container.querySelectorAll('[data-quick-tag]').forEach((chip) => {
+      const tag = String(chip.dataset.quickTag || '').toLowerCase();
+      const active = Boolean(tag) && text.includes(`[${tag}]`);
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
   }
 
   function closeList() {
@@ -301,6 +315,15 @@ export function createOverridesController(ctx) {
     wired = true;
     el('ovClose').addEventListener('click', closeSheet);
     dom.ovBackdrop.addEventListener('click', (event) => { if (event.target === dom.ovBackdrop) closeSheet(); });
+    el('ovQuickTags')?.addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-quick-tag]');
+      const input = el('ovSubject');
+      if (!chip || !input) return;
+      input.value = toggleQuickTag(input.value, chip.dataset.quickTag);
+      haptic();
+      syncQuickTags();
+    });
+    el('ovSubject')?.addEventListener('input', syncQuickTags);
     el('ovSave').addEventListener('click', saveForm);
     el('ovHide').addEventListener('click', hideLesson);
     el('ovReset').addEventListener('click', resetLesson);

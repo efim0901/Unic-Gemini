@@ -108,6 +108,26 @@ export async function setState(env, userId, value) {
   await kvPut(env, STATE_KEY(userId), value || '', { expirationTtl: 3600 });
 }
 
+// Доступ к приложению вне Telegram (управляется основателем через команду бота /web)
+const EXTERNAL_ACCESS_KEY = 'config:external_access';
+
+function isTruthyFlag(value) {
+  if (value === true || value === 1) return true;
+  const normalized = String(value ?? '').trim().toLowerCase();
+  return normalized === '1' || normalized === 'true' || normalized === 'on' || normalized === 'open';
+}
+
+export async function getExternalAccess(env) {
+  const stored = await kvGet(env, EXTERNAL_ACCESS_KEY);
+  if (stored === '1' || stored === 'true') return true;
+  if (stored === '0' || stored === 'false') return false;
+  return isTruthyFlag(env?.ALLOW_EXTERNAL_WEB);
+}
+
+export async function setExternalAccess(env, enabled) {
+  await kvPut(env, EXTERNAL_ACCESS_KEY, enabled ? '1' : '0');
+}
+
 // Псевдоним пользователя
 /** Необратимый псевдоним: по нему можно считать повторы, но нельзя узнать, кто это. */
 export async function userKey(userId, secret) {

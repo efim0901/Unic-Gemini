@@ -1,14 +1,12 @@
 /*
- * UNIC — Android app Liquid Glass (frosted material).
- * This stylesheet is loaded only by the native Android WebView shell.
- * The home-screen widget has its own RemoteViews drawable and is not styled here.
+ * UNIC — Android shell Calm Studio Matte layer.
+ * Fast solid matte surfaces for all scrollable cards; light 12px blur strictly on floating/sticky chrome.
  */
 
-/* Frosted glass for the actual app surfaces: cards, schedule blocks, dock and sheets. */
 html.unic-android-shell[data-design="v2"] .panel,
 html.unic-android-shell[data-design="v2"] .tile,
 html.unic-android-shell[data-design="v2"] .faculty-card,
-html.unic-android-shell[data-design="v2"] .d2-slot:not(.is-done),
+html.unic-android-shell[data-design="v2"] .d2-slot,
 html.unic-android-shell[data-design="v2"] .w2-day:not(.is-empty),
 html.unic-android-shell[data-design="v2"] .w2-head,
 html.unic-android-shell[data-design="v2"] .v21-spot,
@@ -16,140 +14,65 @@ html.unic-android-shell[data-design="v2"] .lesson,
 html.unic-android-shell[data-design="v2"] .call,
 html.unic-android-shell[data-design="v2"] .live-card,
 html.unic-android-shell[data-design="v2"] .x2-item,
-html.unic-android-shell[data-design="v2"] .tabbar {
-  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
-  backdrop-filter: blur(24px) saturate(145%) !important;
-  background-color: rgba(15, 29, 49, .48) !important;
-  background-image:
-    linear-gradient(145deg,
-      rgba(190, 218, 255, .105) 0%,
-      rgba(91, 135, 190, .055) 42%,
-      rgba(5, 14, 29, .20) 100%) !important;
-  border-color: rgba(191, 216, 248, .17) !important;
-  box-shadow:
-    0 12px 30px rgba(0, 0, 0, .17),
-    inset 0 1px 0 rgba(238, 246, 255, .16),
-    inset 0 -1px 0 rgba(115, 158, 211, .08) !important;
-}
-
-/* The dock is a single floating frosted pane, not a bright glossy button. */
-html.unic-android-shell[data-design="v2"] .tabbar {
-  -webkit-backdrop-filter: blur(30px) saturate(155%) !important;
-  backdrop-filter: blur(30px) saturate(155%) !important;
-  background-color: rgba(9, 20, 37, .60) !important;
-  background-image: linear-gradient(160deg,
-    rgba(164, 198, 239, .16),
-    rgba(34, 58, 91, .12) 48%,
-    rgba(5, 12, 24, .38)) !important;
-  border: 1px solid rgba(207, 226, 250, .21) !important;
-  box-shadow:
-    0 16px 38px rgba(0, 0, 0, .28),
-    inset 0 1px 0 rgba(255, 255, 255, .22),
-    inset 0 -1px 0 rgba(117, 160, 214, .10) !important;
-}
-
-/* Bottom sheets and dialogs use denser, milkier glass for readability. */
+html.unic-android-shell[data-design="v2"] .tg-profile-card,
 html.unic-android-shell[data-design="v2"] .sheet,
 html.unic-android-shell[data-design="v2"] .calendar-sheet,
 html.unic-android-shell[data-design="v2"] .ov-sheet {
-  -webkit-backdrop-filter: blur(30px) saturate(150%) !important;
-  backdrop-filter: blur(30px) saturate(150%) !important;
-  background-color: rgba(12, 25, 44, .78) !important;
-  background-image: linear-gradient(145deg,
-    rgba(158, 193, 237, .17),
-    rgba(36, 60, 94, .13) 46%,
-    rgba(4, 11, 23, .36)) !important;
-  border: 1px solid rgba(202, 224, 252, .20) !important;
-  box-shadow:
-    0 22px 54px rgba(0, 0, 0, .32),
-    inset 0 1px 0 rgba(255, 255, 255, .20) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: var(--surface, #1c1f24) !important;
+  background-image: none !important;
+  border: 1px solid var(--border-strong, rgba(236, 235, 232, 0.11)) !important;
+  box-shadow: 0 6px 18px -14px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* Smaller controls keep their native theme colour; only add a fine glass edge. */
-html.unic-android-shell[data-design="v2"] .group-pill,
-html.unic-android-shell[data-design="v2"] .segmented,
-html.unic-android-shell[data-design="v2"] .quick-chip,
-html.unic-android-shell[data-design="v2"] .icon-button,
-html.unic-android-shell[data-design="v2"] .calendar-month-button,
-html.unic-android-shell[data-design="v2"] .calendar-close,
-html.unic-android-shell[data-design="v2"] .sheet-close {
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
-  border-color: rgba(190, 216, 248, .16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13);
+html.unic-android-shell[data-design="v2"] .tabbar,
+html.unic-android-shell[data-design="v2"] .schedule-sticky-dock {
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+  background-color: rgba(var(--theme-surface-rgb, 28, 31, 36), 0.92) !important;
+  background-image: none !important;
+  border-color: var(--border-strong, rgba(236, 235, 232, 0.14)) !important;
 }
 
-/* The current class is distinct but still translucent; don't turn it into a solid tile. */
 html.unic-android-shell[data-design="v2"] .d2-slot.is-now,
 html.unic-android-shell[data-design="v2"] .lesson.is-now,
 html.unic-android-shell[data-design="v2"] .call.is-now,
 html.unic-android-shell[data-design="v2"] .v21-spot.is-now {
-  -webkit-backdrop-filter: blur(26px) saturate(155%) !important;
-  backdrop-filter: blur(26px) saturate(155%) !important;
-  background-color: rgba(42, 83, 139, .42) !important;
-  background-image: linear-gradient(145deg,
-    rgba(172, 207, 255, .20),
-    rgba(55, 105, 173, .13) 48%,
-    rgba(8, 24, 50, .30)) !important;
-  border: 1px solid rgba(179, 211, 251, .29) !important;
-  box-shadow:
-    0 10px 28px rgba(26, 75, 142, .16),
-    inset 0 1px 0 rgba(235, 245, 255, .22) !important;
+  background-color: rgba(var(--theme-live-rgb, 110, 154, 132), 0.14) !important;
+  border: 1px solid var(--live-border, rgba(110, 154, 132, 0.34)) !important;
 }
 
-/* Light appearance: milky translucent glass rather than opaque white cards. */
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .panel,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .tile,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .faculty-card,
-html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .d2-slot:not(.is-done),
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .d2-slot,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .w2-day:not(.is-empty),
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .w2-head,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .v21-spot,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .lesson,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .call,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .live-card,
-html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .x2-item {
-  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
-  backdrop-filter: blur(24px) saturate(145%) !important;
-  background-color: rgba(231, 240, 253, .48) !important;
-  background-image: linear-gradient(145deg,
-    rgba(255, 255, 255, .68),
-    rgba(206, 222, 245, .30) 52%,
-    rgba(151, 180, 221, .15)) !important;
-  border-color: rgba(255, 255, 255, .58) !important;
-  box-shadow:
-    0 12px 28px rgba(42, 69, 108, .10),
-    inset 0 1px 0 rgba(255, 255, 255, .76),
-    inset 0 -1px 0 rgba(91, 128, 180, .10) !important;
-}
-
-html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .tabbar {
-  background-color: rgba(233, 241, 253, .62) !important;
-  background-image: linear-gradient(155deg,
-    rgba(255,255,255,.82), rgba(208,224,246,.48) 52%, rgba(166,191,228,.28)) !important;
-  border-color: rgba(255,255,255,.76) !important;
-}
-
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .x2-item,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .tg-profile-card,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .sheet,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .calendar-sheet,
 html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .ov-sheet {
-  background-color: rgba(239, 245, 254, .82) !important;
-  background-image: linear-gradient(145deg,
-    rgba(255,255,255,.88), rgba(214,228,248,.56) 52%, rgba(175,199,232,.34)) !important;
-  border-color: rgba(255,255,255,.78) !important;
+  background-color: var(--surface, #f7f5f0) !important;
+  border-color: var(--border-strong, rgba(30, 32, 34, 0.11)) !important;
+  box-shadow: 0 4px 14px -10px rgba(30, 32, 34, 0.10) !important;
 }
 
-/* Fallback for older System WebView builds without backdrop-filter support. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html.unic-android-shell[data-design="v2"] .panel,
-  html.unic-android-shell[data-design="v2"] .tile,
-  html.unic-android-shell[data-design="v2"] .faculty-card,
-  html.unic-android-shell[data-design="v2"] .d2-slot:not(.is-done),
-  html.unic-android-shell[data-design="v2"] .w2-day:not(.is-empty),
-  html.unic-android-shell[data-design="v2"] .v21-spot,
-  html.unic-android-shell[data-design="v2"] .lesson,
-  html.unic-android-shell[data-design="v2"] .call,
-  html.unic-android-shell[data-design="v2"] .tabbar {
-    background-color: rgba(17, 34, 56, .78) !important;
-  }
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .tabbar,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .schedule-sticky-dock {
+  background-color: rgba(var(--theme-surface-rgb, 247, 245, 240), 0.92) !important;
+  border-color: var(--border-strong, rgba(30, 32, 34, 0.12)) !important;
+}
+
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .d2-slot.is-now,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .lesson.is-now,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .call.is-now,
+html.unic-android-shell[data-design="v2"][data-effective-appearance="light"] .v21-spot.is-now {
+  background-color: rgba(var(--theme-live-rgb, 60, 118, 90), 0.10) !important;
+  border-color: var(--live-border, rgba(60, 118, 90, 0.30)) !important;
 }
